@@ -219,27 +219,40 @@ function MapWidget:ApplyView()
 end
 
 function MapWidget:UpdatePlayerArrow()
-    if AzerothCompendium.UpdateInstancePosArrow == nil then return end
     local frame = self.frame
     if frame == nil or not frame:IsShown() or frame.art == nil or not frame.art:IsShown() then
-        AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget")
+        if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget") end
+        if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(self.groupLayer) end
         return
     end
 
     local info = self.levels and self.levels[self.levelIndex or 1]
     if info == nil then
-        AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget")
+        if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget") end
+        if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(self.groupLayer) end
         return
     end
 
-    local enabled = AzerothCompendium.GetSharedOption == nil or AzerothCompendium:GetSharedOption("INSTANCEPLAYERPOS")
-    if not enabled then
-        AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget")
-        return
+    if AzerothCompendium.UpdateInstancePosArrow ~= nil then
+        local enabled = AzerothCompendium.GetSharedOption == nil or AzerothCompendium:GetSharedOption("INSTANCEPLAYERPOS")
+        if enabled then
+            if self.posArrow == nil then self.posArrow = AzerothCompendium:CreateInstancePosArrow(frame.viewport, frame.viewport:GetFrameLevel() + 700, 20) end
+            AzerothCompendium:UpdateInstancePosArrow(self.posArrow, frame.art, info.file, "AC_MapWidget", true)
+        else
+            AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget")
+        end
     end
 
-    if self.posArrow == nil then self.posArrow = AzerothCompendium:CreateInstancePosArrow(frame.viewport, frame.viewport:GetFrameLevel() + 700, 20) end
-    AzerothCompendium:UpdateInstancePosArrow(self.posArrow, frame.art, info.file, "AC_MapWidget", true)
+    if AzerothCompendium.UpdateInstanceGroupPins ~= nil then
+        local groupEnabled = AzerothCompendium.GetSharedOption == nil or AzerothCompendium:GetSharedOption("INSTANCEGROUPPOS")
+        if groupEnabled then
+            if self.groupLayer == nil then self.groupLayer = AzerothCompendium:CreateInstanceGroupLayer(frame.viewport, frame.viewport:GetFrameLevel() + 699, 20) end
+            self.groupLayer.level = frame.viewport:GetFrameLevel() + 699
+            AzerothCompendium:UpdateInstanceGroupPins(self.groupLayer, frame.art, info.file, true)
+        else
+            AzerothCompendium:HideInstanceGroupPins(self.groupLayer)
+        end
+    end
 end
 
 function MapWidget:LayoutArt()
@@ -621,6 +634,7 @@ function MapWidget:CreateFrame()
 
     frame:HookScript("OnHide", function()
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget") end
+        if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(self.groupLayer) end
     end)
 
     frame.viewport = viewport
@@ -689,6 +703,7 @@ function MapWidget:Refresh()
         frame.art:Hide()
         if self.pinSet ~= nil then self.pinSet:Hide() end
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget") end
+        if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(self.groupLayer) end
 
         return
     end

@@ -53,6 +53,23 @@ local function AddCheckbox(key, default, func, label, added)
     return checkbox
 end
 
+local function AddTooltip(widget, titleKey, descKey)
+    if widget == nil then return widget end
+    widget:HookScript("OnEnter", function(sel)
+        if GameTooltip == nil then return end
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:Trans(titleKey), 1, 0.82, 0)
+        GameTooltip:AddLine(AzerothCompendium:Trans(descKey), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+
+    widget:HookScript("OnLeave", function(sel)
+        if GameTooltip ~= nil and GameTooltip:IsOwned(sel) then GameTooltip:Hide() end
+    end)
+
+    return widget
+end
+
 local function AddSharedCheckbox(key, label, added)
     local checkbox = acoset:AddCheckbox({
         ["label"] = label,
@@ -64,6 +81,7 @@ local function AddSharedCheckbox(key, label, added)
 
     tinsert(labels, {checkbox.Label, checkbox.uiElement, label})
     AzerothCompendium.WorldMap.checkboxes[key] = checkbox
+    return checkbox
 end
 
 function AzerothCompendium:RefreshSettingsLanguage()
@@ -324,7 +342,8 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
     end
     AddCategory("INSTANCEMAPS", 2, "2026-10-04")
     if AzerothCompendium.IsInstancePositionAvailable ~= nil and AzerothCompendium:IsInstancePositionAvailable() then
-        AddSharedCheckbox("INSTANCEPLAYERPOS", "LID_INSTANCEPLAYERPOS", "2026-11-26")
+        AddTooltip(AddSharedCheckbox("INSTANCEPLAYERPOS", "LID_INSTANCEPLAYERPOS", "2026-11-26"), "LID_INSTANCEPLAYERPOS", "LID_INSTANCEPLAYERPOSDESC")
+        AddTooltip(AddSharedCheckbox("INSTANCEGROUPPOS", "LID_INSTANCEGROUPPOS", "2026-11-28"), "LID_INSTANCEGROUPPOS", "LID_INSTANCEGROUPPOSDESC")
     end
     AddSharedCheckbox("INSTANCEPINS_BOSS", "LID_SHOWBOSSPINS", "2026-10-04")
     AddSharedCheckbox("INSTANCEPINS_ITEM", "LID_SHOWQUESTITEMPINS", "2026-10-04")
@@ -343,6 +362,9 @@ function AzerothCompendium:InitSetting()
     ACOTAB = ACOTAB or {}
     AzerothCompendium:SetVersion()
     AzerothCompendium:SetAppendTab(ACOTAB)
+    if AzerothCompendium.SetInstanceGroupPosEnabled ~= nil then
+        AzerothCompendium:SetInstanceGroupPosEnabled(AzerothCompendium:GetSharedOption("INSTANCEGROUPPOS"))
+    end
     AzerothCompendium:RefreshSettingsLanguage()
     AzerothCompendium:OnLanguage(function() AzerothCompendium:RefreshSettingsLanguage() end)
     AzerothCompendium:CreateMinimapButton({

@@ -105,6 +105,8 @@ AzerothCompendium:AddTrans("zhCN", "LID_HIDEQUESTITEMPINS", "隐藏任务物品�
 AzerothCompendium:AddTrans("zhCN", "LID_HIDEQUESTPINS", "隐藏任务标记")
 AzerothCompendium:AddTrans("zhCN", "LID_HONORRANKS", "荣誉等级")
 AzerothCompendium:AddTrans("zhCN", "LID_INSTANCEENTRANCES", "地下城和团队副本入口")
+AzerothCompendium:AddTrans("zhCN", "LID_INSTANCEGROUPPOS", "小队成员位置")
+AzerothCompendium:AddTrans("zhCN", "LID_INSTANCEGROUPPOSDESC", "在地下城和团队副本地图上显示队伍成员，并与同样使用 MapUtils 或 AzerothCompendium 的队友共享你的位置。")
 AzerothCompendium:AddTrans("zhCN", "LID_INSTANCEMAPS", "地下城和团队副本地图")
 AzerothCompendium:AddTrans("zhCN", "LID_INSTANCEPLAYERPOS", "玩家位置")
 AzerothCompendium:AddTrans("zhCN", "LID_INSTANCEPLAYERPOSDESC", "打开地图时通过3D三角定位估算你在地下城和团队副本中的实时位置。")

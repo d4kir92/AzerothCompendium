@@ -105,6 +105,8 @@ AzerothCompendium:AddTrans("zhTW", "LID_HIDEQUESTITEMPINS", "隱藏任務物品�
 AzerothCompendium:AddTrans("zhTW", "LID_HIDEQUESTPINS", "隱藏任務標記")
 AzerothCompendium:AddTrans("zhTW", "LID_HONORRANKS", "榮譽等級")
 AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEENTRANCES", "地城和團隊副本入口")
+AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEGROUPPOS", "隊伍成員位置")
+AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEGROUPPOSDESC", "在地城和團隊副本地圖上顯示隊伍成員，並與同樣使用 MapUtils 或 AzerothCompendium 的隊友共享你的位置。")
 AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEMAPS", "地城和團隊副本地圖")
 AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEPLAYERPOS", "玩家位置")
 AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEPLAYERPOSDESC", "開啟地圖時透過 3D 三角定位估算你在地城與團隊副本中的即時位置。")

@@ -105,6 +105,8 @@ AzerothCompendium:AddTrans("ruRU", "LID_HIDEQUESTITEMPINS", "Скрыть мет
 AzerothCompendium:AddTrans("ruRU", "LID_HIDEQUESTPINS", "Скрыть метки заданий")
 AzerothCompendium:AddTrans("ruRU", "LID_HONORRANKS", "Ранги чести")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEENTRANCES", "Входы в подземелья и рейды")
+AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEGROUPPOS", "Участники группы")
+AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEGROUPPOSDESC", "Показывает участников группы на картах подземелий и рейдов и делится вашей позицией с участниками группы, которые также используют MapUtils или AzerothCompendium.")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEMAPS", "Карты подземелий и рейдов")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEPLAYERPOS", "Позиция игрока")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEPLAYERPOSDESC", "Определяет ваше положение в подземельях и рейдах с помощью 3D-триангуляции, пока открыта карта.")
