@@ -405,10 +405,13 @@ function Tracker:CheckZone()
         return
     end
 
+    local wasAway = self.away
     self.away = false
 
     local entering = self.instanceID ~= instanceID
-    if run == nil or run.instanceID ~= instanceID or run.reset or (not run.active and run.left and now - run.left > self.config.restartDelay) then
+    local left = run ~= nil and (not run.active or wasAway)
+    local done = run ~= nil and (run.ended or (run.finished and run.mode ~= "unranked"))
+    if run == nil or run.instanceID ~= instanceID or run.reset or (left and done) or (not run.active and run.left and now - run.left > self.config.restartDelay) then
         run = self:PrepareRun(instanceID, name)
         entering = true
     end
@@ -497,6 +500,25 @@ function Tracker:EndRun(run)
     if run.mode == "unranked" and not run.ended then run.paused = run.paused or time() end
     run.active = false
     run.left = time()
+end
+
+function Tracker:ResetRun()
+    local run = self:GetRun()
+    local inside = self.instanceID ~= nil
+    self:EndRun(run)
+    self:ArchiveRun(run)
+    ACOTABPC = ACOTABPC or {}
+    ACOTABPC.DUNGEONRUN = nil
+    self.viewRun = nil
+    self.listMode = nil
+    self.instanceID = nil
+    if inside then
+        self:CheckZone()
+    else
+        self.forced = false
+        self:UpdateVisibility()
+        self:NotifyMapChange()
+    end
 end
 
 function Tracker:CheckAway()
@@ -1249,7 +1271,7 @@ end
 function Tracker:SyncChromeLevels(frame)
     if frame == nil then return end
     local level = self:GetChromeLevel(frame)
-    for _, child in ipairs({frame.toggle, frame.post, frame.runsButton, frame.headerOverlay, frame.grip}) do
+    for _, child in ipairs({frame.toggle, frame.post, frame.reset, frame.runsButton, frame.headerOverlay, frame.grip}) do
         if child then child:SetFrameLevel(level) end
     end
 end
@@ -1488,9 +1510,24 @@ function Tracker:CreateFrame()
     end)
 
     frame.post:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+    frame.reset = CreateFrame("Button", nil, frame)
+    frame.reset:SetSize(18, 18)
+    frame.reset:SetPoint("RIGHT", frame.post, "LEFT", -2, 0)
+    frame.reset:SetFrameLevel(frame:GetFrameLevel() + 30)
+    frame.reset:SetNormalTexture("Interface\\Buttons\\UI-RotationLeft-Button-Up")
+    frame.reset:SetPushedTexture("Interface\\Buttons\\UI-RotationLeft-Button-Down")
+    frame.reset:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    frame.reset:SetScript("OnClick", function() Tracker:ResetRun() end)
+    frame.reset:SetScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:Trans("LID_DT_RESET"))
+        GameTooltip:Show()
+    end)
+
+    frame.reset:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
     frame.runsButton = CreateFrame("Button", nil, frame)
     frame.runsButton:SetSize(16, 16)
-    frame.runsButton:SetPoint("RIGHT", frame.post, "LEFT", -4, 0)
+    frame.runsButton:SetPoint("RIGHT", frame.reset, "LEFT", -2, 0)
     frame.runsButton:SetFrameLevel(frame:GetFrameLevel() + 30)
     frame.runsButton:SetNormalTexture("Interface\\Icons\\INV_Misc_PocketWatch_01")
     frame.runsButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
@@ -1879,6 +1916,7 @@ function Tracker:RefreshRuns()
     frame.content:Hide()
     frame.headerTime:Hide()
     frame.post:Hide()
+    frame.reset:Hide()
     frame.toggle:Hide()
     frame.grip:Show()
     frame.runList:Show()
@@ -1934,6 +1972,7 @@ function Tracker:Layout()
     local collapsed = self:IsCollapsed()
     frame.runList:Hide()
     frame.post:Show()
+    frame.reset:SetShown(self.viewRun == nil)
     frame.toggle:Show()
     AzerothCompendium.Theme:SetCollapseIcon(frame.toggle.icon, collapsed)
     frame.content:SetShown(not collapsed)
