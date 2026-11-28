@@ -2120,12 +2120,25 @@ function Widget:BuildDropdownEntries()
     return sections
 end
 
+function Widget:SetDropdownButtonText(dropdown, text)
+    if dropdown == nil then return end
+    if dropdown.OverrideText then
+        dropdown:OverrideText(text)
+        return
+    end
+    dropdown.skipMenuGen = true
+    AzerothCompendium:SetDropdownText(dropdown, text)
+    dropdown.skipMenuGen = false
+end
+
 function Widget:CreateDungeonDropdown(parent)
     local modern = AzerothCompendium:CheckTemplates("WowStyle1DropdownTemplate")
     local dropdown = CreateFrame(modern and "DropdownButton" or "Button", nil, parent, modern and "WowStyle1DropdownTemplate" or "UIPanelButtonTemplate")
     dropdown:SetHeight(self.config.dropdownH)
     if modern and dropdown.SetupMenu then
-        dropdown:SetupMenu(function(_, root)
+        dropdown.skipMenuGen = true
+        dropdown:SetupMenu(function(sel, root)
+            if sel.skipMenuGen then return end
             if root.SetScrollMode then root:SetScrollMode(320) end
             for _, section in ipairs(Widget:BuildDropdownEntries()) do
                 if section.title then root:CreateTitle(section.title) end
@@ -2135,6 +2148,7 @@ function Widget:CreateDungeonDropdown(parent)
                 end
             end
         end)
+        dropdown.skipMenuGen = false
     else
         dropdown:SetScript("OnClick", function(sel)
             local entries = {}
@@ -2502,62 +2516,14 @@ function Widget:Refresh()
     end
 
     if self.allMode then
-        AzerothCompendium:SetDropdownText(frame.dungeonDropdown, AzerothCompendium:Trans("LID_QW_ALLDUNGEONS"))
+        self:SetDropdownButtonText(frame.dungeonDropdown, AzerothCompendium:Trans("LID_QW_ALLDUNGEONS"))
     elseif inst then
-        AzerothCompendium:SetDropdownText(frame.dungeonDropdown, self:FormatInstanceLabel(inst))
+        self:SetDropdownButtonText(frame.dungeonDropdown, self:FormatInstanceLabel(inst))
     else
-        AzerothCompendium:SetDropdownText(frame.dungeonDropdown, AzerothCompendium:Trans("LID_QW_SELECTDUNGEON"))
+        self:SetDropdownButtonText(frame.dungeonDropdown, AzerothCompendium:Trans("LID_QW_SELECTDUNGEON"))
     end
 
     frame.zoneLabel:SetText(location.zoneName ~= "" and location.zoneName or "-")
-    local all, inZone, lowLevel, total, completed
-    local shown
-    local zoneOnly = self.allMode or self:IsZoneOnly()
-    if self.allMode then
-        shown = self:CollectAllInZone(location)
-        all, inZone, lowLevel, total, completed = shown, shown, 0, #shown, 0
-    else
-        all, inZone, lowLevel, total, completed = self:CollectActionable(inst, location)
-        shown = zoneOnly and inZone or all
-    end
-
-    frame.headerCount:SetText(tostring(#shown))
-    frame.list.data = self:BuildCategorizedList(shown, self.allMode)
-    frame.showAllBtn:SetText(AzerothCompendium:Trans("LID_QW_SHOWALL"))
-    if #shown == 0 then
-        local text = ""
-        local showButton = false
-        if self.allMode then
-            text = format(AzerothCompendium:Trans("LID_QW_NONEINZONEALL"), location.zoneName ~= "" and location.zoneName or "-")
-        elseif inst == nil then
-            text = AzerothCompendium:Trans("LID_QW_SELECTDUNGEON")
-        elseif zoneOnly and #all > 0 then
-            local zones = self:CollectOtherZones(all)
-            if zones ~= "" then
-                text = format(AzerothCompendium:Trans("LID_QW_NONEINZONEWITHOTHER"), location.zoneName ~= "" and location.zoneName or "-", #all, zones)
-            else
-                text = format(AzerothCompendium:Trans("LID_QW_NONEINZONE"), location.zoneName ~= "" and location.zoneName or "-", #all)
-            end
-
-            showButton = true
-        elseif total > 0 and completed >= total then
-            text = AzerothCompendium:Trans("LID_QW_ALLDONE")
-        elseif lowLevel > 0 then
-            text = AzerothCompendium:Trans("LID_QW_NOLEVELQUESTS")
-        else
-            text = AzerothCompendium:Trans("LID_QW_NOQUESTS")
-        end
-
-        frame.empty:ClearAllPoints()
-        frame.empty:SetPoint("CENTER", frame.list, "CENTER", 0, showButton and 16 or 0)
-        frame.empty:SetText(text)
-        frame.empty:Show()
-        frame.showAllBtn:SetShown(showButton)
-    else
-        frame.empty:Hide()
-        frame.showAllBtn:Hide()
-    end
-
     local flow = not self.allMode and inst ~= nil and self:IsFlowMode()
     frame.list:SetShown(not flow)
     frame.flowTree:SetShown(flow)
@@ -2574,6 +2540,54 @@ function Widget:Refresh()
         frame.flowTree.instance = inst
         frame.flowTree:SetGraph(graph)
         frame.headerCount:SetText(tostring(#graph))
+    else
+        local all, inZone, lowLevel, total, completed
+        local shown
+        local zoneOnly = self.allMode or self:IsZoneOnly()
+        if self.allMode then
+            shown = self:CollectAllInZone(location)
+            all, inZone, lowLevel, total, completed = shown, shown, 0, #shown, 0
+        else
+            all, inZone, lowLevel, total, completed = self:CollectActionable(inst, location)
+            shown = zoneOnly and inZone or all
+        end
+
+        frame.headerCount:SetText(tostring(#shown))
+        frame.list.data = self:BuildCategorizedList(shown, self.allMode)
+        frame.showAllBtn:SetText(AzerothCompendium:Trans("LID_QW_SHOWALL"))
+        if #shown == 0 then
+            local text = ""
+            local showButton = false
+            if self.allMode then
+                text = format(AzerothCompendium:Trans("LID_QW_NONEINZONEALL"), location.zoneName ~= "" and location.zoneName or "-")
+            elseif inst == nil then
+                text = AzerothCompendium:Trans("LID_QW_SELECTDUNGEON")
+            elseif zoneOnly and #all > 0 then
+                local zones = self:CollectOtherZones(all)
+                if zones ~= "" then
+                    text = format(AzerothCompendium:Trans("LID_QW_NONEINZONEWITHOTHER"), location.zoneName ~= "" and location.zoneName or "-", #all, zones)
+                else
+                    text = format(AzerothCompendium:Trans("LID_QW_NONEINZONE"), location.zoneName ~= "" and location.zoneName or "-", #all)
+                end
+
+                showButton = true
+            elseif total > 0 and completed >= total then
+                text = AzerothCompendium:Trans("LID_QW_ALLDONE")
+            elseif lowLevel > 0 then
+                text = AzerothCompendium:Trans("LID_QW_NOLEVELQUESTS")
+            else
+                text = AzerothCompendium:Trans("LID_QW_NOQUESTS")
+            end
+
+            frame.empty:ClearAllPoints()
+            frame.empty:SetPoint("CENTER", frame.list, "CENTER", 0, showButton and 16 or 0)
+            frame.empty:SetText(text)
+            frame.empty:Show()
+            frame.showAllBtn:SetShown(showButton)
+        else
+            frame.empty:Hide()
+            frame.showAllBtn:Hide()
+        end
     end
 
     self:Layout()
@@ -2741,7 +2755,10 @@ function Widget:UpdateVisibility()
         return
     end
 
-    self:CreateFrame():Show()
+    local frame = self:CreateFrame()
+    if frame.dungeonDropdown then frame.dungeonDropdown.skipMenuGen = true end
+    frame:Show()
+    if frame.dungeonDropdown then frame.dungeonDropdown.skipMenuGen = false end
     self:Refresh()
 end
 

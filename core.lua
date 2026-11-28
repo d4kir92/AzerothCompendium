@@ -1718,6 +1718,8 @@ local function IsQuestHidden(questID, playerOnly)
 end
 
 function AzerothCompendium:GetQuestCanonicalID(questID, playerOnly)
+    local excl = AzerothCompendium.QUESTEXCLUSIVE
+    if excl == nil or excl[questID] == nil then return questID end
     local variants = AzerothCompendium:GetQuestVariants(questID)
     if #variants == 1 then return questID end
     local fallback = nil
@@ -1824,8 +1826,24 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     local list = {}
     local inInstance = {}
     local onlyOwnClass = playerOnly == true or AzerothCompendium:IsClassFilterOn() == true
+    local hiddenCache = {}
     local function IsHidden(questID)
-        return IsQuestHidden(questID, playerOnly) or onlyOwnClass and not AzerothCompendium:IsQuestForPlayerClass(questID)
+        local cached = hiddenCache[questID]
+        if cached ~= nil then return cached end
+        local hidden = IsQuestHidden(questID, playerOnly) or (onlyOwnClass and not AzerothCompendium:IsQuestForPlayerClass(questID))
+        hiddenCache[questID] = hidden
+        return hidden
+    end
+
+    local excl = AzerothCompendium.QUESTEXCLUSIVE
+    local canonicalCache = {}
+    local function Canonical(id)
+        if excl == nil or excl[id] == nil then return id end
+        local cached = canonicalCache[id]
+        if cached ~= nil then return cached end
+        cached = AzerothCompendium:GetQuestCanonicalID(id, playerOnly)
+        canonicalCache[id] = cached
+        return cached
     end
 
     for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(inst, playerOnly)) do
@@ -1833,7 +1851,7 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     end
 
     local function GetNode(id)
-        id = AzerothCompendium:GetQuestCanonicalID(id, playerOnly)
+        id = Canonical(id)
         local node = nodes[id]
         if node == nil then
             node = {
@@ -1853,8 +1871,8 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     end
 
     local function Link(parentID, childID)
-        parentID = AzerothCompendium:GetQuestCanonicalID(parentID, playerOnly)
-        childID = AzerothCompendium:GetQuestCanonicalID(childID, playerOnly)
+        parentID = Canonical(parentID)
+        childID = Canonical(childID)
         if parentID == childID then return end
         local child = GetNode(childID)
         if child.parentSet[parentID] then return end
@@ -1866,7 +1884,7 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
 
     local visited = {}
     local function Visit(id)
-        id = AzerothCompendium:GetQuestCanonicalID(id, playerOnly)
+        id = Canonical(id)
         if visited[id] then return end
         visited[id] = true
         GetNode(id)
