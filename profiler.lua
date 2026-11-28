@@ -35,6 +35,7 @@ local Profiler = {
 	},
 	skipTables = {
 		Profiler = true,
+		PerfCache = true,
 		UI = true,
 		INSTANCES = true,
 		TRASH = true,

@@ -80,14 +80,20 @@ Theme.BUTTONKEYS = {"Left", "Middle", "Right", "Center", "Background"}
 Theme.TEXTUREGETTERS = {"GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture"}
 
 function AzerothCompendium:GetDesign()
+    local raw = type(ACOTAB) == "table" and ACOTAB["DESIGN"] or nil
+    if Theme.design ~= nil and raw == Theme.rawDesign then return Theme.design end
     local value = self:GetConfig("DESIGN", "modern")
-    if value == "forever" or Theme.PALETTES[value] then return value end
-    return "modern"
+    if value ~= "forever" and not Theme.PALETTES[value] then value = "modern" end
+    Theme.rawDesign = ACOTAB["DESIGN"]
+    Theme.design = value
+    return value
 end
 
 function AzerothCompendium:SetDesign(value)
     if value ~= "forever" and not Theme.PALETTES[value] then value = "modern" end
     self:SetConfig("DESIGN", value)
+    Theme.rawDesign = value
+    Theme.design = value
     Theme:Refresh()
     Theme.PageText:RefreshAll()
 end
@@ -905,14 +911,19 @@ function Theme:Detect(frame)
     if kind == "Button" and self:IsCollapseButton(frame) then return self:SkinCollapseButton(frame) end
     if kind == "Button" and frame.Icon and frame.Label and frame:GetName() and frame:GetName():find("Category", 1, true) then return self:SkinCategory(frame) end
     if frame.GetBackdrop and frame.SetBackdrop and self:IsChromeBackdrop(frame) then return self:SkinBackdrop(frame) end
+    frame.acoTheme = false
+end
+
+function Theme:ScanChildren(...)
+    for i = 1, select("#", ...) do
+        self:Scan(select(i, ...))
+    end
 end
 
 function Theme:Scan(frame)
-    if frame.IsForbidden and frame:IsForbidden() then return end
-    self:Detect(frame)
-    for _, child in ipairs({frame:GetChildren()}) do
-        self:Scan(child)
-    end
+    if not frame:IsShown() or (frame.IsForbidden and frame:IsForbidden()) then return end
+    if frame.acoTheme == nil then self:Detect(frame) end
+    if frame:GetNumChildren() > 0 then self:ScanChildren(frame:GetChildren()) end
 end
 
 function Theme:ApplyPageBackground(texture)
@@ -1108,8 +1119,13 @@ function PageText:Register(root, whole)
     root:HookScript("OnShow", function(sel) PageText:Refresh(sel) end)
     local elapsed = 0
     local ticker = CreateFrame("Frame", nil, root)
+    root.acoPageTicker = ticker
+    ticker:SetShown(not Theme:IsModern())
     ticker:SetScript("OnUpdate", AzerothCompendium.Profile("theme PageText Ticker OnUpdate", function(_, delta)
-        if Theme:IsModern() then return end
+        if Theme:IsModern() then
+            ticker:Hide()
+            return
+        end
         elapsed = elapsed + delta
         if elapsed < 0.5 then return end
         elapsed = 0
@@ -1118,23 +1134,44 @@ function PageText:Register(root, whole)
 end
 
 function PageText:RefreshAll()
+    local modern = Theme:IsModern()
     for _, root in ipairs(self.roots) do
+        if root.acoPageTicker then root.acoPageTicker:SetShown(not modern) end
         if root:IsShown() then self:Refresh(root) end
     end
 end
 
 function Theme:Refresh()
-    local modern = self:IsModern()
+    local design = AzerothCompendium:GetDesign()
+    local modern = design ~= "forever"
+    local designChanged = self.appliedDesign ~= design
+    self.appliedDesign = design
+    if designChanged then
+        for _, root in ipairs(self.PageText.roots) do
+            if root.acoPageTicker then root.acoPageTicker:SetShown(not modern) end
+        end
+        for _, root in ipairs(self.roots) do
+            if root.acoThemeWatcher then root.acoThemeWatcher:SetShown(modern) end
+        end
+    end
+
+    local prevRecords = #self.records
     if modern then
         self:ApplyPalette()
         for _, root in ipairs(self.roots) do
             if root.acoTheme == nil then self:SkinWindow(root) end
-            self:Scan(root)
+            if root:IsShown() then self:Scan(root) end
         end
     end
 
-    for _, record in ipairs(self.records) do
-        self:ApplyRecord(record, modern)
+    if designChanged then
+        for _, record in ipairs(self.records) do
+            self:ApplyRecord(record, modern)
+        end
+    else
+        for i = prevRecords + 1, #self.records do
+            self:ApplyRecord(self.records[i], modern)
+        end
     end
 
     if self.layoutModern ~= modern then
@@ -1146,9 +1183,9 @@ function Theme:Refresh()
         end
     end
 
-    if AzerothCompendium.DungeonTracker and AzerothCompendium.DungeonTracker.frame and AzerothCompendium.DungeonTracker.frame:IsShown() then AzerothCompendium.DungeonTracker:Layout() end
+    if designChanged and AzerothCompendium.DungeonTracker and AzerothCompendium.DungeonTracker.frame and AzerothCompendium.DungeonTracker.frame:IsShown() then AzerothCompendium.DungeonTracker:Layout() end
 
-    if modern then
+    if modern and (designChanged or #self.records > prevRecords) then
         for _, root in ipairs(self.roots) do
             self:Nudge(root)
         end
@@ -1182,19 +1219,35 @@ end
 
 function Theme:RegisterRoot(frame)
     tinsert(self.roots, frame)
-    local watcher = CreateFrame("Frame", nil, frame)
-    watcher.elapsed = 0
-    watcher:SetScript("OnShow", function() Theme:QueueRefresh() end)
-    watcher:SetScript("OnUpdate", AzerothCompendium.Profile("theme RootWatcher OnUpdate", function(sel, delta)
-        sel.elapsed = sel.elapsed + delta
-        if sel.elapsed < 0.5 then return end
-        sel.elapsed = 0
-        if not Theme:IsModern() then return end
-        local count = frame:GetNumChildren()
-        if count == sel.count then return end
-        sel.count = count
-        Theme:QueueRefresh()
-    end))
+    frame:HookScript("OnShow", function() Theme:QueueRefresh() end)
+    if C_Timer ~= nil and C_Timer.NewTicker ~= nil then
+        local lastCount = nil
+        frame.acoThemeTicker = C_Timer.NewTicker(1, AzerothCompendium.Profile("theme RootWatcher Ticker", function()
+            if not Theme:IsModern() or not frame:IsShown() then return end
+            local count = frame:GetNumChildren()
+            if count == lastCount then return end
+            lastCount = count
+            Theme:QueueRefresh()
+        end))
+    else
+        local watcher = CreateFrame("Frame", nil, frame)
+        frame.acoThemeWatcher = watcher
+        watcher.elapsed = 0
+        watcher:SetShown(Theme:IsModern())
+        watcher:SetScript("OnUpdate", AzerothCompendium.Profile("theme RootWatcher OnUpdate", function(sel, delta)
+            sel.elapsed = sel.elapsed + delta
+            if sel.elapsed < 0.5 then return end
+            sel.elapsed = 0
+            if not Theme:IsModern() then
+                sel:Hide()
+                return
+            end
+            local count = frame:GetNumChildren()
+            if count == sel.count then return end
+            sel.count = count
+            Theme:QueueRefresh()
+        end))
+    end
 
     if not self.hooked and type(AzerothCompendium.RefreshCompendium) == "function" then
         self.hooked = true

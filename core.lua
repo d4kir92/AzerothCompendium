@@ -240,15 +240,60 @@ local PROFICIENCY = {
     },
 }
 
-function AzerothCompendium:GetConfig(key, value)
-    ACOTAB = ACOTAB or {}
-    if ACOTAB[key] == nil then ACOTAB[key] = value end
+AzerothCompendium.PerfCache = {
+    clientLocale = GetLocale(),
+    interface = select(4, GetBuildInfo()),
+    junk = {},
+    atlas = {},
+    questDiffLevel = {},
+    qCompleted = {},
+    qActive = {},
+    qReady = {},
+    questStatusTime = 0,
+}
+do
+    local c = AzerothCompendium.PerfCache
+    local iface = c.interface
+    c.isClassicEraClient = type(iface) == "number" and iface < 16000
+    c.isTBCClient = type(iface) == "number" and iface >= 20000 and iface < 30000
+    if type(iface) == "number" then
+        if iface >= 20000 and iface < 30000 then
+            c.expansionClientFlavor = "tbc"
+        elseif iface >= 30000 and iface < 40000 then
+            c.expansionClientFlavor = "wrath"
+        elseif iface >= 40000 and iface < 50000 then
+            c.expansionClientFlavor = "cata"
+        elseif iface >= 50000 and iface < 60000 then
+            c.expansionClientFlavor = "mists"
+        end
+    end
 
-    return ACOTAB[key]
+    local origAtlasExists = AzerothCompendium.AtlasExists
+    if type(origAtlasExists) == "function" then
+        function AzerothCompendium:AtlasExists(atlas)
+            if type(atlas) ~= "string" or atlas == "" then return false end
+            local cached = c.atlas[atlas]
+            if cached ~= nil then return cached end
+            local result = origAtlasExists(self, atlas) == true
+            c.atlas[atlas] = result
+            return result
+        end
+    end
+end
+
+function AzerothCompendium:GetConfig(key, value)
+    if ACOTAB == nil then ACOTAB = {} end
+    local current = ACOTAB[key]
+    if current == nil then
+        ACOTAB[key] = value
+        return value
+    end
+
+    return current
 end
 
 function AzerothCompendium:SetConfig(key, value)
-    ACOTAB = ACOTAB or {}
+    if ACOTAB == nil then ACOTAB = {} end
     AzerothCompendium:SV(ACOTAB, key, value)
 end
 
@@ -262,7 +307,7 @@ function AzerothCompendium:GetLanguage()
     local lang = type(ACOTAB) == "table" and ACOTAB["LANGUAGE"] or nil
     if lang ~= nil and LANGUAGE_NAMES[lang] ~= nil then return lang end
 
-    return GetLocale()
+    return AzerothCompendium.PerfCache.clientLocale
 end
 
 function AzerothCompendium:GetLanguageName()
@@ -436,26 +481,20 @@ function AzerothCompendium:MarkLootMessageSeen(message)
 end
 
 function AzerothCompendium:IsClassicEraClient()
-    local interface = select(4, GetBuildInfo())
-    return type(interface) == "number" and interface < 16000
+    return AzerothCompendium.PerfCache.isClassicEraClient
 end
 
 function AzerothCompendium:IsTBCClient()
-    local interface = select(4, GetBuildInfo())
-    return type(interface) == "number" and interface >= 20000 and interface < 30000
+    return AzerothCompendium.PerfCache.isTBCClient
 end
 
 function AzerothCompendium:GetExpansionClientFlavor()
-    local interface = select(4, GetBuildInfo())
-    if type(interface) ~= "number" then return nil end
-    if interface >= 20000 and interface < 30000 then return "tbc" end
-    if interface >= 30000 and interface < 40000 then return "wrath" end
-    if interface >= 40000 and interface < 50000 then return "cata" end
-    if interface >= 50000 and interface < 60000 then return "mists" end
+    return AzerothCompendium.PerfCache.expansionClientFlavor
 end
 
 function AzerothCompendium:IsFixedFlavorClient()
-    return AzerothCompendium:IsClassicEraClient() or AzerothCompendium:GetExpansionClientFlavor() ~= nil
+    local c = AzerothCompendium.PerfCache
+    return c.isClassicEraClient or c.expansionClientFlavor ~= nil
 end
 
 AzerothCompendium.FlavorOrder = {"classic_era", "tbc", "wrath", "cata", "mists"}
@@ -493,7 +532,9 @@ function AzerothCompendium:IsInstanceInFlavor(inst)
 end
 
 function AzerothCompendium:GetFlavorChoices()
-    local flavor = AzerothCompendium:GetExpansionClientFlavor()
+    local c = AzerothCompendium.PerfCache
+    if c.flavorChoices then return c.flavorChoices end
+    local flavor = c.expansionClientFlavor
     if flavor then
         local choices = {}
         for _, value in ipairs(AzerothCompendium.FlavorOrder) do
@@ -504,18 +545,20 @@ function AzerothCompendium:GetFlavorChoices()
 
             if value == flavor then break end
         end
+        c.flavorChoices = choices
         return choices
     end
 
-    if AzerothCompendium:IsClassicEraClient() then
-        return {
+    if c.isClassicEraClient then
+        c.flavorChoices = {
             {
                 label = "Classic Era",
                 value = FLAVOR_CLASSIC_ERA
             }
         }
+        return c.flavorChoices
     end
-    return {
+    c.flavorChoices = {
         {
             label = "Classic Era",
             value = FLAVOR_CLASSIC_ERA
@@ -525,6 +568,7 @@ function AzerothCompendium:GetFlavorChoices()
             value = FLAVOR_FOREVER
         }
     }
+    return c.flavorChoices
 end
 
 function AzerothCompendium:GetFlavorText()
@@ -682,24 +726,35 @@ function AzerothCompendium:IsMaxLevelInstance(inst)
 end
 
 function AzerothCompendium:GetFlavor()
-    local clientFlavor = AzerothCompendium:GetExpansionClientFlavor()
+    local c = AzerothCompendium.PerfCache
+    if c.isClassicEraClient and not c.expansionClientFlavor then return FLAVOR_CLASSIC_ERA end
+    local raw = type(ACOTAB) == "table" and ACOTAB["FLAVOR"] or nil
+    if c.flavor ~= nil and raw == c.rawFlavor then return c.flavor end
+    local clientFlavor = c.expansionClientFlavor
     if clientFlavor then
         local selected = AzerothCompendium:GetConfig("FLAVOR", clientFlavor)
         for _, choice in ipairs(AzerothCompendium:GetFlavorChoices()) do
-            if choice.value == selected then return selected end
+            if choice.value == selected then
+                c.rawFlavor = ACOTAB["FLAVOR"]
+                c.flavor = selected
+                return selected
+            end
         end
 
         AzerothCompendium:SetConfig("FLAVOR", clientFlavor)
+        c.rawFlavor = ACOTAB["FLAVOR"]
+        c.flavor = clientFlavor
         return clientFlavor
     end
 
-    if AzerothCompendium:IsClassicEraClient() then return FLAVOR_CLASSIC_ERA end
     local flavor = AzerothCompendium:GetConfig("FLAVOR", FLAVOR_FOREVER)
     if flavor ~= FLAVOR_FOREVER and flavor ~= FLAVOR_CLASSIC_ERA then
         flavor = FLAVOR_FOREVER
         AzerothCompendium:SetConfig("FLAVOR", flavor)
     end
 
+    c.rawFlavor = ACOTAB["FLAVOR"]
+    c.flavor = flavor
     return flavor
 end
 
@@ -709,19 +764,28 @@ function AzerothCompendium:SetFlavor(value)
         if choice.value == value then valid = true end
     end
 
-    if valid and not AzerothCompendium:IsFlavorLocked() then AzerothCompendium:SetConfig("FLAVOR", value) end
+    if valid and not AzerothCompendium:IsFlavorLocked() then
+        AzerothCompendium:SetConfig("FLAVOR", value)
+        AzerothCompendium.PerfCache.flavor = nil
+        AzerothCompendium.PerfCache.rawFlavor = nil
+    end
     if AzerothCompendium.Library then AzerothCompendium.Library:SyncTab() end
     if AzerothCompendium.SyncCompendiumFlavor then AzerothCompendium:SyncCompendiumFlavor() end
     if AzerothCompendium.RefreshCompendium then AzerothCompendium:RefreshCompendium() end
 end
 
 function AzerothCompendium:IsWishlistEnabled()
-    ACOTAB = ACOTAB or {}
-    if ACOTAB["WISHLISTENABLED"] ~= nil then
-        if ACOTAB["WISHLISTENABLED"] == false and ACOTAB["SHOWTAB_WISHLIST"] == nil then ACOTAB["SHOWTAB_WISHLIST"] = false end
-        ACOTAB["WISHLISTENABLED"] = nil
+    if ACOTAB == nil then ACOTAB = {} end
+    local c = AzerothCompendium.PerfCache
+    if not c.wishlistMigrated then
+        c.wishlistMigrated = true
+        if ACOTAB["WISHLISTENABLED"] ~= nil then
+            if ACOTAB["WISHLISTENABLED"] == false and ACOTAB["SHOWTAB_WISHLIST"] == nil then ACOTAB["SHOWTAB_WISHLIST"] = false end
+            ACOTAB["WISHLISTENABLED"] = nil
+        end
     end
-    return AzerothCompendium:GetConfig("SHOWTAB_WISHLIST", true) ~= false
+    if ACOTAB["SHOWTAB_WISHLIST"] == nil then ACOTAB["SHOWTAB_WISHLIST"] = true end
+    return ACOTAB["SHOWTAB_WISHLIST"] ~= false
 end
 
 function AzerothCompendium:GetWishlist()
@@ -920,9 +984,11 @@ end
 local creatureNames = {cache = {}, tries = {}, waiting = {}, scheduled = false}
 
 function AzerothCompendium:GetSavedCreatureNames()
+    local flavor = AzerothCompendium:GetFlavor()
+    if creatureNames.saved ~= nil and creatureNames.cacheFlavor == flavor and type(ACOTAB) == "table" and type(ACOTAB["CREATURENAMES"]) == "table" then return creatureNames.saved end
     ACOTAB = ACOTAB or {}
     if type(ACOTAB["CREATURENAMES"]) ~= "table" then ACOTAB["CREATURENAMES"] = {} end
-    local key = AzerothCompendium:GetFlavor() .. ":" .. GetLocale()
+    local key = flavor .. ":" .. AzerothCompendium.PerfCache.clientLocale
     if creatureNames.cacheKey ~= key then
         creatureNames.cacheKey = key
         creatureNames.cache = {}
@@ -930,8 +996,10 @@ function AzerothCompendium:GetSavedCreatureNames()
     end
 
     if type(ACOTAB["CREATURENAMES"][key]) ~= "table" then ACOTAB["CREATURENAMES"][key] = {} end
+    creatureNames.cacheFlavor = flavor
+    creatureNames.saved = ACOTAB["CREATURENAMES"][key]
 
-    return ACOTAB["CREATURENAMES"][key]
+    return creatureNames.saved
 end
 
 function AzerothCompendium:ReadCreatureName(npcID)
@@ -1180,18 +1248,28 @@ function AzerothCompendium:IsQuestUnavailable(questID)
 end
 
 function AzerothCompendium:GetItemGatedQuestState()
-    local state = ""
+    local c = AzerothCompendium.PerfCache
+    local now = GetTime and GetTime() or 0
+    if c.gatedState ~= nil and (now - (c.gatedTime or 0)) < 0.25 then return c.gatedState end
+    local mask = 0
+    local bitVal = 1
     for questID in pairs(AzerothCompendium.ITEMGATEDQUESTS) do
-        if not AzerothCompendium:IsQuestUnavailable(questID) then state = state .. questID .. "," end
+        if not AzerothCompendium:IsQuestUnavailable(questID) then mask = mask + bitVal end
+        bitVal = bitVal * 2
     end
 
-    return state
+    c.gatedState = mask
+    c.gatedTime = now
+    return mask
 end
 
 local instanceQuestCache = {lists = {}}
 function AzerothCompendium:InvalidateInstanceQuests()
     instanceQuestCache.key = nil
     if instanceQuestCache.player then instanceQuestCache.player.key = nil end
+    local c = AzerothCompendium.PerfCache
+    c.gatedState = nil
+    c.questStatusTime = 0
 end
 
 function AzerothCompendium:GetInstanceQuests(inst, playerOnly)
@@ -1237,16 +1315,23 @@ function AzerothCompendium:GetInstanceQuests(inst, playerOnly)
         local canonical = AzerothCompendium:GetQuestCanonicalID(available[index][1], playerOnly)
         if canonical ~= available[index][1] and listed[canonical] then tremove(available, index) end
     end
-    table.sort(available, function(a, b)
-        local levelA = AzerothCompendium:GetQuestRecommendedLevel(a)
-        local levelB = AzerothCompendium:GetQuestRecommendedLevel(b)
-        if levelA ~= levelB then return levelA < levelB end
-        local nameA = AzerothCompendium:GetQuestName(a)
-        local nameB = AzerothCompendium:GetQuestName(b)
-        if nameA ~= nameB then return nameA < nameB end
 
-        return a[1] < b[1]
-    end)
+    if #available > 1 then
+        local levels, names = {}, {}
+        for _, quest in ipairs(available) do
+            levels[quest] = AzerothCompendium:GetQuestRecommendedLevel(quest)
+            names[quest] = AzerothCompendium:GetQuestName(quest)
+        end
+
+        table.sort(available, function(a, b)
+            local levelA, levelB = levels[a], levels[b]
+            if levelA ~= levelB then return levelA < levelB end
+            local nameA, nameB = names[a], names[b]
+            if nameA ~= nameB then return nameA < nameB end
+
+            return a[1] < b[1]
+        end)
+    end
     cache.lists[inst.id] = available
 
     return available
@@ -1255,9 +1340,15 @@ end
 function AzerothCompendium:GetQuestRecommendedLevel(quest)
     if quest == nil then return 0 end
     local questID = type(quest) == "table" and quest[1] or quest
+    local diffCache = AzerothCompendium.PerfCache.questDiffLevel
+    local cached = diffCache[questID]
+    if cached ~= nil then return cached end
     if C_QuestLog and C_QuestLog.GetQuestDifficultyLevel then
         local ok, level = pcall(C_QuestLog.GetQuestDifficultyLevel, questID)
-        if ok and type(level) == "number" and level > 0 then return level end
+        if ok and type(level) == "number" and level > 0 then
+            diffCache[questID] = level
+            return level
+        end
     end
     if type(quest) == "table" and type(quest[2]) == "number" then return quest[2] end
     local data = AzerothCompendium:GetQuestDataByID(questID)
@@ -1428,11 +1519,32 @@ local function IsSingleQuestCompleted(questID)
 end
 
 function AzerothCompendium:IsQuestCompleted(questID)
-    for _, id in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
-        if IsSingleQuestCompleted(id) then return true end
+    local c = AzerothCompendium.PerfCache
+    local now = GetTime and GetTime() or 0
+    if (now - c.questStatusTime) >= 0.1 then
+        wipe(c.qCompleted)
+        wipe(c.qActive)
+        wipe(c.qReady)
+        c.questStatusTime = now
     end
 
-    return false
+    local cached = c.qCompleted[questID]
+    if cached ~= nil then return cached end
+    local result = false
+    local excl = AzerothCompendium.QUESTEXCLUSIVE
+    if excl == nil or excl[questID] == nil then
+        result = IsSingleQuestCompleted(questID)
+    else
+        for _, id in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
+            if IsSingleQuestCompleted(id) then
+                result = true
+                break
+            end
+        end
+    end
+
+    c.qCompleted[questID] = result
+    return result
 end
 
 local function IsSingleQuestActive(questID)
@@ -1450,11 +1562,32 @@ local function IsSingleQuestActive(questID)
 end
 
 function AzerothCompendium:IsQuestActive(questID)
-    for _, id in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
-        if IsSingleQuestActive(id) then return true end
+    local c = AzerothCompendium.PerfCache
+    local now = GetTime and GetTime() or 0
+    if (now - c.questStatusTime) >= 0.1 then
+        wipe(c.qCompleted)
+        wipe(c.qActive)
+        wipe(c.qReady)
+        c.questStatusTime = now
     end
 
-    return false
+    local cached = c.qActive[questID]
+    if cached ~= nil then return cached end
+    local result = false
+    local excl = AzerothCompendium.QUESTEXCLUSIVE
+    if excl == nil or excl[questID] == nil then
+        result = IsSingleQuestActive(questID)
+    else
+        for _, id in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
+            if IsSingleQuestActive(id) then
+                result = true
+                break
+            end
+        end
+    end
+
+    c.qActive[questID] = result
+    return result
 end
 
 local function IsSingleQuestReadyForTurnIn(questID)
@@ -1482,11 +1615,32 @@ local function IsSingleQuestReadyForTurnIn(questID)
 end
 
 function AzerothCompendium:IsQuestReadyForTurnIn(questID)
-    for _, id in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
-        if IsSingleQuestReadyForTurnIn(id) then return true end
+    local c = AzerothCompendium.PerfCache
+    local now = GetTime and GetTime() or 0
+    if (now - c.questStatusTime) >= 0.1 then
+        wipe(c.qCompleted)
+        wipe(c.qActive)
+        wipe(c.qReady)
+        c.questStatusTime = now
     end
 
-    return false
+    local cached = c.qReady[questID]
+    if cached ~= nil then return cached end
+    local result = false
+    local excl = AzerothCompendium.QUESTEXCLUSIVE
+    if excl == nil or excl[questID] == nil then
+        result = IsSingleQuestReadyForTurnIn(questID)
+    else
+        for _, id in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
+            if IsSingleQuestReadyForTurnIn(id) then
+                result = true
+                break
+            end
+        end
+    end
+
+    c.qReady[questID] = result
+    return result
 end
 
 function AzerothCompendium:GetQuestChain(questID)
@@ -2046,19 +2200,61 @@ local prerequisiteInstancesByQuestID = nil
 local function GetPrerequisiteInstancesByQuestID()
     if prerequisiteInstancesByQuestID ~= nil then return prerequisiteInstancesByQuestID end
     prerequisiteInstancesByQuestID = {}
+    local prereqsMap = AzerothCompendium.QUESTPREREQUISITES or {}
+    local chainsMap = AzerothCompendium.QUESTCHAINS or {}
+    local eligible = {}
+    local function IsEligible(id)
+        local ok = eligible[id]
+        if ok ~= nil then return ok end
+        ok = AzerothCompendium:IsQuestForFlavor(id) and not AzerothCompendium:IsQuestUnavailable(id)
+        eligible[id] = ok
+        return ok
+    end
+
     local seen = {}
+    local visited = {}
+    local function Collect(id, rootID, inst)
+        if visited[id] or not IsEligible(id) then return end
+        visited[id] = true
+        if id ~= rootID then
+            local list = prerequisiteInstancesByQuestID[id]
+            if list == nil then
+                list = {}
+                prerequisiteInstancesByQuestID[id] = list
+                seen[id] = {}
+            end
+            if not seen[id][inst.id] then
+                seen[id][inst.id] = true
+                tinsert(list, inst)
+            end
+        end
+
+        local prereqs = prereqsMap[id]
+        if prereqs then
+            for _, prereqID in ipairs(prereqs) do
+                Collect(prereqID, rootID, inst)
+            end
+        end
+
+        local nested = chainsMap[id]
+        if nested then
+            for _, nestedID in ipairs(nested) do
+                if nestedID ~= id then Collect(nestedID, rootID, inst) end
+            end
+        end
+    end
+
     for _, inst in ipairs(AzerothCompendium.INSTANCES or {}) do
         for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(inst)) do
-            for _, step in ipairs(AzerothCompendium:GetQuestChain(quest[1])) do
-                local stepID = step[1]
-                if stepID ~= quest[1] then
-                    prerequisiteInstancesByQuestID[stepID] = prerequisiteInstancesByQuestID[stepID] or {}
-                    seen[stepID] = seen[stepID] or {}
-                    if not seen[stepID][inst.id] then
-                        seen[stepID][inst.id] = true
-                        tinsert(prerequisiteInstancesByQuestID[stepID], inst)
-                    end
+            local rootID = quest[1]
+            wipe(visited)
+            local chain = chainsMap[rootID]
+            if chain then
+                for _, cid in ipairs(chain) do
+                    Collect(cid, rootID, inst)
                 end
+            else
+                Collect(rootID, rootID, inst)
             end
         end
     end
@@ -2763,10 +2959,20 @@ function AzerothCompendium:GetItemDisplay(itemID)
 end
 
 function AzerothCompendium:IsJunkItem(itemID)
+    if itemID == nil then return false end
+    local junkCache = AzerothCompendium.PerfCache.junk
+    local cached = junkCache[itemID]
+    if cached ~= nil then return cached end
     local quality = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(itemID)
     if quality == nil then quality = select(3, AzerothCompendium:GetItemInfo(itemID)) end
-    if quality == nil then AzerothCompendium.ItemJunkPending[itemID] = true end
-    return quality == 0
+    if quality == nil then
+        AzerothCompendium.ItemJunkPending[itemID] = true
+        return false
+    end
+
+    local isJunk = quality == 0
+    junkCache[itemID] = isJunk
+    return isJunk
 end
 
 function AzerothCompendium:GetItemSlotText(itemID)
@@ -2898,42 +3104,52 @@ function AzerothCompendium:PreloadItems()
     preloaded = true
     local request = C_Item and C_Item.RequestLoadItemDataByID
     if request == nil then return end
+    local isCached = C_Item and C_Item.IsItemDataCachedByID
     local queue = {}
+    local seen = {}
+    local function Enqueue(id)
+        if type(id) ~= "number" or seen[id] then return end
+        seen[id] = true
+        if isCached and isCached(id) then return end
+        tinsert(queue, id)
+    end
+
     for _, source in ipairs({AzerothCompendium.INSTANCES or {}, AzerothCompendium.VENDORS or {}}) do
         for _, inst in ipairs(source) do
             for _, boss in ipairs(inst.bosses or {}) do
                 for _, entry in ipairs(boss.loot or {}) do
-                    tinsert(queue, entry[1])
+                    Enqueue(entry[1])
                 end
             end
         end
     end
     for _, entry in pairs(AzerothCompendium.QUESTSTARTITEMS or {}) do
-        tinsert(queue, entry[1])
+        Enqueue(entry[1])
     end
 
     for _, entry in ipairs(AzerothCompendium.WORLDQUESTITEMS or {}) do
-        tinsert(queue, entry.itemID)
+        Enqueue(entry.itemID)
         if C_QuestLog and C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(entry.questID) end
     end
 
     for _, rewards in pairs(AzerothCompendium.QUESTREWARDS or {}) do
         for _, list in ipairs({rewards.items or {}, rewards.choices or {}}) do
             for _, entry in ipairs(list) do
-                tinsert(queue, entry[1])
+                Enqueue(entry[1])
             end
         end
     end
 
+    if #queue == 0 then return end
     local index = 1
     local function Step()
-        local last = math.min(index + 49, #queue)
+        local last = math.min(index + 99, #queue)
         for i = index, last do
             request(queue[i])
         end
 
         index = last + 1
-        if index <= #queue then AzerothCompendium:After(0.1, Step, "AzerothCompendium:PreloadItems") end
+        if index <= #queue then AzerothCompendium:After(0.15, Step, "AzerothCompendium:PreloadItems") end
     end
 
     Step()

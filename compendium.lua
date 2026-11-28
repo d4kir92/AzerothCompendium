@@ -2453,9 +2453,32 @@ function MapPins.FindBoss(npcID, inst)
 end
 
 function MapPins.GetBossLevel(boss)
-    MapPins.Init()
+    if not MapPins.ready then MapPins.Init() end
     local data = AzerothCompendium.INSTANCEMAPPINS
     if data == nil or boss == nil or boss.npcs == nil then return nil end
+    if not MapPins.debug and selectedInstance ~= nil then
+        local instID = selectedInstance.id
+        if MapPins.bossLevelInstID ~= instID then
+            MapPins.bossLevelInstID = instID
+            local map = {}
+            for index, info in ipairs(GetInstanceMaps() or {}) do
+                for _, entry in ipairs(data[info.id] or {}) do
+                    if entry[1] == "boss" and not MapPins.IsHidden(entry) and map[entry[4]] == nil then map[entry[4]] = index end
+                end
+            end
+
+            MapPins.bossLevelMap = map
+        end
+
+        local map = MapPins.bossLevelMap
+        for _, id in ipairs(boss.npcs) do
+            if map[id] ~= nil then return map[id] end
+        end
+
+        return nil
+    end
+
+    MapPins.bossLevelInstID = nil
     for index, info in ipairs(GetInstanceMaps() or {}) do
         for _, entry in ipairs(data[info.id] or {}) do
             if entry[1] == "boss" and not MapPins.IsHidden(entry) then
@@ -2641,9 +2664,17 @@ function MapPins.Style(pin)
         pin.ring:Show()
         pin.ring:SetVertexColor(1, 1, 1, 1)
         pin.highlight:SetTexture(nil)
-        local applied = false
-        if pin.boss.model ~= nil and SetPortraitTextureFromCreatureDisplayID then applied = pcall(SetPortraitTextureFromCreatureDisplayID, pin.portrait, pin.boss.model) end
-        if not applied then pin.portrait:SetTexture(BOSS_PORTRAIT_FALLBACK) end
+        local model = pin.boss.model
+        if model == nil or pin.portraitModel ~= model then
+            local applied = false
+            if model ~= nil and SetPortraitTextureFromCreatureDisplayID then applied = pcall(SetPortraitTextureFromCreatureDisplayID, pin.portrait, model) end
+            if applied then
+                pin.portraitModel = model
+            else
+                pin.portraitModel = nil
+                pin.portrait:SetTexture(BOSS_PORTRAIT_FALLBACK)
+            end
+        end
         local killed = AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(pin.boss or pin.entry[4])
         if killed then
             pin.portrait:SetDesaturated(true)
@@ -2653,6 +2684,7 @@ function MapPins.Style(pin)
         return
     end
 
+    pin.portraitModel = nil
     if isItem then
         local _, _, _, _, texture = AzerothCompendium:GetItemDisplay(pin.entry[4])
         pin.portrait:SetTexture(texture or 134400)
@@ -6953,8 +6985,16 @@ local function CreateJournal()
         sel.posElapsed = (sel.posElapsed or 0) + elapsed
         if sel.posElapsed < 0.05 then return end
         sel.posElapsed = 0
+        if IsInInstance ~= nil and not select(1, IsInInstance()) then
+            if sel.outsideCleared then return end
+            sel.outsideCleared = true
+        else
+            sel.outsideCleared = false
+        end
+
         if AzerothCompendium.UpdateCompendiumPosArrow ~= nil then AzerothCompendium:UpdateCompendiumPosArrow() end
     end))
+    mapView:HookScript("OnShow", function(sel) sel.outsideCleared = false end)
     mapView:HookScript("OnHide", function()
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(mapView.posArrow, "AC_Compendium") end
         if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(mapView.groupLayer) end
@@ -8881,10 +8921,19 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         local junkPending = AzerothCompendium.ItemJunkPending[itemID]
         AzerothCompendium.ItemClassPending[itemID] = nil
         AzerothCompendium.ItemJunkPending[itemID] = nil
-        local loot = compendium and compendium.loot
-        if success and loot and compendium:IsShown() and loot:IsShown() and loot.filterItems and loot.filterItems[itemID]
-            and (classChanged and AzerothCompendium:IsClassFilterOn() or junkPending and AzerothCompendium:IsJunkItem(itemID)) then
-            sel.lootFilterRefreshPending = true
+        if compendium == nil or not compendium:IsShown() then return end
+        local loot = compendium.loot
+        if success and loot and loot:IsShown() and loot.filterItems and loot.filterItems[itemID] then
+            sel.lootItemDirty = true
+            if classChanged and AzerothCompendium:IsClassFilterOn() or junkPending and AzerothCompendium:IsJunkItem(itemID) then sel.lootFilterRefreshPending = true end
+        elseif listKind == "dashboard" or listKind == "allitems" or listKind == "wishlist" or listKind == "worldquestitems" then
+            sel.viewItemDirty = true
+        elseif compendium.questTree and compendium.questTree:IsShown() then
+            sel.questItemDirty = true
+        elseif compendium.mapView and compendium.mapView:IsShown() then
+            sel.mapItemDirty = true
+        else
+            return
         end
     end
     if event == "GLOBAL_MOUSE_DOWN" then
@@ -8951,14 +9000,30 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         return
     end
 
-    if event == "QUEST_DATA_LOAD_RESULT" then AzerothCompendium:InvalidateInstanceQuests() end
-    if compendium == nil or not compendium:IsShown() then return end
+    if event == "QUEST_DATA_LOAD_RESULT" then sel.questDataDirty = true end
+    if compendium == nil or not compendium:IsShown() then
+        if sel.questDataDirty then
+            sel.questDataDirty = nil
+            AzerothCompendium:InvalidateInstanceQuests()
+        end
+        return
+    end
     if refreshPending then return end
     refreshPending = true
     AzerothCompendium:After(0.25, function()
         refreshPending = false
         local refreshLootFilters = sel.lootFilterRefreshPending
+        local lootItemDirty = sel.lootItemDirty
+        local questItemDirty = sel.questItemDirty
+        local mapItemDirty = sel.mapItemDirty
+        local questDataDirty = sel.questDataDirty
         sel.lootFilterRefreshPending = nil
+        sel.lootItemDirty = nil
+        sel.questItemDirty = nil
+        sel.mapItemDirty = nil
+        sel.viewItemDirty = nil
+        sel.questDataDirty = nil
+        if questDataDirty then AzerothCompendium:InvalidateInstanceQuests() end
         if compendium ~= nil and compendium:IsShown() then
             if listKind == "dashboard" then
                 AzerothCompendium:RefreshDashboard()
@@ -8969,15 +9034,14 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
             elseif listKind == "worldquestitems" then
                 RefreshWorldQuestItemsView()
             else
-                compendium.instances:Refresh()
-                compendium.bosses:Refresh()
+                if questDataDirty then compendium.instances:Refresh() end
                 if compendium.loot:IsShown() and (refreshLootFilters or compendium.loot.sharedPending) then
                     RefreshDetail(true)
-                elseif compendium.loot:IsShown() then
+                elseif compendium.loot:IsShown() and lootItemDirty then
                     compendium.loot:Refresh()
                 end
-                compendium.questTree:Refresh()
-                if compendium.mapView:IsShown() then MapPins.Update(compendium.mapView) end
+                if compendium.questTree:IsShown() and (questItemDirty or questDataDirty) then compendium.questTree:Refresh() end
+                if compendium.mapView:IsShown() and (mapItemDirty or questDataDirty) then MapPins.Update(compendium.mapView) end
             end
         end
     end, "AzerothCompendium:ItemInfo")

@@ -4,16 +4,20 @@ AC.WishlistStars = Stars
 
 function Stars:CanAccess(object)
     if not object then return false end
-    for _, method in ipairs(self.accessMethods) do
-        if type(object[method]) == "function" then
-            local ok, value = pcall(object[method], object)
-            if not ok or (issecretvalue and issecretvalue(value)) then return false end
-            if method == "CanBeAccessedInContext" then
-                if not value then return false end
-            elseif value then
-                return false
-            end
-        end
+    local fn = object.IsForbidden
+    if type(fn) == "function" then
+        local ok, value = pcall(fn, object)
+        if not ok or (issecretvalue and issecretvalue(value)) or value then return false end
+    end
+    fn = object.HasAnyForbiddenAspects
+    if type(fn) == "function" then
+        local ok, value = pcall(fn, object)
+        if not ok or (issecretvalue and issecretvalue(value)) or value then return false end
+    end
+    fn = object.CanBeAccessedInContext
+    if type(fn) == "function" then
+        local ok, value = pcall(fn, object)
+        if not ok or (issecretvalue and issecretvalue(value)) or not value then return false end
     end
     return true
 end
@@ -118,15 +122,23 @@ function AC:UpdateWishlistStar(button, icon, itemID)
     pcall(Stars.Update, Stars, button, entry)
 end
 
+function Stars:HasWishlistItems()
+    if type(ACOTAB) == "table" and ACOTAB["SHOWTAB_WISHLIST"] == false then return false end
+    local list = type(ACOTABPC) == "table" and ACOTABPC["WISHLIST"]
+    if type(list) == "table" then return next(list) ~= nil end
+    return AC:IsWishlistEnabled() and next(AC:GetWishlist()) ~= nil
+end
+
 function Stars:Update(button, entry)
     if not AC:IsWishlistEnabled() then
-        if entry.star and self:CanAccess(entry.star) then entry.star:Hide() end
+        if entry.star and (entry.explicit or self:CanAccess(entry.star)) then entry.star:Hide() end
         return
     end
-    if not self:CanAccess(button) or button.AttachTexture or not self:CanAccess(entry.icon) or (entry.star and not self:CanAccess(entry.star)) then return end
+    if not entry.explicit and (not self:CanAccess(button) or button.AttachTexture) then return end
     local visible = button:IsVisible()
     if issecretvalue and issecretvalue(visible) then return end
     if not visible then return end
+    if not entry.explicit and not self:CanAccess(entry.icon) then return end
     if self.baganatorRegistered and button.BGR then
         if entry.star then entry.star:Hide() end
         return
@@ -150,6 +162,7 @@ function Stars:Update(button, entry)
     if entry.star then
         entry.star:SetTexture(texture)
         entry.star:SetShown(texture ~= nil)
+        if texture ~= nil then self.hasVisibleStars = true end
     end
 end
 
@@ -182,7 +195,11 @@ function Stars:Track(button)
 end
 
 function Stars:Wake()
-    if self.watcher then self.watcher:Show() end
+    if self.awake then return end
+    if self.watcher then
+        self.awake = true
+        self.watcher:Show()
+    end
 end
 
 function Stars.OnButtonShow(button)
@@ -199,6 +216,10 @@ function Stars.OnContainerShow()
 end
 
 function Stars:UpdatePending()
+    if not self:HasWishlistItems() and not self.hasVisibleStars then
+        wipe(self.pending)
+        return
+    end
     for button in pairs(self.pending) do
         self.pending[button] = nil
         local entry = self.buttons[button]
@@ -211,14 +232,20 @@ end
 
 function Stars:Refresh()
     self.full = false
-    if AC:IsWishlistEnabled() and self.discover and EnumerateFrames then
+    local hasItems = self:HasWishlistItems()
+    if not hasItems and not self.hasVisibleStars then
+        wipe(self.pending)
+        return
+    end
+    if hasItems and self.discover and EnumerateFrames then
         self.discover = false
         local frame = EnumerateFrames()
         while frame do
-            if self:CanAccess(frame) then pcall(self.Track, self, frame) end
+            pcall(self.Track, self, frame)
             frame = EnumerateFrames(frame)
         end
     end
+    self.hasVisibleStars = false
     for button, entry in pairs(self.buttons) do
         local updated, drop = pcall(self.Update, self, button, entry)
         if (not updated or drop == true) and not entry.explicit then self.buttons[button] = nil end
@@ -281,12 +308,14 @@ end))
 Stars:RegisterBaganator()
 watcher:SetScript("OnUpdate", AC.Profile("wishlist OnUpdate", function(sel)
     if not (Stars.full or Stars.containers or Stars.discover or next(Stars.pending)) then
+        Stars.awake = false
         sel:Hide()
         return
     end
-    if not AC:IsWishlistEnabled() then
+    if not Stars:HasWishlistItems() and not Stars.hasVisibleStars then
         Stars.full, Stars.containers = false, false
         wipe(Stars.pending)
+        Stars.awake = false
         sel:Hide()
         return
     end
@@ -299,17 +328,31 @@ watcher:SetScript("OnUpdate", AC.Profile("wishlist OnUpdate", function(sel)
     else
         Stars:UpdatePending()
     end
+    if not (Stars.full or Stars.containers or Stars.discover or next(Stars.pending)) then
+        Stars.awake = false
+        sel:Hide()
+    end
 end))
 if C_Timer and C_Timer.NewTicker then
     C_Timer.NewTicker(Stars.fallbackInterval, AC.Profile("wishlist FallbackTicker", function()
-        if not AC:IsWishlistEnabled() then return end
+        if not Stars:HasWishlistItems() and not Stars.hasVisibleStars then return end
         Stars.full = true
         Stars:Wake()
     end))
 end
 local function OnItemButtonTexture(button)
+    if not Stars.hasVisibleStars then
+        if type(ACOTAB) == "table" and ACOTAB["SHOWTAB_WISHLIST"] == false then return end
+        local list = type(ACOTABPC) == "table" and ACOTABPC["WISHLIST"]
+        if type(list) == "table" then
+            if next(list) == nil then return end
+        elseif not Stars:HasWishlistItems() then
+            return
+        end
+    end
     if type(button) == "string" then button = _G[button] end
     if type(button) ~= "table" then return end
+    if Stars.baganatorRegistered and button.BGR then return end
     if Stars.buttons[button] then
         Stars.pending[button] = true
         Stars:Wake()

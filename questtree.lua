@@ -3825,8 +3825,12 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
     end
 
     tree:SetScript("OnSizeChanged", function(sel)
-        sel:Layout()
-        if sel.layoutQueued or C_Timer == nil then return end
+        if not sel:IsShown() then return end
+        if C_Timer == nil then
+            sel:Layout()
+            return
+        end
+        if sel.layoutQueued then return end
         sel.layoutQueued = true
         C_Timer.After(0, function()
             sel.layoutQueued = false

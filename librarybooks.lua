@@ -614,6 +614,7 @@ end
 
 Library.events:SetScript("OnEvent", Addon.ProfileEvent("library OnEvent", function(_, event, questID)
     if not ACOTABPC then return end
+    if event == "GET_ITEM_INFO_RECEIVED" and Library:Book(questID) == nil then return end
     if event == "PLAYER_LOGIN" then
         Library:Scan(false)
         Library:SyncTab()
