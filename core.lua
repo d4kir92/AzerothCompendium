@@ -1051,6 +1051,12 @@ function AzerothCompendium:GetCreatureName(npcID)
     local saved = AzerothCompendium:GetSavedCreatureNames()
     local cached = creatureNames.cache[npcID]
     if cached then return cached end
+    if saved[npcID] and not creatureNames.stale then
+        creatureNames.cache[npcID] = saved[npcID]
+
+        return saved[npcID]
+    end
+
     if IsInInstance() then return saved[npcID] end
     local name = AzerothCompendium:ReadCreatureName(npcID)
     if name then
@@ -1074,24 +1080,85 @@ function AzerothCompendium:GetCreatureName(npcID)
 end
 
 function AzerothCompendium:PreloadCreatureNames()
-    if IsInInstance() then return end
+    if IsInInstance() or creatureNames.queue ~= nil then return end
     creatureNames.preloadPending = false
     creatureNames.cache = {}
     creatureNames.tries = {}
-    local seen = {}
+    local saved = AzerothCompendium:GetSavedCreatureNames()
+    ACOTAB["CREATURENAMESBUILD"] = type(ACOTAB["CREATURENAMESBUILD"]) == "table" and ACOTAB["CREATURENAMESBUILD"] or {}
+    local build = tostring(select(2, GetBuildInfo()) or "")
+    creatureNames.stale = ACOTAB["CREATURENAMESBUILD"][creatureNames.cacheKey] ~= build
+    local queue, seen = {}, {}
     for _, inst in ipairs(AzerothCompendium.INSTANCES or {}) do
         for _, boss in ipairs(inst.bosses or {}) do
             for _, npcID in ipairs(boss.npcs or {}) do
                 if not seen[npcID] then
                     seen[npcID] = true
-                    AzerothCompendium:GetCreatureName(npcID)
+                    if creatureNames.stale or saved[npcID] == nil then tinsert(queue, npcID) end
                 end
             end
         end
     end
 
-    if AzerothCompendium.RefreshCompendium then AzerothCompendium:RefreshCompendium() end
+    creatureNames.queue = queue
+    creatureNames.queuePos = 1
+    creatureNames.queueChanged = false
+    creatureNames.queueBuild = build
+    creatureNames.queueRound = 0
+    creatureNames.failed = {}
+    AzerothCompendium:PreloadCreatureNamesStep()
 end
+
+function AzerothCompendium:PreloadCreatureNamesStep()
+    local queue = creatureNames.queue
+    if queue == nil then return end
+    if IsInInstance() then
+        creatureNames.queue = nil
+        creatureNames.preloadPending = true
+
+        return
+    end
+
+    local saved = AzerothCompendium:GetSavedCreatureNames()
+    local last = min(#queue, creatureNames.queuePos + 7)
+    for index = creatureNames.queuePos, last do
+        local npcID = queue[index]
+        local name = AzerothCompendium:ReadCreatureName(npcID)
+        if name then
+            if saved[npcID] ~= name then creatureNames.queueChanged = true end
+            creatureNames.cache[npcID] = name
+            saved[npcID] = name
+        else
+            tinsert(creatureNames.failed, npcID)
+        end
+    end
+
+    creatureNames.queuePos = last + 1
+    if creatureNames.queuePos <= #queue then
+        C_Timer.After(0.05, AzerothCompendium.PreloadCreatureNamesTick)
+
+        return
+    end
+
+    if #creatureNames.failed > 0 and creatureNames.queueRound < 3 then
+        creatureNames.queue = creatureNames.failed
+        creatureNames.failed = {}
+        creatureNames.queuePos = 1
+        creatureNames.queueRound = creatureNames.queueRound + 1
+        C_Timer.After(2, AzerothCompendium.PreloadCreatureNamesTick)
+
+        return
+    end
+
+    creatureNames.queue = nil
+    creatureNames.stale = false
+    ACOTAB["CREATURENAMESBUILD"][creatureNames.cacheKey] = creatureNames.queueBuild
+    if creatureNames.queueChanged and AzerothCompendium.RefreshCompendium then AzerothCompendium:RefreshCompendium() end
+end
+
+AzerothCompendium.PreloadCreatureNamesTick = AzerothCompendium.Profile("core CreatureNames Step", function()
+    AzerothCompendium:PreloadCreatureNamesStep()
+end)
 
 creatureNames.preloadPending = true
 creatureNames.frame = CreateFrame("Frame")

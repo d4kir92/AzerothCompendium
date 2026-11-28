@@ -748,6 +748,7 @@ function Tracker:OnReputation(msg)
 end
 
 function Tracker:OnUpdateFaction()
+    if not self:IsTracking() then return end
     local current = self:SnapshotReputation()
     local previous = self.repSnapshot
     self.repSnapshot = current
