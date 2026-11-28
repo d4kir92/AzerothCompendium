@@ -32,7 +32,6 @@
 ## X-Wago-ID: qGZAX2Kd
 ## IconTexture: 133737
 
-profiler_boot.lua
 libs\D4Lib\D4Lib.xml
 shared\InstanceMap\instance_pos.lua
 shared\InstanceMap\instance_pos_data.lua

@@ -1,4 +1,4 @@
-local addonName, AzerothCompendium = ...
+local addonName, D4 = ...
 local debugprofilestop = debugprofilestop
 local collectgarbage = collectgarbage
 local rawset = rawset
@@ -11,7 +11,7 @@ local Trace = {
 	startTime = debugprofilestop(),
 }
 
-AzerothCompendium.LoadTrace = Trace
+D4.LoadTrace = Trace
 
 function Trace.ReadBlizzard()
 	if C_AddOnProfiler == nil or C_AddOnProfiler.GetAddOnMetric == nil or Enum == nil or Enum.AddOnProfilerMetric == nil then return nil end
@@ -28,7 +28,7 @@ function Trace.ReadBlizzard()
 	return snap
 end
 
-function AzerothCompendium.LoadMark(name)
+function D4.LoadMark(name)
 	Trace.marks[#Trace.marks + 1] = {
 		name = name,
 		time = debugprofilestop(),
@@ -49,7 +49,7 @@ end
 function Trace.Finish()
 	if Trace.finished then return end
 	Trace.finished = true
-	if getmetatable(AzerothCompendium) == Trace.meta then setmetatable(AzerothCompendium, nil) end
+	if getmetatable(D4) == Trace.meta then setmetatable(D4, nil) end
 	local segments = {}
 	local prevTime, prevMem, prevKey = Trace.startTime, Trace.startMem, "(start)"
 	for index = 1, #Trace.keyNames do
@@ -70,12 +70,12 @@ function Trace.Finish()
 end
 
 Trace.startMem = collectgarbage("count")
-if getmetatable(AzerothCompendium) == nil then
+if getmetatable(D4) == nil then
 	Trace.meta = {__newindex = Trace.OnNewKey}
-	setmetatable(AzerothCompendium, Trace.meta)
+	setmetatable(D4, Trace.meta)
 end
 
-AzerothCompendium.LoadMark("boot")
+D4.LoadMark("boot")
 Trace.frame = CreateFrame("Frame")
 Trace.frame:RegisterEvent("ADDON_LOADED")
 Trace.frame:RegisterEvent("PLAYER_LOGIN")
@@ -84,16 +84,16 @@ Trace.frame:SetScript("OnEvent", function(sel, event, name)
 	if event == "ADDON_LOADED" then
 		if name ~= addonName then return end
 		sel:UnregisterEvent("ADDON_LOADED")
-		AzerothCompendium.LoadMark("ADDON_LOADED")
+		D4.LoadMark("ADDON_LOADED")
 		Trace.Finish()
 	elseif event == "PLAYER_LOGIN" then
 		sel:UnregisterEvent("PLAYER_LOGIN")
-		AzerothCompendium.LoadMark("PLAYER_LOGIN")
+		D4.LoadMark("PLAYER_LOGIN")
 	else
 		sel:UnregisterEvent("PLAYER_ENTERING_WORLD")
-		AzerothCompendium.LoadMark("PLAYER_ENTERING_WORLD")
-		C_Timer.After(0, function() AzerothCompendium.LoadMark("PEW +1 frame") end)
-		C_Timer.After(5, function() AzerothCompendium.LoadMark("PEW +5 s") end)
-		C_Timer.After(30, function() AzerothCompendium.LoadMark("PEW +30 s") end)
+		D4.LoadMark("PLAYER_ENTERING_WORLD")
+		C_Timer.After(0, function() D4.LoadMark("PEW +1 frame") end)
+		C_Timer.After(5, function() D4.LoadMark("PEW +5 s") end)
+		C_Timer.After(30, function() D4.LoadMark("PEW +30 s") end)
 	end
 end)
