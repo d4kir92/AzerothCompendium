@@ -1,4 +1,5 @@
 local _, AzerothCompendium = ...
+local hooksecurefunc, C_Timer, CreateFrame = AzerothCompendium.TraceEnv("core")
 local ADDON = "AzerothCompendium"
 local ICON = AzerothCompendium:GetAddonIcon()
 AzerothCompendium:SetAddonOutput()

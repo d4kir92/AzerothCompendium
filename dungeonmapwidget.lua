@@ -1,4 +1,5 @@
 local _, AzerothCompendium = ...
+local _, C_Timer, CreateFrame = AzerothCompendium.TraceEnv("mapwidget")
 local MapWidget = {}
 AzerothCompendium.DungeonMapWidget = MapWidget
 MapWidget.config = {

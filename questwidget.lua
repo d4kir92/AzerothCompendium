@@ -1,4 +1,5 @@
 local _, AzerothCompendium = ...
+local hooksecurefunc, C_Timer, CreateFrame = AzerothCompendium.TraceEnv("questwidget")
 local Widget = {}
 AzerothCompendium.QuestWidget = Widget
 Widget.config = {

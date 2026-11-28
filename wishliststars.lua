@@ -1,4 +1,5 @@
 local _, AC = ...
+local hooksecurefunc, C_Timer, CreateFrame = AC.TraceEnv("wishlist")
 local Stars = {buttons = setmetatable({}, {__mode = "k"}), discover = true, size = 16, cornerOffset = 4, accessMethods = {"IsForbidden", "HasAnyForbiddenAspects", "CanBeAccessedInContext"}, iconKeys = {"icon", "Icon", "IconTexture"}}
 AC.WishlistStars = Stars
 

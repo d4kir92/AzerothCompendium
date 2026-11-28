@@ -1,4 +1,5 @@
 local _, AzerothCompendium = ...
+local _, _, CreateFrame = AzerothCompendium.TraceEnv("settings")
 local ICON = AzerothCompendium:GetAddonIcon()
 local acoset = nil
 function AzerothCompendium:ToggleSettings()

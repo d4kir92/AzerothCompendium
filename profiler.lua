@@ -38,6 +38,7 @@ local Profiler = {
 		ResetProfiler = true,
 		ShowProfilerReport = true,
 		LoadMark = true,
+		TraceEnv = true,
 	},
 	skipTables = {
 		Profiler = true,
@@ -203,22 +204,150 @@ function Profiler.Wrap(label, kind, fn)
 	end
 end
 
-function AzerothCompendium.Profile(label, fn)
-	if type(fn) ~= "function" then return fn end
+Profiler.entryWrappers = setmetatable({}, {__mode = "k"})
 
-	return Profiler.Wrap(label, "entry", fn)
+function AzerothCompendium.Profile(label, fn)
+	if type(fn) ~= "function" or Profiler.entryWrappers[fn] then return fn end
+	local wrapped = Profiler.Wrap(label, "entry", fn)
+	Profiler.entryWrappers[wrapped] = true
+
+	return wrapped
 end
 
 function AzerothCompendium.ProfileEvent(prefix, fn)
-	if type(fn) ~= "function" then return fn end
-
-	return function(sel, event, ...)
+	if type(fn) ~= "function" or Profiler.entryWrappers[fn] then return fn end
+	local wrapped = function(sel, event, ...)
 		if not Profiler.active or Profiler.internal then return fn(sel, event, ...) end
 		local label = prefix .. ":" .. tostring(event or "?")
 		local prevDepth, startMem, start = Profiler.Begin()
 
 		return Profiler.Finish(label, "entry", prevDepth, startMem, start, fn(sel, event, ...))
 	end
+	Profiler.entryWrappers[wrapped] = true
+
+	return wrapped
+end
+
+Profiler.trace = {enabled = true, frames = setmetatable({}, {__mode = "k"}), scripts = setmetatable({}, {__mode = "k"}), cache = setmetatable({}, {__mode = "k"}), realCreateFrame = CreateFrame, realHook = hooksecurefunc, realTimer = C_Timer}
+
+function Profiler.TraceLabel(tag, frame, script)
+	local name = nil
+	if frame.GetName then
+		local ok, value = pcall(frame.GetName, frame)
+		if ok and type(value) == "string" then name = value end
+	end
+
+	if name == nil and frame.GetObjectType then
+		local ok, value = pcall(frame.GetObjectType, frame)
+		name = ok and type(value) == "string" and value or "?"
+	end
+
+	return tag .. " " .. tostring(name) .. " " .. tostring(script)
+end
+
+function Profiler.TraceHandler(tag, frame, script, fn)
+	if type(fn) ~= "function" or Profiler.entryWrappers[fn] then return fn end
+	local label = Profiler.TraceLabel(tag, frame, script)
+	local cached = Profiler.trace.cache[fn]
+	if cached and cached[1] == label then return cached[2] end
+	local wrapped = script == "OnEvent" and AzerothCompendium.ProfileEvent(label, fn) or AzerothCompendium.Profile(label, fn)
+	Profiler.trace.cache[fn] = {label, wrapped}
+
+	return wrapped
+end
+
+function Profiler.TraceSetScript(frame, script, fn, ...)
+	local tag = Profiler.trace.frames[frame]
+	if tag == nil or not Profiler.trace.enabled then return getmetatable(frame).__index.SetScript(frame, script, fn, ...) end
+	local wrapped = Profiler.TraceHandler(tag, frame, script, fn)
+	if wrapped ~= fn then
+		local scripts = Profiler.trace.scripts[frame]
+		if scripts == nil then
+			scripts = {}
+			Profiler.trace.scripts[frame] = scripts
+		end
+
+		scripts[script] = {fn, wrapped}
+	end
+
+	return getmetatable(frame).__index.SetScript(frame, script, wrapped, ...)
+end
+
+function Profiler.TraceHookScript(frame, script, fn, ...)
+	local tag = Profiler.trace.frames[frame]
+	if tag == nil or not Profiler.trace.enabled then return getmetatable(frame).__index.HookScript(frame, script, fn, ...) end
+
+	return getmetatable(frame).__index.HookScript(frame, script, Profiler.TraceHandler(tag, frame, script, fn), ...)
+end
+
+function Profiler.TraceFrame(tag, frame, template)
+	if type(frame) ~= "table" or not Profiler.trace.enabled then return frame end
+	if type(template) == "string" and (template:find("Secure", 1, true) or template:find("Tooltip", 1, true)) then return frame end
+	local meta = getmetatable(frame)
+	if type(meta) ~= "table" or type(meta.__index) ~= "table" or type(meta.__index.SetScript) ~= "function" then return frame end
+	Profiler.trace.frames[frame] = tag
+	rawset(frame, "SetScript", Profiler.TraceSetScript)
+	if type(meta.__index.HookScript) == "function" then rawset(frame, "HookScript", Profiler.TraceHookScript) end
+
+	return frame
+end
+
+function Profiler.UntraceFrames()
+	Profiler.trace.enabled = false
+	for frame in pairs(Profiler.trace.frames) do
+		if rawget(frame, "SetScript") == Profiler.TraceSetScript then rawset(frame, "SetScript", nil) end
+		if rawget(frame, "HookScript") == Profiler.TraceHookScript then rawset(frame, "HookScript", nil) end
+	end
+
+	for frame, scripts in pairs(Profiler.trace.scripts) do
+		for script, entry in pairs(scripts) do
+			if not (InCombatLockdown and InCombatLockdown() and frame.IsProtected and frame:IsProtected()) and frame:GetScript(script) == entry[2] then frame:SetScript(script, entry[1]) end
+		end
+	end
+
+	wipe(Profiler.trace.scripts)
+	wipe(Profiler.trace.frames)
+end
+
+function AzerothCompendium.TraceEnv(tag)
+	local trace = Profiler.trace
+	local function TracedCreateFrame(frameType, name, parent, template, ...)
+		local frame = trace.realCreateFrame(frameType, name, parent, template, ...)
+
+		return Profiler.TraceFrame(tag, frame, template)
+	end
+
+	local function TracedHook(target, method, fn)
+		if not trace.enabled then
+			if fn == nil then return trace.realHook(target, method) end
+
+			return trace.realHook(target, method, fn)
+		end
+
+		if fn == nil then return trace.realHook(target, AzerothCompendium.Profile(tag .. " hook " .. tostring(target), method)) end
+
+		return trace.realHook(target, method, AzerothCompendium.Profile(tag .. " hook " .. tostring(method), fn))
+	end
+
+	local timer = setmetatable({
+		After = function(delay, fn)
+			if trace.enabled then fn = AzerothCompendium.Profile(format("%s timer After %.2gs", tag, tonumber(delay) or 0), fn) end
+
+			return trace.realTimer.After(delay, fn)
+		end,
+		NewTicker = function(interval, fn, ...)
+			if trace.enabled then fn = AzerothCompendium.Profile(format("%s timer Ticker %.2gs", tag, tonumber(interval) or 0), fn) end
+
+			return trace.realTimer.NewTicker(interval, fn, ...)
+		end,
+		NewTimer = function(delay, fn)
+			if trace.enabled then fn = AzerothCompendium.Profile(format("%s timer Timer %.2gs", tag, tonumber(delay) or 0), fn) end
+
+			return trace.realTimer.NewTimer(delay, fn)
+		end,
+	}, {__index = trace.realTimer})
+
+	return TracedHook, trace.realTimer and timer or nil, TracedCreateFrame
 end
 
 function AzerothCompendium.ProfileTable(name, tab)
@@ -574,6 +703,7 @@ function Profiler.Start()
 	if type(ACOTAB) == "table" then ACOTAB["PROFILERACTIVE"] = true end
 	if Profiler.active then return end
 	Profiler.internal = true
+	Profiler.trace.enabled = true
 	Profiler.WrapMethods()
 	wipe(Profiler.frameSelf)
 	Profiler.depth = 0
@@ -607,6 +737,7 @@ function Profiler.Stop()
 	Profiler.endAddonCpu = Profiler.GetAddonCpuMs()
 	if Profiler.ticker ~= nil then Profiler.ticker:Hide() end
 	Profiler.UnwrapMethods()
+	Profiler.UntraceFrames()
 	Profiler.internal = false
 	Profiler.Refresh()
 end
@@ -1358,6 +1489,8 @@ Profiler.autoFrame:SetScript("OnEvent", function(sel, event, loadedName)
 		if type(ACOTAB) == "table" and ACOTAB["PROFILERACTIVE"] == true then
 			Profiler.autoStarted = true
 			Profiler.Start()
+		else
+			Profiler.UntraceFrames()
 		end
 	elseif event == "PLAYER_LOGIN" then
 		sel:UnregisterEvent("PLAYER_LOGIN")

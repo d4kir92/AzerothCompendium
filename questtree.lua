@@ -1,4 +1,5 @@
 local _, AzerothCompendium = ...
+local _, C_Timer, CreateFrame = AzerothCompendium.TraceEnv("questtree")
 local NODE_MIN_W = 180
 local NODE_MAX_W = 240
 local NODE_PAD_X = 6

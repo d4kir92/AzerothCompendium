@@ -1,4 +1,5 @@
 local _, Addon = ...
+local _, C_Timer, CreateFrame = Addon.TraceEnv("library")
 local Library = {
     bags = {},
     categories = {"all", "starter", "l35", "l45", "l60", "rewards"},

@@ -1,4 +1,5 @@
 local _, AC = ...
+local _, _, CreateFrame = AC.TraceEnv("itembrowser")
 local Browser = {}
 AC.ItemBrowser = Browser
 Browser.attributes = {

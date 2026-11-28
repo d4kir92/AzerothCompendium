@@ -1,4 +1,5 @@
 local _, AzerothCompendium = ...
+local hooksecurefunc, C_Timer, CreateFrame = AzerothCompendium.TraceEnv("theme")
 local Theme = {}
 AzerothCompendium.Theme = Theme
 Theme.records = {}

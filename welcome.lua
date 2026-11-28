@@ -1,4 +1,5 @@
 local _, AzerothCompendium = ...
+local hooksecurefunc, _, CreateFrame = AzerothCompendium.TraceEnv("welcome")
 local Welcome = {}
 AzerothCompendium.Welcome = Welcome
 Welcome.WIDTH = 440

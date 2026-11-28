@@ -1,4 +1,5 @@
 local _, AzerothCompendium = ...
+local _, C_Timer, CreateFrame = AzerothCompendium.TraceEnv("worldmap")
 local MEDIA_PATH = "Interface\\AddOns\\AzerothCompendium\\media\\"
 local DEFAULT_BOSS_RANK = 1
 local MAX_WORLD_MAP_TYPE = 2

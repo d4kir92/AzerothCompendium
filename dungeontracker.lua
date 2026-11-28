@@ -1,4 +1,5 @@
 local _, AzerothCompendium = ...
+local _, C_Timer, CreateFrame = AzerothCompendium.TraceEnv("tracker")
 local Tracker = {}
 AzerothCompendium.DungeonTracker = Tracker
 Tracker.config = {

@@ -1,4 +1,5 @@
 local _, AzerothCompendium = ...
+local hooksecurefunc, _, CreateFrame = AzerothCompendium.TraceEnv("compendium")
 local WIDTH = 860
 local HEIGHT = 580
 local MIN_WIDTH = 700
