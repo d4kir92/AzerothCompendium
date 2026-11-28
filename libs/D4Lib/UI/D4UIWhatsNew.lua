@@ -147,12 +147,31 @@ function D4:CreateUIWhatsNew(tab)
             local footer = win:AddFooter()
             hideButton = D4:CreateButton(win:GetName() .. "Hide", footer)
             hideButton:SetSize(300, UI.ROW)
-            hideButton:SetPoint("CENTER", footer, "CENTER")
+            hideButton:SetPoint("LEFT", footer, "LEFT", 4, 0)
             hideButton:SetScript("OnClick", function()
-                db.enabled = false
-                if settingsCheckbox then settingsCheckbox:SetChecked(false) end
-                win:Hide()
+                StaticPopupDialogs.D4_HIDEWHATSNEW = StaticPopupDialogs.D4_HIDEWHATSNEW or {
+                    button1 = YES or "Yes",
+                    button2 = NO or "No",
+                    OnAccept = function(_, data) data() end,
+                    timeout = 0,
+                    whileDead = true,
+                    hideOnEscape = true,
+                    preferredIndex = 3
+                }
+
+                StaticPopupDialogs.D4_HIDEWHATSNEW.text = UI:Text("LID_HIDEWHATSNEWCONFIRM")
+                StaticPopup_Show("D4_HIDEWHATSNEW", nil, nil, function()
+                    db.enabled = false
+                    if settingsCheckbox then settingsCheckbox:SetChecked(false) end
+                    win:Hide()
+                end)
             end)
+
+            local okButton = D4:CreateButton(win:GetName() .. "OK", footer)
+            okButton:SetSize(100, UI.ROW)
+            okButton:SetPoint("RIGHT", footer, "RIGHT", -4, 0)
+            okButton:SetText(OKAY or "OK")
+            okButton:SetScript("OnClick", function() win:Hide() end)
         end
 
         for _, row in pairs(rows) do
