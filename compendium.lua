@@ -5605,6 +5605,7 @@ function AzerothCompendium:RefreshDashboard()
 end
 
 local function RefreshCurrentView()
+    if compendium ~= nil then compendium.viewDirty = false end
     if listKind == "wishlist" and not AzerothCompendium:IsWishlistEnabled() then
         listKind = "dungeon"
         selectedInstance = nil
@@ -7924,7 +7925,10 @@ function AzerothCompendium:RefreshCompendium()
     if AzerothCompendium.QuestWidget and AzerothCompendium.QuestWidget.Refresh then AzerothCompendium.QuestWidget:Refresh() end
     if compendium == nil then return end
     UpdateKindTabs()
-    if not compendium:IsShown() then return end
+    if not compendium:IsShown() then
+        compendium.viewDirty = true
+        return
+    end
     RefreshCurrentView()
 end
 
@@ -8757,6 +8761,8 @@ function AzerothCompendium:ResetCompendiumNavigation()
     end
 
     if changed then SaveNavigationState() end
+
+    return changed
 end
 
 function AzerothCompendium:ToggleCompendium()
@@ -8766,21 +8772,23 @@ function AzerothCompendium:ToggleCompendium()
         return
     end
 
-    AzerothCompendium:ResetCompendiumNavigation()
+    local navChanged = AzerothCompendium:ResetCompendiumNavigation()
     AzerothCompendium:BringCompendiumToFront()
     compendium:Show()
-    UpdateKindTabs()
-    RefreshCurrentView()
+    if compendium.viewDirty ~= false or navChanged or AzerothCompendium.ModuleTabs[listKind] ~= nil then
+        RefreshCurrentView()
+    end
 end
 
 function AzerothCompendium:OpenCompendium()
     CreateJournal()
     if compendium:IsShown() then return end
-    AzerothCompendium:ResetCompendiumNavigation()
+    local navChanged = AzerothCompendium:ResetCompendiumNavigation()
     AzerothCompendium:BringCompendiumToFront()
     compendium:Show()
-    UpdateKindTabs()
-    RefreshCurrentView()
+    if compendium.viewDirty ~= false or navChanged or AzerothCompendium.ModuleTabs[listKind] ~= nil then
+        RefreshCurrentView()
+    end
 end
 
 function AzerothCompendium:OpenInstanceQuests(instID, questID)
@@ -8921,7 +8929,10 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         local junkPending = AzerothCompendium.ItemJunkPending[itemID]
         AzerothCompendium.ItemClassPending[itemID] = nil
         AzerothCompendium.ItemJunkPending[itemID] = nil
-        if compendium == nil or not compendium:IsShown() then return end
+        if compendium == nil or not compendium:IsShown() then
+            if compendium ~= nil and (classChanged or junkPending) then compendium.viewDirty = true end
+            return
+        end
         local loot = compendium.loot
         if success and loot and loot:IsShown() and loot.filterItems and loot.filterItems[itemID] then
             sel.lootItemDirty = true
@@ -8960,6 +8971,10 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
     end
 
     if event == "PLAYER_LEVEL_UP" then
+        if compendium ~= nil and not compendium:IsShown() then
+            compendium.viewDirty = true
+            return
+        end
         AzerothCompendium:After(0, function() if compendium ~= nil and listKind == "dungeon" then RefreshInstances() end end, "AzerothCompendium:RelevantLevel")
         return
     end
@@ -8971,7 +8986,11 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
 
     if event == "UPDATE_FACTION" then
         AzerothCompendium:InvalidateReputation()
-        if sel.factionRefreshPending or compendium == nil or not compendium:IsShown() or listKind ~= "faction" then return end
+        if compendium ~= nil and not compendium:IsShown() then
+            compendium.viewDirty = true
+            return
+        end
+        if sel.factionRefreshPending or compendium == nil or listKind ~= "faction" then return end
         sel.factionRefreshPending = true
         AzerothCompendium:After(0.25, function()
             sel.factionRefreshPending = false
@@ -8983,7 +9002,11 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
     end
 
     if event == "QUEST_LOG_UPDATE" or event == "QUEST_TURNED_IN" or event == "GROUP_ROSTER_UPDATE" or event == "UNIT_QUEST_LOG_CHANGED" then
-        if sel.questRefreshPending or compendium == nil or not compendium:IsShown() then return end
+        if compendium ~= nil and not compendium:IsShown() then
+            compendium.viewDirty = true
+            return
+        end
+        if sel.questRefreshPending or compendium == nil then return end
         sel.questRefreshPending = true
         AzerothCompendium:After(0, function()
             sel.questRefreshPending = false
@@ -9005,6 +9028,7 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         if sel.questDataDirty then
             sel.questDataDirty = nil
             AzerothCompendium:InvalidateInstanceQuests()
+            if compendium ~= nil then compendium.viewDirty = true end
         end
         return
     end
