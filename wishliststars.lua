@@ -361,8 +361,26 @@ local function OnItemButtonTexture(button)
     end
 end
 OnItemButtonTexture = AC.Profile("wishlist SetItemButtonTexture", OnItemButtonTexture)
-if SetItemButtonTexture then hooksecurefunc("SetItemButtonTexture", OnItemButtonTexture) end
-if type(ItemButtonMixin) == "table" and type(ItemButtonMixin.SetItemButtonTexture) == "function" then hooksecurefunc(ItemButtonMixin, "SetItemButtonTexture", OnItemButtonTexture) end
+local hasMixinMethod = type(ItemButtonMixin) == "table" and type(ItemButtonMixin.SetItemButtonTexture) == "function"
+if hasMixinMethod then
+    hooksecurefunc(ItemButtonMixin, "SetItemButtonTexture", function(button, ...)
+        Stars.lastMixinButton = button
+        OnItemButtonTexture(button, ...)
+    end)
+end
+if SetItemButtonTexture then
+    if hasMixinMethod then
+        hooksecurefunc("SetItemButtonTexture", function(button, ...)
+            if button ~= nil and Stars.lastMixinButton == button then
+                Stars.lastMixinButton = nil
+                return
+            end
+            OnItemButtonTexture(button, ...)
+        end)
+    else
+        hooksecurefunc("SetItemButtonTexture", OnItemButtonTexture)
+    end
+end
 Stars.OnContainerShowProfiled = AC.Profile("wishlist OnContainerShow", Stars.OnContainerShow)
 for index = 1, 13 do
     local frame = _G["ContainerFrame" .. index]
