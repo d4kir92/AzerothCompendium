@@ -72,12 +72,25 @@ local Profiler = {
 
 D4.Profiler = Profiler
 Profiler.options = {}
+Profiler.skipLabels = {}
+Profiler.libKeys = {}
+for key in pairs(D4) do
+	if type(key) == "string" then Profiler.libKeys[key] = true end
+end
 
 function D4:SetupProfiler(options)
 	if type(options) ~= "table" then return end
 	Profiler.options = options
 	for _, name in ipairs(options.skipTables or {}) do
 		Profiler.skipTables[name] = true
+	end
+
+	for _, name in ipairs(options.skipMethods or {}) do
+		Profiler.skip[name] = true
+	end
+
+	for _, label in ipairs(options.skipLabels or {}) do
+		Profiler.skipLabels[label] = true
 	end
 end
 
@@ -148,11 +161,16 @@ do
 				return
 			end
 
-			target(rest)
+			target.Command(rest)
 		end
 	end
 
-	registry[addonName] = function(rest) D4:ProfilerCommand(rest) end
+	registry[addonName] = {
+		Command = function(rest) D4:ProfilerCommand(rest) end,
+		IsActive = function() return Profiler.active == true end,
+		CanAutoStart = function() return Profiler.HasStoredDB() end,
+		GetCommand = function() return Profiler.GetCommand() end,
+	}
 end
 
 function Profiler.Record(label, kind, total, own, memTotal, memOwn, collected)
@@ -167,6 +185,13 @@ function Profiler.Record(label, kind, total, own, memTotal, memOwn, collected)
 	stat.self = stat.self + own
 	if total > stat.peak then stat.peak = total end
 	if own > stat.selfPeak then stat.selfPeak = own end
+	if Profiler.focusActive then
+		stat.focusCalls = (stat.focusCalls or 0) + 1
+		stat.focusSelf = (stat.focusSelf or 0) + own
+		stat.focusTotal = (stat.focusTotal or 0) + total
+		if total > (stat.focusPeak or 0) then stat.focusPeak = total end
+	end
+
 	if collected then
 		stat.gcCalls = stat.gcCalls + 1
 	else
@@ -411,9 +436,10 @@ function Profiler.WrapTable(tab, prefix, seen, depth)
 	if seen[tab] then return end
 	seen[tab] = true
 	for key, value in pairs(tab) do
-		if type(key) == "string" and not Profiler.skip[key] then
+		if type(key) == "string" and not Profiler.skip[key] and not Profiler.skipLabels[prefix .. key] then
 			if type(value) == "function" then
-				local wrapped = (tab == D4 and key == "After") and Profiler.WrapAfter(prefix .. key, value) or Profiler.Wrap(prefix .. key, "method", value)
+				local label = (tab == D4 and Profiler.libKeys[key]) and ("D4:" .. key) or (prefix .. key)
+				local wrapped = (tab == D4 and key == "After") and Profiler.WrapAfter(label, value) or Profiler.Wrap(label, "method", value)
 				tab[key] = wrapped
 				tinsert(Profiler.originals, {tab, key, value, wrapped})
 			elseif depth > 0 and not (tab == D4 and Profiler.skipTables[key]) and Profiler.IsPlainTable(value) and Profiler.HasFunctions(value) then
@@ -518,6 +544,7 @@ function Profiler.GetBlizzardMetric(name)
 end
 
 function Profiler.GetStateKey()
+	if type(Profiler.options.stateKey) == "function" then return tostring(Profiler.options.stateKey()) end
 	local combat = InCombatLockdown ~= nil and InCombatLockdown() and "combat" or "idle"
 	local inInst = IsInInstance ~= nil and select(1, IsInInstance())
 	local place = inInst and "inst" or "world"
@@ -673,7 +700,11 @@ function Profiler.OnUpdate(_, delta)
 		})
 	end
 
-	Profiler.CheckSpikes(key, dt, lua, top, prevHistory, collected and format("gc -%.0fKB", -grown) or format("+%.0fKB", grown))
+	local gcText = collected and format("gc -%.0fKB", -grown) or format("+%.0fKB", grown)
+	Profiler.CheckSpikes(key, dt, lua, top, prevHistory, gcText)
+	local options = Profiler.options
+	if type(options.onFrame) == "function" then options.onFrame(state, dt, lua, key, Profiler.lastKey, gcText, top, prevHistory) end
+	if type(options.focus) == "function" then Profiler.focusActive = options.focus() and true or false end
 	Profiler.lastKey = key
 	Profiler.internal = false
 end
@@ -710,6 +741,7 @@ function Profiler.Reset()
 	Profiler.startAddonCpu = Profiler.GetAddonCpuMs()
 	Profiler.endAddonCpu = Profiler.startAddonCpu
 	Profiler.CaptureBlizzardBase()
+	if type(Profiler.options.onReset) == "function" then Profiler.options.onReset() end
 	if Profiler.active then Profiler.startedAt = GetTime() end
 	Profiler.internal = false
 	Profiler.Refresh()
@@ -896,11 +928,51 @@ function Profiler.LoadTraceLines(lines)
 	end
 end
 
+function Profiler.LibLines(lines, list, duration, selfSum)
+	local calls, total, selfMs, kb, count = 0, 0, 0, 0, 0
+	local top = {}
+	for _, stat in ipairs(list) do
+		if stat.label:sub(1, 3) == "D4:" then
+			count = count + 1
+			calls = calls + stat.calls
+			selfMs = selfMs + stat.self
+			total = total + stat.total
+			kb = kb + (stat.kb or 0)
+			if #top < 10 then tinsert(top, stat) end
+		end
+	end
+
+	if count == 0 then return end
+	tinsert(lines, "")
+	tinsert(lines, format("D4Lib share (labels D4:*): %d functions, %d calls, self %.2f ms (%.1f%% of measured, %.3f ms/s), %.1f KB allocated", count, calls, selfMs, selfSum > 0 and selfMs / selfSum * 100 or 0, duration > 0 and selfMs / duration or 0, kb))
+	for _, stat in ipairs(top) do
+		tinsert(lines, Profiler.FormatStatRow(stat, duration, selfSum))
+	end
+end
+
+function Profiler.FocusLines(lines)
+	local label = Profiler.options.focusLabel
+	if type(Profiler.options.focus) ~= "function" then return end
+	local list = {}
+	for _, stat in pairs(Profiler.stats) do
+		if (stat.focusSelf or 0) > 0 then tinsert(list, stat) end
+	end
+
+	if #list == 0 then return end
+	table.sort(list, function(a, b) return a.focusSelf > b.focusSelf end)
+	tinsert(lines, "")
+	tinsert(lines, format("Top functions while %s by self ms (calls / total / self / avg / peak):", tostring(label or "focused")))
+	for i = 1, math.min(15, #list) do
+		local stat = list[i]
+		tinsert(lines, format("  %-38s %7d %9.2f %9.2f %7.3f %7.2f", stat.label, stat.focusCalls, stat.focusTotal or 0, stat.focusSelf, (stat.focusTotal or 0) / stat.focusCalls, stat.focusPeak or 0))
+	end
+end
+
 function Profiler.SpikeLines(lines)
 	if Profiler.spikeTotal == nil or Profiler.spikeTotal == 0 then return end
 	tinsert(lines, "")
-	tinsert(lines, format("Blizzard spike frames during this run (%d total, %d with < 0.5 ms measured AC Lua = unwrapped code/libs/XML/C side; last %d):", Profiler.spikeTotal, Profiler.spikeUnmeasured or 0, #Profiler.spikes))
-	tinsert(lines, "  time | level | frame ms | AC lua this/prev frame | Lua heap change (gc = collection ran) | top this frame || top prev frame")
+	tinsert(lines, format("Blizzard spike frames during this run (%d total, %d with < 0.5 ms measured addon Lua = unwrapped code/libs/XML/C side; last %d):", Profiler.spikeTotal, Profiler.spikeUnmeasured or 0, #Profiler.spikes))
+	tinsert(lines, "  time | level | frame ms | addon lua this/prev frame | Lua heap change (gc = collection ran) | top this frame || top prev frame")
 	for _, spike in ipairs(Profiler.spikes) do
 		local peak = spike.newPeak and format(" NEW PEAK %.2f", spike.newPeak) or ""
 		local flag = spike.unmeasured and " UNMEASURED" or ""
@@ -964,7 +1036,7 @@ function Profiler.BuildReport()
 	end
 
 	tinsert(lines, "")
-	tinsert(lines, "States (frames / fps / frame ms / AC lua avg ms / AC lua peak ms / AC CPU% / KB/frame / gc):")
+	tinsert(lines, "States (frames / fps / frame ms / addon lua avg ms / addon lua peak ms / addon CPU% / KB/frame / gc" .. (Profiler.options.stateHeader and (" / " .. Profiler.options.stateHeader) or "") .. "):")
 	local stateList = {}
 	for _, state in pairs(Profiler.states) do
 		tinsert(stateList, state)
@@ -977,7 +1049,8 @@ function Profiler.BuildReport()
 		local luaAvg = state.frames > 0 and (state.lua / state.frames) or 0
 		local stateCpu = state.time > 0 and (state.lua / (state.time * 10)) or 0
 		local kbFrame = state.frames > 0 and (state.alloc / state.frames) or 0
-		tinsert(lines, format("  %-26s %6d %5.0f %6.2f %7.3f %7.2f %5.2f%% %7.1f %4d", state.key, state.frames, fps, avgMs, luaAvg, state.luaWorst, stateCpu, kbFrame, state.gc))
+		local extra = type(Profiler.options.stateColumns) == "function" and Profiler.options.stateColumns(state) or ""
+		tinsert(lines, format("  %-30s %6d %5.0f %6.2f %7.3f %7.2f %5.2f%% %7.1f %4d %s", state.key, state.frames, fps, avgMs, luaAvg, state.luaWorst, stateCpu, kbFrame, state.gc, extra))
 	end
 
 	local entries = {}
@@ -1030,10 +1103,13 @@ function Profiler.BuildReport()
 		tinsert(lines, Profiler.FormatStatRow(byKb[i], duration, selfSum))
 	end
 
+	Profiler.LibLines(lines, list, duration, selfSum)
+	Profiler.FocusLines(lines)
+	if type(Profiler.options.reportLines) == "function" then Profiler.options.reportLines(lines, Profiler, duration) end
 	Profiler.SpikeLines(lines)
 	if #Profiler.worstFrames > 0 then
 		tinsert(lines, "")
-		tinsert(lines, format("Worst AC Lua frames (top %d): time | state | frame ms | AC lua ms | mem | top self ms", #Profiler.worstFrames))
+		tinsert(lines, format("Worst addon Lua frames (top %d): time | state | frame ms | addon lua ms | mem | top self ms", #Profiler.worstFrames))
 		for _, entry in ipairs(Profiler.worstFrames) do
 			tinsert(lines, format("  %6.1fs %-26s %6.1fms  lua %6.2fms  %-9s  %s", entry.at, entry.key, entry.ms, entry.lua, entry.gc or "", entry.top ~= "" and entry.top or "-"))
 		end
@@ -1336,6 +1412,13 @@ function Profiler.CreateUI()
 	window.reset:SetPoint("LEFT", window.toggle, "RIGHT", 6, 0)
 	window.report = Profiler.CreateButton(content, "Copy Report", 110, function() D4:ShowProfilerReport() end)
 	window.report:SetPoint("LEFT", window.reset, "RIGHT", 6, 0)
+	local anchor = window.report
+	for _, entry in ipairs(Profiler.options.buttons or {}) do
+		local button = Profiler.CreateButton(content, entry.label, entry.width or 90, entry.onClick)
+		button:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
+		anchor = button
+	end
+
 	window.summary = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	window.summary:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -32)
 	window.summary:SetPoint("RIGHT", content, "RIGHT", 0, 0)
