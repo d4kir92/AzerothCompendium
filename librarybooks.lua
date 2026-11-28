@@ -424,13 +424,28 @@ function Library:Discover()
     local mapID = C_Map.GetBestMapForUnit("player")
     local wx, wy = UnitPosition("player")
     if mapID == nil or wx == nil or wy == nil or self:IsSecret(mapID, wx, wy) then return end
-    local maps, depth = {}, 0
-    while mapID ~= nil and depth < self.map.maxDepth do
-        local info = C_Map.GetMapInfo(mapID)
-        if info == nil or info.mapType == nil or info.mapType < 2 then break end
-        maps[mapID] = true
-        mapID = info.parentMapID
-        depth = depth + 1
+    local last = self.map.last
+    if last and last.mapID == mapID and last.version == self.map.version and (last.x - wx) * (last.x - wx) + (last.y - wy) * (last.y - wy) < 25 then return end
+    if last == nil then
+        last = {}
+        self.map.last = last
+    end
+
+    last.mapID, last.x, last.y, last.version = mapID, wx, wy, self.map.version
+    self.map.chains = self.map.chains or {}
+    local maps = self.map.chains[mapID]
+    if maps == nil then
+        maps = {}
+        local current, depth = mapID, 0
+        while current ~= nil and depth < self.map.maxDepth do
+            local info = C_Map.GetMapInfo(current)
+            if info == nil or info.mapType == nil or info.mapType < 2 then break end
+            maps[current] = true
+            current = info.parentMapID
+            depth = depth + 1
+        end
+
+        self.map.chains[mapID] = maps
     end
 
     local seen = self:DB().seen
