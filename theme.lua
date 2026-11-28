@@ -1142,7 +1142,7 @@ function PageText:ScanChildren(mode, blackNormal, root, ...)
 end
 
 function PageText:Scan(frame, mode, blackNormal, root)
-    if frame.acoKeepLight or self:IsControl(frame) then return end
+    if (not self.scanModern and not frame:IsShown()) or (frame.IsForbidden and frame:IsForbidden()) or frame.acoKeepLight or self:IsControl(frame) then return end
     if frame.acoPageRoot then mode, blackNormal, root = frame.acoPageWhole and true or "inside", false, frame end
     if mode ~= nil and mode ~= false then
         if frame.vendorMap ~= nil or (frame.loadingScreen and frame.loadingScreen:IsShown()) or (frame.categoryBackground and frame.categoryBackground:IsShown()) then
