@@ -32,6 +32,7 @@
 ## X-Wago-ID: qGZAX2Kd
 ## IconTexture: 133737
 
+profiler_boot.lua
 libs\D4Lib\D4Lib.xml
 shared\InstanceMap\instance_pos.lua
 shared\InstanceMap\instance_pos_data.lua
@@ -39,6 +40,7 @@ shared\InstancePins\instance_pins.lua
 shared\InstanceMap\instance_map.lua
 TabSystemFallback.xml
 
+perfmarks\locales.lua
 locale\enUS.lua
 locale\deDE.lua
 locale\esES.lua
@@ -52,6 +54,7 @@ locale\zhCN.lua
 locale\zhTW.lua
 locale\bosses_deDE.lua
 
+perfmarks\data.lua
 data\wrath\instances.lua
 data\wrath\instance_entrances.lua
 data\wrath\boss_ranks.lua

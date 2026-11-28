@@ -1,10 +1,15 @@
 local addonName, AzerothCompendium = ...
+if AzerothCompendium.LoadMark then AzerothCompendium.LoadMark("code start") end
 
 local Profiler = {
 	active = false,
 	internal = false,
 	stats = {},
 	child = {},
+	childMem = {},
+	spikes = {},
+	spikeMax = 40,
+	spikeLast = nil,
 	depth = 0,
 	frameTotal = 0,
 	frames = 0,
@@ -32,9 +37,11 @@ local Profiler = {
 		StopProfiler = true,
 		ResetProfiler = true,
 		ShowProfilerReport = true,
+		LoadMark = true,
 	},
 	skipTables = {
 		Profiler = true,
+		LoadTrace = true,
 		PerfCache = true,
 		UI = true,
 		INSTANCES = true,
@@ -128,10 +135,10 @@ local Profiler = {
 
 AzerothCompendium.Profiler = Profiler
 
-function Profiler.Record(label, kind, total, own)
+function Profiler.Record(label, kind, total, own, memTotal, memOwn, collected)
 	local stat = Profiler.stats[label]
 	if stat == nil then
-		stat = {label = label, kind = kind, calls = 0, total = 0, self = 0, peak = 0, selfPeak = 0}
+		stat = {label = label, kind = kind, calls = 0, total = 0, self = 0, peak = 0, selfPeak = 0, kb = 0, kbTotal = 0, kbPeak = 0, gcCalls = 0}
 		Profiler.stats[label] = stat
 	end
 
@@ -140,23 +147,48 @@ function Profiler.Record(label, kind, total, own)
 	stat.self = stat.self + own
 	if total > stat.peak then stat.peak = total end
 	if own > stat.selfPeak then stat.selfPeak = own end
+	if collected then
+		stat.gcCalls = stat.gcCalls + 1
+	else
+		stat.kb = stat.kb + memOwn
+		stat.kbTotal = stat.kbTotal + memTotal
+		if memOwn > stat.kbPeak then stat.kbPeak = memOwn end
+	end
 end
 
-function Profiler.Finish(label, kind, start, prevDepth, ...)
+function Profiler.Begin()
+	local prevDepth = Profiler.depth
+	local depth = prevDepth + 1
+	Profiler.depth = depth
+	Profiler.child[depth] = 0
+	Profiler.childMem[depth] = 0
+
+	return prevDepth, collectgarbage("count"), debugprofilestop()
+end
+
+function Profiler.Finish(label, kind, prevDepth, startMem, start, ...)
 	local elapsed = debugprofilestop() - start
+	local memGrown = collectgarbage("count") - startMem
+	local collected = memGrown < 0
+	if collected then memGrown = 0 end
 	local depth = prevDepth + 1
 	local child = Profiler.child[depth] or 0
+	local childMem = Profiler.childMem[depth] or 0
 	Profiler.child[depth] = 0
+	Profiler.childMem[depth] = 0
 	local own = elapsed - child
 	if own < 0 then own = 0 end
+	local memOwn = memGrown - childMem
+	if memOwn < 0 then memOwn = 0 end
 	Profiler.depth = prevDepth
 	if prevDepth > 0 then
 		Profiler.child[prevDepth] = (Profiler.child[prevDepth] or 0) + elapsed
+		Profiler.childMem[prevDepth] = (Profiler.childMem[prevDepth] or 0) + memGrown
 	else
 		Profiler.frameTotal = Profiler.frameTotal + elapsed
 	end
 
-	Profiler.Record(label, kind, elapsed, own)
+	Profiler.Record(label, kind, elapsed, own, memGrown, memOwn, collected)
 	Profiler.frameSelf[label] = (Profiler.frameSelf[label] or 0) + own
 
 	return ...
@@ -165,13 +197,9 @@ end
 function Profiler.Wrap(label, kind, fn)
 	return function(...)
 		if not Profiler.active or Profiler.internal then return fn(...) end
-		local prevDepth = Profiler.depth
-		local depth = prevDepth + 1
-		Profiler.depth = depth
-		Profiler.child[depth] = 0
-		local start = debugprofilestop()
+		local prevDepth, startMem, start = Profiler.Begin()
 
-		return Profiler.Finish(label, kind, start, prevDepth, fn(...))
+		return Profiler.Finish(label, kind, prevDepth, startMem, start, fn(...))
 	end
 end
 
@@ -187,13 +215,9 @@ function AzerothCompendium.ProfileEvent(prefix, fn)
 	return function(sel, event, ...)
 		if not Profiler.active or Profiler.internal then return fn(sel, event, ...) end
 		local label = prefix .. ":" .. tostring(event or "?")
-		local prevDepth = Profiler.depth
-		local depth = prevDepth + 1
-		Profiler.depth = depth
-		Profiler.child[depth] = 0
-		local start = debugprofilestop()
+		local prevDepth, startMem, start = Profiler.Begin()
 
-		return Profiler.Finish(label, "entry", start, prevDepth, fn(sel, event, ...))
+		return Profiler.Finish(label, "entry", prevDepth, startMem, start, fn(sel, event, ...))
 	end
 end
 
@@ -229,13 +253,9 @@ function Profiler.WrapAfter(label, origAfter)
 		end
 
 		if not Profiler.active or Profiler.internal then return origAfter(self, delay, callback, from, ...) end
-		local prevDepth = Profiler.depth
-		local d = prevDepth + 1
-		Profiler.depth = d
-		Profiler.child[d] = 0
-		local start = debugprofilestop()
+		local prevDepth, startMem, start = Profiler.Begin()
 
-		return Profiler.Finish(label, "method", start, prevDepth, origAfter(self, delay, callback, from, ...))
+		return Profiler.Finish(label, "method", prevDepth, startMem, start, origAfter(self, delay, callback, from, ...))
 	end
 end
 
@@ -406,6 +426,62 @@ function Profiler.GetHistory(age)
 	return Profiler.history[index]
 end
 
+function Profiler.FormatTop(top)
+	if top == nil or #top == 0 then return "-" end
+	local parts = {}
+	for i = 1, math.min(4, #top) do
+		tinsert(parts, format("%s %.2f", top[i][1], top[i][2]))
+	end
+
+	return table.concat(parts, ", ")
+end
+
+function Profiler.ReadSpikeCounters()
+	return Profiler.GetBlizzardMetric("CountTimeOver1Ms"), Profiler.GetBlizzardMetric("CountTimeOver5Ms") or 0, Profiler.GetBlizzardMetric("CountTimeOver50Ms") or 0, Profiler.GetBlizzardMetric("PeakTime") or 0
+end
+
+function Profiler.CheckSpikes(key, dt, lua, top, prevHistory)
+	local over1 = Profiler.GetBlizzardMetric("CountTimeOver1Ms")
+	if over1 == nil then return end
+	local last = Profiler.spikeLast
+	if last == nil then
+		local _, over5, over50, peak = Profiler.ReadSpikeCounters()
+		Profiler.spikeLast = {over1 = over1, over5 = over5, over50 = over50, peak = peak}
+
+		return
+	end
+
+	if over1 == last.over1 then return end
+	local _, over5, over50, peak = Profiler.ReadSpikeCounters()
+	local level = ">1ms"
+	if over50 > last.over50 then
+		level = ">50ms"
+	elseif over5 > last.over5 then
+		level = ">5ms"
+	end
+
+	local prevLua = prevHistory and prevHistory.total or 0
+	local measured = math.max(lua, prevLua)
+	local now = GetTime()
+	local spikes = Profiler.spikes
+	if #spikes >= Profiler.spikeMax then table.remove(spikes, 1) end
+	tinsert(spikes, {
+		at = now - (Profiler.startedAt or now) + Profiler.elapsed,
+		key = key,
+		level = level,
+		ms = dt * 1000,
+		lua = lua,
+		prevLua = prevLua,
+		newPeak = peak > last.peak and peak or nil,
+		unmeasured = measured < 0.5,
+		top = Profiler.FormatTop(top),
+		prevTop = Profiler.FormatTop(prevHistory and prevHistory.top),
+	})
+	Profiler.spikeTotal = (Profiler.spikeTotal or 0) + 1
+	if measured < 0.5 then Profiler.spikeUnmeasured = (Profiler.spikeUnmeasured or 0) + 1 end
+	last.over1, last.over5, last.over50, last.peak = over1, over5, over50, peak
+end
+
 function Profiler.OnUpdate(_, delta)
 	if not Profiler.active then return end
 	Profiler.internal = true
@@ -439,11 +515,6 @@ function Profiler.OnUpdate(_, delta)
 	local prevHistory = Profiler.GetHistory(0)
 	local top = Profiler.PushHistory(lua)
 	if lua >= 0.5 or #Profiler.worstFrames < Profiler.worstMax then
-		local parts = {}
-		for i = 1, math.min(4, #top) do
-			tinsert(parts, format("%s %.2f", top[i][1], top[i][2]))
-		end
-
 		local now = GetTime()
 		Profiler.AddWorstFrame({
 			at = now - (Profiler.startedAt or now) + Profiler.elapsed,
@@ -451,11 +522,12 @@ function Profiler.OnUpdate(_, delta)
 			ms = dt * 1000,
 			lua = lua,
 			gc = collected and format("gc %.0fKB", -grown) or format("+%.0fKB", grown),
-			top = table.concat(parts, ", "),
+			top = Profiler.FormatTop(top),
 			prevLua = prevHistory and prevHistory.total or 0,
 		})
 	end
 
+	Profiler.CheckSpikes(key, dt, lua, top, prevHistory)
 	Profiler.lastKey = key
 	Profiler.internal = false
 end
@@ -481,6 +553,10 @@ function Profiler.Reset()
 	Profiler.elapsed = 0
 	wipe(Profiler.states)
 	wipe(Profiler.worstFrames)
+	wipe(Profiler.spikes)
+	Profiler.spikeLast = nil
+	Profiler.spikeTotal = 0
+	Profiler.spikeUnmeasured = 0
 	Profiler.lastKey = nil
 	Profiler.lastMemory = collectgarbage("count")
 	Profiler.startAddonMem = Profiler.GetAddonMemoryKB()
@@ -501,6 +577,7 @@ function Profiler.Start()
 	wipe(Profiler.frameSelf)
 	Profiler.depth = 0
 	Profiler.frameTotal = 0
+	Profiler.spikeLast = nil
 	Profiler.lastMemory = collectgarbage("count")
 	if Profiler.startAddonMem == nil then Profiler.startAddonMem = Profiler.GetAddonMemoryKB() end
 	if Profiler.startAddonCpu == nil then Profiler.startAddonCpu = Profiler.GetAddonCpuMs() end
@@ -644,7 +721,49 @@ function Profiler.FormatStatRow(stat, duration, selfSum)
 	local pct = selfSum > 0 and (stat.self / selfSum * 100) or 0
 	local tag = stat.kind == "entry" and "*" or " "
 
-	return format("%s %-38s %7d %6.1f/s %9.2f %9.2f %6.2fms/s %7.3f %7.2f %5.1f%%", tag, stat.label, stat.calls, cps, stat.total, stat.self, mps, stat.total / stat.calls, stat.peak, pct)
+	local kbs = duration > 0 and ((stat.kb or 0) / duration) or 0
+
+	return format("%s %-38s %7d %6.1f/s %9.2f %9.2f %6.2fms/s %7.3f %7.2f %5.1f%% %9.1f %7.2f", tag, stat.label, stat.calls, cps, stat.total, stat.self, mps, stat.total / stat.calls, stat.peak, pct, stat.kb or 0, kbs)
+end
+
+function Profiler.LoadTraceLines(lines)
+	local trace = AzerothCompendium.LoadTrace
+	if type(trace) ~= "table" or #trace.marks == 0 then return end
+	tinsert(lines, "")
+	tinsert(lines, "Load phase (since this reload/login; ms since previous mark | KB since previous mark | Blizzard peak / >1ms / >5ms / >50ms at mark):")
+	local prev = nil
+	for _, mark in ipairs(trace.marks) do
+		local b = mark.blizzard or {}
+		local delta = prev and (mark.time - prev.time) or 0
+		local kb = prev and (mark.mem - prev.mem) or 0
+		tinsert(lines, format("  %-24s %9.1f ms %+9.0f KB   peak %6.2f  >1:%d >5:%d >50:%d", mark.name, delta, kb, b.PeakTime or 0, b.CountTimeOver1Ms or 0, b.CountTimeOver5Ms or 0, b.CountTimeOver50Ms or 0))
+		prev = mark
+	end
+
+	local first, last = trace.marks[1], nil
+	for _, mark in ipairs(trace.marks) do
+		if mark.name == "ADDON_LOADED" then last = mark end
+	end
+
+	if last then tinsert(lines, format("  File execution total (boot -> ADDON_LOADED): %.1f ms, %+.0f KB", last.time - first.time, last.mem - first.mem)) end
+	if trace.segments and #trace.segments > 0 then
+		tinsert(lines, format("Slowest load segments (between new addon-table keys, %d keys, top %d; covers the files that ran until the key was set):", trace.keyCount or 0, #trace.segments))
+		for _, seg in ipairs(trace.segments) do
+			tinsert(lines, format("  %8.2f ms %+8.0f KB   %s -> %s", seg.ms, seg.kb, seg.from, seg.to))
+		end
+	end
+end
+
+function Profiler.SpikeLines(lines)
+	if Profiler.spikeTotal == nil or Profiler.spikeTotal == 0 then return end
+	tinsert(lines, "")
+	tinsert(lines, format("Blizzard spike frames during this run (%d total, %d with < 0.5 ms measured AC Lua = unwrapped code/libs/XML/C side; last %d):", Profiler.spikeTotal, Profiler.spikeUnmeasured or 0, #Profiler.spikes))
+	tinsert(lines, "  time | level | frame ms | AC lua this/prev frame | top this frame || top prev frame")
+	for _, spike in ipairs(Profiler.spikes) do
+		local peak = spike.newPeak and format(" NEW PEAK %.2f", spike.newPeak) or ""
+		local flag = spike.unmeasured and " UNMEASURED" or ""
+		tinsert(lines, format("  %6.1fs %-5s %-24s %6.1fms  lua %5.2f/%5.2f%s%s  %s || %s", spike.at, spike.level, spike.key, spike.ms, spike.lua, spike.prevLua, flag, peak, spike.top, spike.prevTop))
+	end
 end
 
 function Profiler.BuildReport()
@@ -730,7 +849,7 @@ function Profiler.BuildReport()
 		end
 	end
 
-	local colHeader = "  Label                                    Calls   Calls/s   Total ms   Self ms    Self/s   Avg ms Peak ms  Self%"
+	local colHeader = "  Label                                    Calls   Calls/s   Total ms   Self ms    Self/s   Avg ms Peak ms  Self%   Self KB    KB/s"
 	tinsert(lines, "")
 	tinsert(lines, format("Entry points (* = OnUpdate/OnEvent/Ticker/Hook/After, %d total, sorted by Self ms):", #entries))
 	tinsert(lines, colHeader)
@@ -761,6 +880,16 @@ function Profiler.BuildReport()
 		tinsert(lines, Profiler.FormatStatRow(byCalls[i], duration, selfSum))
 	end
 
+	local byKb = Profiler.GetSorted("kb")
+	tinsert(lines, "")
+	tinsert(lines, format("Top %d by allocated memory (Self KB, excludes calls during which a GC step ran):", math.min(Profiler.reportMaxTotal, #byKb)))
+	tinsert(lines, colHeader)
+	for i = 1, math.min(Profiler.reportMaxTotal, #byKb) do
+		if (byKb[i].kb or 0) <= 0 then break end
+		tinsert(lines, Profiler.FormatStatRow(byKb[i], duration, selfSum))
+	end
+
+	Profiler.SpikeLines(lines)
 	if #Profiler.worstFrames > 0 then
 		tinsert(lines, "")
 		tinsert(lines, format("Worst AC Lua frames (top %d): time | state | frame ms | AC lua ms | mem | top self ms", #Profiler.worstFrames))
@@ -769,6 +898,7 @@ function Profiler.BuildReport()
 		end
 	end
 
+	Profiler.LoadTraceLines(lines)
 	tinsert(lines, "")
 	tinsert(lines, "AzerothCompendium settings:")
 	Profiler.SettingsLines(lines)
