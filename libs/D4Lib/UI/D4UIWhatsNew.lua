@@ -52,6 +52,7 @@ function D4:CreateUIWhatsNew(tab)
                 else
                     local setting = row.setting
                     row.label:SetText(UI:Text(setting.settingLabel))
+                    row.text:SetWidth(win.contentWidth - 16)
                     row.text:SetText(UI:Text(setting.whatsNew))
                     row.element.height = row.label:GetStringHeight() + 6
                     if setting.whatsNew then row.element.height = row.element.height + row.text:GetStringHeight() + 4 end
@@ -138,7 +139,19 @@ function D4:CreateUIWhatsNew(tab)
         if #entries == 0 then return end
 
         if not win then
-            win = D4:CreateUIWindow({name = tab.name, title = tab.title, width = 520, height = 500, resizable = false})
+            win = D4:CreateUIWindow({
+                name = tab.name,
+                title = tab.title,
+                width = db.width or 520,
+                height = db.height or 500,
+                minWidth = 460,
+                minHeight = 260,
+                onResize = function(width, height)
+                    db.width = width
+                    db.height = height
+                    notice:RefreshLanguage()
+                end
+            })
             if tab.addLanguageButton then refreshLanguageButton = tab.addLanguageButton(win) end
             local header = win:AddHeader()
             heading = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
