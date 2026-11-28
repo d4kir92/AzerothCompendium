@@ -949,13 +949,22 @@ local PageText = {
 }
 Theme.PageText = PageText
 
-function PageText:IsControl(frame)
+function PageText:DetectControl(frame)
     local kind = frame:GetObjectType()
     if kind == "EditBox" or kind == "DropdownButton" then return true end
     if frame.DecrementButton and frame.IncrementButton then return true end
     if frame.Dropdown ~= nil or (frame.Background and (frame.Text or frame.SetupMenu or frame.Arrow)) then return true end
     if kind == "Button" and Theme:Child(frame, "Left") and Theme:Child(frame, "Right") and (Theme:Child(frame, "Middle") or Theme:Child(frame, "Center")) then return true end
     return false
+end
+
+function PageText:IsControl(frame)
+    local cached = frame.acoPageControl
+    if cached == nil then
+        cached = self:DetectControl(frame)
+        frame.acoPageControl = cached
+    end
+    return cached
 end
 
 function PageText:IsInside(fontString, root)
@@ -985,11 +994,20 @@ end
 
 function PageText:StripOutline(flags)
     if type(flags) ~= "string" or flags == "" then return "" end
+    local cache = self.stripCache
+    if not cache then
+        cache = {}
+        self.stripCache = cache
+    end
+    local stripped = cache[flags]
+    if stripped then return stripped end
     local out = {}
     for token in flags:gmatch("[^,%s]+") do
         if token ~= "OUTLINE" and token ~= "THICKOUTLINE" then tinsert(out, token) end
     end
-    return table.concat(out, ",")
+    stripped = table.concat(out, ",")
+    cache[flags] = stripped
+    return stripped
 end
 
 function PageText:StyleText(text)
@@ -1036,9 +1054,10 @@ function PageText:ApplyText(fontString, state, active)
     end
 end
 
-function PageText:Apply(fontString)
+function PageText:Apply(fontString, active, blackNormal, known)
     local state = fontString.acoPage
-    local active, blackNormal = self:ShouldStyle(fontString)
+    if not known then active, blackNormal = self:ShouldStyle(fontString) end
+    state.blackNormal = blackNormal
     if not active and not state.active then return end
     state.busy = true
     local color, font, shadow = state.color, state.font, state.shadow
@@ -1064,8 +1083,22 @@ function PageText:Apply(fontString)
     state.busy = false
 end
 
-function PageText:Track(fontString)
-    if fontString.acoPage then return self:Apply(fontString) end
+function PageText:Track(fontString, mode, blackNormal, root)
+    local active
+    if mode == nil then
+        active, blackNormal = self:ShouldStyle(fontString)
+    elseif self.scanModern then
+        active, blackNormal = false, false
+    elseif mode == "inside" then
+        active = self:IsInside(fontString, root)
+    else
+        active = mode
+    end
+    local existing = fontString.acoPage
+    if existing then
+        if active ~= (existing.active == true) or blackNormal ~= existing.blackNormal then self:Apply(fontString, active, blackNormal, true) end
+        return
+    end
     local state = {text = fontString:GetText()}
     self:Capture(fontString, state)
     fontString.acoPage = state
@@ -1092,23 +1125,45 @@ function PageText:Track(fontString)
         state.active = true
         PageText:Apply(sel)
     end))
-    self:Apply(fontString)
+    self:Apply(fontString, active, blackNormal, true)
 end
 
-function PageText:Scan(frame)
+function PageText:ScanRegions(mode, blackNormal, root, ...)
+    for i = 1, select("#", ...) do
+        local region = select(i, ...)
+        if region:GetObjectType() == "FontString" then self:Track(region, mode, blackNormal, root) end
+    end
+end
+
+function PageText:ScanChildren(mode, blackNormal, root, ...)
+    for i = 1, select("#", ...) do
+        self:Scan(select(i, ...), mode, blackNormal, root)
+    end
+end
+
+function PageText:Scan(frame, mode, blackNormal, root)
     if frame.acoKeepLight or self:IsControl(frame) then return end
-    for _, region in ipairs({frame:GetRegions()}) do
-        if region:GetObjectType() == "FontString" then self:Track(region) end
+    if frame.acoPageRoot then mode, blackNormal, root = frame.acoPageWhole and true or "inside", false, frame end
+    if mode ~= nil and mode ~= false then
+        if frame.vendorMap ~= nil or (frame.loadingScreen and frame.loadingScreen:IsShown()) or (frame.categoryBackground and frame.categoryBackground:IsShown()) then
+            mode = false
+        else
+            if frame.acoBlackNormal then blackNormal = true end
+            if mode == "inside" and (frame.ScrollTarget or frame:GetObjectType() == "ScrollFrame") then mode = true end
+        end
     end
-    for _, child in ipairs({frame:GetChildren()}) do
-        self:Scan(child)
-    end
+    if frame:GetNumRegions() > 0 then self:ScanRegions(mode, blackNormal, root, frame:GetRegions()) end
+    if frame:GetNumChildren() > 0 then self:ScanChildren(mode, blackNormal, root, frame:GetChildren()) end
 end
 
 function PageText:Refresh(root)
-    if Theme:IsModern() and not root.acoPageTouched then return end
+    local modern = Theme:IsModern()
+    if modern and not root.acoPageTouched then return end
     root.acoPageTouched = true
+    local previous = self.scanModern
+    self.scanModern = modern
     self:Scan(root)
+    self.scanModern = previous
 end
 
 function PageText:Register(root, whole)
