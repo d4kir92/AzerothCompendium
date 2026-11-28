@@ -3191,54 +3191,77 @@ function AzerothCompendium:PreloadItems()
     local request = C_Item and C_Item.RequestLoadItemDataByID
     if request == nil then return end
     local isCached = C_Item and C_Item.IsItemDataCachedByID
+    local loadQuest = C_QuestLog and C_QuestLog.RequestLoadQuestByID
     local queue = {}
     local seen = {}
     local function Enqueue(id)
         if type(id) ~= "number" or seen[id] then return end
         seen[id] = true
         if isCached and isCached(id) then return end
-        tinsert(queue, id)
+        queue[#queue + 1] = id
     end
 
-    for _, source in ipairs({AzerothCompendium.INSTANCES or {}, AzerothCompendium.VENDORS or {}}) do
-        for _, inst in ipairs(source) do
-            for _, boss in ipairs(inst.bosses or {}) do
-                for _, entry in ipairs(boss.loot or {}) do
-                    Enqueue(entry[1])
-                end
-            end
-        end
-    end
-    for _, entry in pairs(AzerothCompendium.QUESTSTARTITEMS or {}) do
-        Enqueue(entry[1])
-    end
-
-    for _, entry in ipairs(AzerothCompendium.WORLDQUESTITEMS or {}) do
-        Enqueue(entry.itemID)
-        if C_QuestLog and C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(entry.questID) end
-    end
-
-    for _, rewards in pairs(AzerothCompendium.QUESTREWARDS or {}) do
-        for _, list in ipairs({rewards.items or {}, rewards.choices or {}}) do
-            for _, entry in ipairs(list) do
+    local function ScanInstance(inst)
+        for _, boss in ipairs(inst.bosses or {}) do
+            for _, entry in ipairs(boss.loot or {}) do
                 Enqueue(entry[1])
             end
         end
     end
 
-    if #queue == 0 then return end
-    local index = 1
+    local function ScanRewards(rewards)
+        for _, entry in ipairs(rewards.items or {}) do
+            Enqueue(entry[1])
+        end
+
+        for _, entry in ipairs(rewards.choices or {}) do
+            Enqueue(entry[1])
+        end
+    end
+
+    local function ScanWorldQuest(entry)
+        Enqueue(entry.itemID)
+        if loadQuest then loadQuest(entry.questID) end
+    end
+
+    local sources = {{AzerothCompendium.INSTANCES or {}, ScanInstance}, {AzerothCompendium.VENDORS or {}, ScanInstance}, {AzerothCompendium.QUESTSTARTITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.WORLDQUESTITEMS or {}, ScanWorldQuest}, {AzerothCompendium.QUESTREWARDS or {}, ScanRewards, true}}
+    local sourceIndex, cursor, index = 1, nil, 1
+    local function Scan(budget)
+        local deadline = debugprofilestop() + budget
+        while sourceIndex <= #sources do
+            local source = sources[sourceIndex]
+            local list, scan = source[1], source[2]
+            local value = nil
+            if source[3] then
+                cursor, value = next(list, cursor)
+            else
+                cursor = (cursor or 0) + 1
+                value = list[cursor]
+            end
+
+            if value == nil then
+                sourceIndex, cursor = sourceIndex + 1, nil
+            elseif type(value) == "table" then
+                scan(value)
+            end
+
+            if debugprofilestop() >= deadline then return false end
+        end
+        return true
+    end
+
     local function Step()
+        local scanned = Scan(2)
         local last = math.min(index + 99, #queue)
         for i = index, last do
             request(queue[i])
         end
 
         index = last + 1
-        if index <= #queue then AzerothCompendium:After(0.15, Step, "AzerothCompendium:PreloadItems") end
+        if not scanned or index <= #queue then AzerothCompendium:After(0.15, Step, "AzerothCompendium:PreloadItems") end
     end
 
-    Step()
+    AzerothCompendium:After(0, Step, "AzerothCompendium:PreloadItems")
 end
 
 function AzerothCompendium:GetAddonName()

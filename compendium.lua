@@ -6783,8 +6783,12 @@ local function CreateJournal()
     search:SetFontObject("ChatFontNormal")
     search:SetAutoFocus(false)
     search:SetText(savedSearchText)
+    search.acoQuery = Lower(strtrim(savedSearchText or ""))
     search:SetScript("OnTextChanged", function(sel)
-        searchText = Lower(strtrim(sel:GetText() or ""))
+        local query = Lower(strtrim(sel:GetText() or ""))
+        if query == sel.acoQuery and query == searchText then return end
+        sel.acoQuery = query
+        searchText = query
         RefreshCurrentView()
         SaveNavigationState()
     end)
