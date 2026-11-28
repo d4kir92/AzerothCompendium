@@ -474,6 +474,7 @@ function Profiler.Reset()
 end
 
 function Profiler.Start()
+	if type(ACOTAB) == "table" then ACOTAB["PROFILERACTIVE"] = true end
 	if Profiler.active then return end
 	Profiler.internal = true
 	Profiler.WrapMethods()
@@ -496,6 +497,7 @@ function Profiler.Start()
 end
 
 function Profiler.Stop()
+	if type(ACOTAB) == "table" then ACOTAB["PROFILERACTIVE"] = nil end
 	if not Profiler.active then return end
 	Profiler.internal = true
 	Profiler.active = false
@@ -1192,3 +1194,23 @@ function AzerothCompendium:ToggleProfiler()
 		window:Show()
 	end
 end
+
+Profiler.autoFrame = CreateFrame("Frame")
+Profiler.autoFrame:RegisterEvent("ADDON_LOADED")
+Profiler.autoFrame:RegisterEvent("PLAYER_LOGIN")
+Profiler.autoFrame:SetScript("OnEvent", function(sel, event, loadedName)
+	if event == "ADDON_LOADED" then
+		if loadedName ~= addonName then return end
+		sel:UnregisterEvent("ADDON_LOADED")
+		if type(ACOTAB) == "table" and ACOTAB["PROFILERACTIVE"] == true then
+			Profiler.autoStarted = true
+			Profiler.Start()
+		end
+	elseif event == "PLAYER_LOGIN" then
+		sel:UnregisterEvent("PLAYER_LOGIN")
+		if Profiler.autoStarted then
+			Profiler.autoStarted = nil
+			AzerothCompendium:INFO("Profiler auto-started after reload. Use /ac profile stop to finish and copy the report.")
+		end
+	end
+end)
