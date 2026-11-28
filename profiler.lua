@@ -320,6 +320,25 @@ function Profiler.GetAddonCpuMs()
 	return nil
 end
 
+Profiler.BLIZZARD_COUNTS = {"CountTimeOver1Ms", "CountTimeOver5Ms", "CountTimeOver10Ms", "CountTimeOver50Ms"}
+
+function Profiler.CaptureBlizzardBase()
+	local base = {}
+	for _, name in ipairs(Profiler.BLIZZARD_COUNTS) do
+		base[name] = Profiler.GetBlizzardMetric(name) or 0
+	end
+
+	Profiler.blizzardBase = base
+end
+
+function Profiler.GetBlizzardDelta(name)
+	local value = Profiler.GetBlizzardMetric(name) or 0
+	local base = Profiler.blizzardBase and Profiler.blizzardBase[name] or 0
+	if value < base then return value end
+
+	return value - base
+end
+
 function Profiler.GetBlizzardMetric(name)
 	if C_AddOnProfiler == nil or C_AddOnProfiler.GetAddOnMetric == nil or Enum == nil or Enum.AddOnProfilerMetric == nil then return nil end
 	local metric = Enum.AddOnProfilerMetric[name]
@@ -468,6 +487,7 @@ function Profiler.Reset()
 	Profiler.endAddonMem = Profiler.startAddonMem
 	Profiler.startAddonCpu = Profiler.GetAddonCpuMs()
 	Profiler.endAddonCpu = Profiler.startAddonCpu
+	Profiler.CaptureBlizzardBase()
 	if Profiler.active then Profiler.startedAt = GetTime() end
 	Profiler.internal = false
 	Profiler.Refresh()
@@ -484,6 +504,7 @@ function Profiler.Start()
 	Profiler.lastMemory = collectgarbage("count")
 	if Profiler.startAddonMem == nil then Profiler.startAddonMem = Profiler.GetAddonMemoryKB() end
 	if Profiler.startAddonCpu == nil then Profiler.startAddonCpu = Profiler.GetAddonCpuMs() end
+	if Profiler.blizzardBase == nil then Profiler.CaptureBlizzardBase() end
 	Profiler.startedAt = GetTime()
 	Profiler.active = true
 	if Profiler.ticker == nil then
@@ -678,7 +699,8 @@ function Profiler.BuildReport()
 		local over5 = Profiler.GetBlizzardMetric("CountTimeOver5Ms") or 0
 		local over10 = Profiler.GetBlizzardMetric("CountTimeOver10Ms") or 0
 		local over50 = Profiler.GetBlizzardMetric("CountTimeOver50Ms") or 0
-		tinsert(lines, format("Blizzard C_AddOnProfiler: session %.3f ms, recent %.3f ms, encounter %.3f ms, peak %.2f ms | >1ms:%d >5ms:%d >10ms:%d >50ms:%d", bSession or 0, bRecent or 0, bEnc or 0, bPeak or 0, over1, over5, over10, over50))
+		tinsert(lines, format("Blizzard C_AddOnProfiler: session %.3f ms, recent %.3f ms, encounter %.3f ms, peak %.2f ms | session totals >1ms:%d >5ms:%d >10ms:%d >50ms:%d", bSession or 0, bRecent or 0, bEnc or 0, bPeak or 0, over1, over5, over10, over50))
+		tinsert(lines, format("Blizzard frames over threshold during this run: >1ms:%d >5ms:%d >10ms:%d >50ms:%d", Profiler.GetBlizzardDelta("CountTimeOver1Ms"), Profiler.GetBlizzardDelta("CountTimeOver5Ms"), Profiler.GetBlizzardDelta("CountTimeOver10Ms"), Profiler.GetBlizzardDelta("CountTimeOver50Ms")))
 	end
 
 	tinsert(lines, "")
