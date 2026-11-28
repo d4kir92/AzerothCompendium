@@ -440,7 +440,7 @@ function Profiler.ReadSpikeCounters()
 	return Profiler.GetBlizzardMetric("CountTimeOver1Ms"), Profiler.GetBlizzardMetric("CountTimeOver5Ms") or 0, Profiler.GetBlizzardMetric("CountTimeOver50Ms") or 0, Profiler.GetBlizzardMetric("PeakTime") or 0
 end
 
-function Profiler.CheckSpikes(key, dt, lua, top, prevHistory)
+function Profiler.CheckSpikes(key, dt, lua, top, prevHistory, gc)
 	local over1 = Profiler.GetBlizzardMetric("CountTimeOver1Ms")
 	if over1 == nil then return end
 	local last = Profiler.spikeLast
@@ -474,6 +474,7 @@ function Profiler.CheckSpikes(key, dt, lua, top, prevHistory)
 		prevLua = prevLua,
 		newPeak = peak > last.peak and peak or nil,
 		unmeasured = measured < 0.5,
+		gc = gc,
 		top = Profiler.FormatTop(top),
 		prevTop = Profiler.FormatTop(prevHistory and prevHistory.top),
 	})
@@ -527,7 +528,7 @@ function Profiler.OnUpdate(_, delta)
 		})
 	end
 
-	Profiler.CheckSpikes(key, dt, lua, top, prevHistory)
+	Profiler.CheckSpikes(key, dt, lua, top, prevHistory, collected and format("gc -%.0fKB", -grown) or format("+%.0fKB", grown))
 	Profiler.lastKey = key
 	Profiler.internal = false
 end
@@ -758,11 +759,11 @@ function Profiler.SpikeLines(lines)
 	if Profiler.spikeTotal == nil or Profiler.spikeTotal == 0 then return end
 	tinsert(lines, "")
 	tinsert(lines, format("Blizzard spike frames during this run (%d total, %d with < 0.5 ms measured AC Lua = unwrapped code/libs/XML/C side; last %d):", Profiler.spikeTotal, Profiler.spikeUnmeasured or 0, #Profiler.spikes))
-	tinsert(lines, "  time | level | frame ms | AC lua this/prev frame | top this frame || top prev frame")
+	tinsert(lines, "  time | level | frame ms | AC lua this/prev frame | Lua heap change (gc = collection ran) | top this frame || top prev frame")
 	for _, spike in ipairs(Profiler.spikes) do
 		local peak = spike.newPeak and format(" NEW PEAK %.2f", spike.newPeak) or ""
 		local flag = spike.unmeasured and " UNMEASURED" or ""
-		tinsert(lines, format("  %6.1fs %-5s %-24s %6.1fms  lua %5.2f/%5.2f%s%s  %s || %s", spike.at, spike.level, spike.key, spike.ms, spike.lua, spike.prevLua, flag, peak, spike.top, spike.prevTop))
+		tinsert(lines, format("  %6.1fs %-5s %-24s %6.1fms  lua %5.2f/%5.2f %s%s%s  %s || %s", spike.at, spike.level, spike.key, spike.ms, spike.lua, spike.prevLua, spike.gc or "", flag, peak, spike.top, spike.prevTop))
 	end
 end
 
