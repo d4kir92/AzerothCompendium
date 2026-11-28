@@ -5140,7 +5140,12 @@ local function CreateSettingsPanel()
     compendium.settingsPanel = panel
     local flavor = compendium.flavorControl or compendium.flavorDropdown
     if flavor ~= nil then flavor:Hide() end
-    AzerothCompendium:CreateCompendiumSettings(panel, compendium)
+    panel:HookScript("OnShow", function(sel)
+        if sel.acoBuilt then return end
+        sel.acoBuilt = true
+        AzerothCompendium:CreateCompendiumSettings(sel, compendium)
+        if AzerothCompendium.Theme and AzerothCompendium.Theme.QueueRefresh then AzerothCompendium.Theme:QueueRefresh() end
+    end)
 end
 
 local function SetSpecialMode(mode)

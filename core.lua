@@ -3251,7 +3251,7 @@ function AzerothCompendium:PreloadItems()
     end
 
     local function Step()
-        local scanned = Scan(2)
+        local scanned = Scan(1)
         local last = math.min(index + 99, #queue)
         for i = index, last do
             request(queue[i])
