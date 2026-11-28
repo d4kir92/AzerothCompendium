@@ -3834,6 +3834,10 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         end)
     end)
     tree:SetViewMode(AzerothCompendium:GetConfig("QUESTVIEW", "list"))
+    AzerothCompendium.ProfileTable("QuestTree.Spoiler", Spoiler)
+    AzerothCompendium.ProfileTable("QuestTree.ModernStyle", ModernStyle)
+    AzerothCompendium.ProfileTable("QuestTree.ListBox", ListBox)
+    AzerothCompendium.ProfileTable("QuestTree", tree)
 
     return tree
 end

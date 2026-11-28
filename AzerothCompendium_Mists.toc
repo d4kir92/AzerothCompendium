@@ -96,6 +96,7 @@ data\mists\continents.lua
 
 data\mists\instance_wings.lua
 
+profiler.lua
 core.lua
 wishliststars.lua
 questtree.lua

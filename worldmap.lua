@@ -691,20 +691,20 @@ if Minimap ~= nil then
     WorldMap.minimapUpdater = CreateFrame("FRAME", nil, Minimap)
     WorldMap.minimapUpdater.elapsed = 0
     WorldMap.minimapUpdater:Hide()
-    WorldMap.minimapUpdater:SetScript("OnUpdate", function(sel, elapsed)
+    WorldMap.minimapUpdater:SetScript("OnUpdate", AzerothCompendium.Profile("worldmap Minimap OnUpdate", function(sel, elapsed)
         sel.elapsed = sel.elapsed + elapsed
         if sel.elapsed < UPDATE_INTERVAL then return end
         sel.elapsed = 0
         WorldMap.UpdateMinimap()
-    end)
+    end))
     WorldMap.minimapZoneWatcher = CreateFrame("FRAME")
     for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA"}) do
         pcall(WorldMap.minimapZoneWatcher.RegisterEvent, WorldMap.minimapZoneWatcher, event)
     end
-    WorldMap.minimapZoneWatcher:SetScript("OnEvent", function()
+    WorldMap.minimapZoneWatcher:SetScript("OnEvent", AzerothCompendium.ProfileEvent("worldmap MinimapZone", function()
         WorldMap.minimapUpdater.ready = true
         WorldMap.UpdateMinimapState()
-    end)
+    end))
 end
 
 function WorldMap.GetCanvas()
@@ -773,27 +773,27 @@ function WorldMap.UpdateLocations()
 end
 
 if WorldMapFrame ~= nil then
-    WorldMapFrame:HookScript("OnShow", function()
+    WorldMapFrame:HookScript("OnShow", AzerothCompendium.Profile("worldmap WorldMap OnShow", function()
         WorldMap.openMapReturnView = nil
         wipe(WorldMap.pinCache)
         WorldMap.map:Invalidate()
-    end)
+    end))
 
     local updater = CreateFrame("FRAME", nil, WorldMapFrame)
     updater.elapsed = 0
-    updater:SetScript("OnUpdate", function(sel, elapsed)
+    updater:SetScript("OnUpdate", AzerothCompendium.Profile("worldmap Updater OnUpdate", function(sel, elapsed)
         sel.elapsed = sel.elapsed + elapsed
         if sel.elapsed < UPDATE_INTERVAL then return end
         sel.elapsed = 0
         WorldMap.UpdateLocations()
         local openMapView = OpenMapAPI ~= nil and _G["OpenMapDungeonView"] or nil
         if openMapView ~= nil and openMapView:IsShown() and WorldMap.map:IsShown() then openMapView:Hide() end
-    end)
+    end))
 
     local clicks = CreateFrame("FRAME")
     clicks:RegisterEvent("GLOBAL_MOUSE_DOWN")
     clicks:RegisterEvent("GLOBAL_MOUSE_UP")
-    clicks:SetScript("OnEvent", function(_, event, button)
+    clicks:SetScript("OnEvent", AzerothCompendium.ProfileEvent("worldmap Click", function(_, event, button)
         if button ~= "LeftButton" then return end
         if event == "GLOBAL_MOUSE_DOWN" then
             local insts, focus = WorldMap.GetOpenMapEntrance()
@@ -809,7 +809,7 @@ if WorldMapFrame ~= nil then
         local x, y = GetCursorPosition()
         if abs(x - down[2]) > OPENMAP_CLICK_DISTANCE or abs(y - down[3]) > OPENMAP_CLICK_DISTANCE then return end
         C_Timer.After(0, function() WorldMap.ShowOpenMapEntrance(down[1], down[5]) end)
-    end)
+    end))
 end
 
 function WorldMap.IsOpenMapMapsOff()

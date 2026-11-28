@@ -86,6 +86,7 @@ data\wrath\continents.lua
 
 data\wrath\instance_wings.lua
 
+profiler.lua
 core.lua
 wishliststars.lua
 questtree.lua

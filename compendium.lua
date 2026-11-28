@@ -6949,12 +6949,12 @@ local function CreateJournal()
     mapView.empty:SetPoint("CENTER", mapView, "CENTER", 0, 0)
     mapView.empty:SetText(AzerothCompendium:Trans("LID_NOMAP"))
     mapView:SetScript("OnSizeChanged", LayoutMapArt)
-    mapView:SetScript("OnUpdate", function(sel, elapsed)
+    mapView:SetScript("OnUpdate", AzerothCompendium.Profile("compendium MapView OnUpdate", function(sel, elapsed)
         sel.posElapsed = (sel.posElapsed or 0) + elapsed
         if sel.posElapsed < 0.05 then return end
         sel.posElapsed = 0
         if AzerothCompendium.UpdateCompendiumPosArrow ~= nil then AzerothCompendium:UpdateCompendiumPosArrow() end
-    end)
+    end))
     mapView:HookScript("OnHide", function()
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(mapView.posArrow, "AC_Compendium") end
         if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(mapView.groupLayer) end
@@ -8425,7 +8425,7 @@ function MapPins.CreateDebugUI()
     cursor.text:SetJustifyH("LEFT")
     local font, size = cursor.text:GetFont()
     if font ~= nil then cursor.text:SetFont(font, size, "OUTLINE") end
-    cursor:SetScript("OnUpdate", function()
+    cursor:SetScript("OnUpdate", AzerothCompendium.Profile("compendium MapPinCursor OnUpdate", function()
         local left, top = view.art:GetLeft(), view.art:GetTop()
         local w, h = view.art:GetWidth(), view.art:GetHeight()
         if view.info == nil or left == nil or top == nil or w <= 0 or h <= 0 then
@@ -8446,7 +8446,7 @@ function MapPins.CreateDebugUI()
         cursor.text:ClearAllPoints()
         cursor.text:SetPoint("TOPLEFT", view.art, "TOPLEFT", cx - left + 18, cy - top - 8)
         cursor.text:Show()
-    end)
+    end))
 
     MapPins.cursor = cursor
     local editor = CreateFrame("Frame", nil, view)
@@ -8842,7 +8842,7 @@ AzerothCompendium:RegisterEvent(loader, "QUEST_ACCEPTED")
 AzerothCompendium:RegisterEvent(loader, "QUEST_DETAIL")
 AzerothCompendium:RegisterEvent(loader, "QUEST_PROGRESS")
 AzerothCompendium:RegisterEvent(loader, "QUEST_COMPLETE")
-loader:SetScript("OnEvent", function(sel, event, itemID, success)
+loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent", function(sel, event, itemID, success)
     if event == "QUEST_ACCEPTED" then
         AzerothCompendium:MarkQuestSeen(success or itemID)
         return
@@ -8981,4 +8981,4 @@ loader:SetScript("OnEvent", function(sel, event, itemID, success)
             end
         end
     end, "AzerothCompendium:ItemInfo")
-end)
+end))

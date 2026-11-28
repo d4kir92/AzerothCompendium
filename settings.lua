@@ -136,6 +136,16 @@ local function HandleSlash(args)
         AzerothCompendium.QuestWidget:Toggle()
     elseif sub == "instpos" and AzerothCompendium.PrintInstancePositionStatus ~= nil then
         AzerothCompendium:PrintInstancePositionStatus()
+    elseif (sub == "profile" or sub == "profiler" or sub == "perf") and AzerothCompendium.ToggleProfiler ~= nil then
+        AzerothCompendium:ToggleProfiler()
+    elseif (sub == "profile start" or sub == "profiler start" or sub == "perf start") and AzerothCompendium.StartProfiler ~= nil then
+        AzerothCompendium:StartProfiler()
+    elseif (sub == "profile stop" or sub == "profiler stop" or sub == "perf stop") and AzerothCompendium.StopProfiler ~= nil then
+        AzerothCompendium:StopProfiler()
+    elseif (sub == "profile report" or sub == "profiler report" or sub == "perf report") and AzerothCompendium.ShowProfilerReport ~= nil then
+        AzerothCompendium:ShowProfilerReport()
+    elseif (sub == "profile reset" or sub == "profiler reset" or sub == "perf reset") and AzerothCompendium.ResetProfiler ~= nil then
+        AzerothCompendium:ResetProfiler()
     else
         AzerothCompendium:ToggleCompendium()
     end

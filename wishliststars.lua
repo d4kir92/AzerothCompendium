@@ -26,13 +26,13 @@ end
 function Stars:RegisterBaganator()
     local api = Baganator and Baganator.API
     if self.baganatorRegistered or not api or type(api.RegisterCornerWidget) ~= "function" then return end
-    api.RegisterCornerWidget("AzerothCompendium: " .. AC:Trans("LID_WISHLIST"), "azerothcompendium_wishlist", function(star, details)
+    api.RegisterCornerWidget("AzerothCompendium: " .. AC:Trans("LID_WISHLIST"), "azerothcompendium_wishlist", AC.Profile("wishlist BaganatorWidget", function(star, details)
         local itemID
         if type(details) == "table" then itemID = Stars:ItemID(details.itemID or details.itemLink) end
         local texture = itemID and AC:GetWishlistTexture(itemID)
         star:SetTexture(texture)
         return texture ~= nil
-    end, function(button)
+    end), function(button)
         local star = button:CreateTexture(nil, "OVERLAY", nil, 7)
         star:SetSize(Stars.size, Stars.size)
         star.padding = -Stars.cornerOffset / 2
@@ -177,7 +177,7 @@ function Stars:Track(button)
     self:Wake()
     if not self.showHooked[button] and button.HookScript then
         self.showHooked[button] = true
-        pcall(button.HookScript, button, "OnShow", self.OnButtonShow)
+        pcall(button.HookScript, button, "OnShow", self.OnButtonShowProfiled or self.OnButtonShow)
     end
 end
 
@@ -191,6 +191,7 @@ function Stars.OnButtonShow(button)
         Stars:Wake()
     end
 end
+Stars.OnButtonShowProfiled = AC.Profile("wishlist OnButtonShow", Stars.OnButtonShow)
 
 function Stars.OnContainerShow()
     Stars.containers = true
@@ -259,7 +260,7 @@ end
 for _, event in ipairs(Stars.itemEvents) do
     pcall(watcher.RegisterEvent, watcher, event)
 end
-watcher:SetScript("OnEvent", function(_, event)
+watcher:SetScript("OnEvent", AC.ProfileEvent("wishlist OnEvent", function(_, event)
     if Stars.containerEvents[event] then
         Stars.containers = true
         Stars.full = true
@@ -276,9 +277,9 @@ watcher:SetScript("OnEvent", function(_, event)
         Stars.discover = true
         Stars:Wake()
     end
-end)
+end))
 Stars:RegisterBaganator()
-watcher:SetScript("OnUpdate", function(sel)
+watcher:SetScript("OnUpdate", AC.Profile("wishlist OnUpdate", function(sel)
     if not (Stars.full or Stars.containers or Stars.discover or next(Stars.pending)) then
         sel:Hide()
         return
@@ -298,13 +299,13 @@ watcher:SetScript("OnUpdate", function(sel)
     else
         Stars:UpdatePending()
     end
-end)
+end))
 if C_Timer and C_Timer.NewTicker then
-    C_Timer.NewTicker(Stars.fallbackInterval, function()
+    C_Timer.NewTicker(Stars.fallbackInterval, AC.Profile("wishlist FallbackTicker", function()
         if not AC:IsWishlistEnabled() then return end
         Stars.full = true
         Stars:Wake()
-    end)
+    end))
 end
 local function OnItemButtonTexture(button)
     if type(button) == "string" then button = _G[button] end
@@ -316,13 +317,15 @@ local function OnItemButtonTexture(button)
         pcall(Stars.Track, Stars, button)
     end
 end
+OnItemButtonTexture = AC.Profile("wishlist SetItemButtonTexture", OnItemButtonTexture)
 if SetItemButtonTexture then hooksecurefunc("SetItemButtonTexture", OnItemButtonTexture) end
 if type(ItemButtonMixin) == "table" and type(ItemButtonMixin.SetItemButtonTexture) == "function" then hooksecurefunc(ItemButtonMixin, "SetItemButtonTexture", OnItemButtonTexture) end
+Stars.OnContainerShowProfiled = AC.Profile("wishlist OnContainerShow", Stars.OnContainerShow)
 for index = 1, 13 do
     local frame = _G["ContainerFrame" .. index]
-    if frame and frame.HookScript then frame:HookScript("OnShow", Stars.OnContainerShow) end
+    if frame and frame.HookScript then frame:HookScript("OnShow", Stars.OnContainerShowProfiled) end
 end
 for _, name in ipairs(Stars.containerFrames) do
     local frame = _G[name]
-    if frame and frame.HookScript then frame:HookScript("OnShow", Stars.OnContainerShow) end
+    if frame and frame.HookScript then frame:HookScript("OnShow", Stars.OnContainerShowProfiled) end
 end

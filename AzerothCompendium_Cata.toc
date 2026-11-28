@@ -91,6 +91,7 @@ data\cata\continents.lua
 
 data\cata\instance_wings.lua
 
+profiler.lua
 core.lua
 wishliststars.lua
 questtree.lua

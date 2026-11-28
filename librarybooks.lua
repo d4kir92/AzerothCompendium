@@ -599,12 +599,12 @@ end
 if WorldMapFrame ~= nil then
     Library.map.updater = CreateFrame("Frame", nil, WorldMapFrame)
     Library.map.updater.elapsed = 0
-    Library.map.updater:SetScript("OnUpdate", function(sel, elapsed)
+    Library.map.updater:SetScript("OnUpdate", Addon.Profile("library Map OnUpdate", function(sel, elapsed)
         sel.elapsed = sel.elapsed + elapsed
         if sel.elapsed < Library.map.interval then return end
         sel.elapsed = 0
         Library:UpdateMap()
-    end)
+    end))
 end
 
 Library.events = CreateFrame("Frame")
@@ -612,13 +612,13 @@ for _, event in ipairs({"PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "QUEST_TURNED_I
     Library.events:RegisterEvent(event)
 end
 
-Library.events:SetScript("OnEvent", function(_, event, questID)
+Library.events:SetScript("OnEvent", Addon.ProfileEvent("library OnEvent", function(_, event, questID)
     if not ACOTABPC then return end
     if event == "PLAYER_LOGIN" then
         Library:Scan(false)
         Library:SyncTab()
         Addon:OnLanguage(function() Library:Refresh() end)
-        if Addon:GetFlavor() == "forever" and C_Timer ~= nil and C_Timer.NewTicker ~= nil then Library.ticker = C_Timer.NewTicker(1, function() Library:Discover() end) end
+        if Addon:GetFlavor() == "forever" and C_Timer ~= nil and C_Timer.NewTicker ~= nil then Library.ticker = C_Timer.NewTicker(1, Addon.Profile("library DiscoverTicker", function() Library:Discover() end)) end
     elseif event == "QUEST_TURNED_IN" then
         for _, book in ipairs(Addon.LIBRARYBOOKS) do
             if book.questId == questID then Library:DB().done[book.itemId] = true end
@@ -635,4 +635,4 @@ Library.events:SetScript("OnEvent", function(_, event, questID)
 
     Library:Changed()
     if Library.host and Library.host:IsShown() then Library:Refresh() end
-end)
+end))

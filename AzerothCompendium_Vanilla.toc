@@ -82,6 +82,7 @@ data\continents.lua
 
 data\classic_era\instance_wings.lua
 
+profiler.lua
 core.lua
 wishliststars.lua
 questtree.lua

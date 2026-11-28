@@ -611,7 +611,7 @@ function MapWidget:CreateFrame()
         self.view.drag = {dx, dy, self.view.x, self.view.y}
     end)
 
-    viewport:SetScript("OnUpdate", function(sel, elapsed)
+    viewport:SetScript("OnUpdate", AzerothCompendium.Profile("mapwidget Viewport OnUpdate", function(sel, elapsed)
         local drag = self.view.drag
         if drag ~= nil then
             if not IsMouseButtonDown("LeftButton") then
@@ -630,7 +630,7 @@ function MapWidget:CreateFrame()
         if sel.posElapsed < 0.05 then return end
         sel.posElapsed = 0
         self:UpdatePlayerArrow()
-    end)
+    end))
 
     frame:HookScript("OnHide", function()
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget") end
@@ -799,11 +799,11 @@ for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "QUEST
     pcall(MapWidget.eventFrame.RegisterEvent, MapWidget.eventFrame, event)
 end
 
-MapWidget.eventFrame:SetScript("OnEvent", function(_, event)
+MapWidget.eventFrame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("mapwidget OnEvent", function(_, event)
     if event == "QUEST_LOG_UPDATE" then
         MapWidget:RefreshPins()
     else
         MapWidget:CheckZone()
         if C_Timer and C_Timer.After then C_Timer.After(2, function() MapWidget:CheckZone() end) end
     end
-end)
+end))

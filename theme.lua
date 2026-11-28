@@ -1058,29 +1058,29 @@ function PageText:Track(fontString)
     local state = {text = fontString:GetText()}
     self:Capture(fontString, state)
     fontString.acoPage = state
-    hooksecurefunc(fontString, "SetText", function(sel, text)
+    hooksecurefunc(fontString, "SetText", AzerothCompendium.Profile("theme PageText SetText", function(sel, text)
         if state.busy then return end
         state.text = text
         state.styledText = nil
         PageText:Apply(sel)
-    end)
-    hooksecurefunc(fontString, "SetTextColor", function(sel, r, g, b, a)
+    end))
+    hooksecurefunc(fontString, "SetTextColor", AzerothCompendium.Profile("theme PageText SetTextColor", function(sel, r, g, b, a)
         if state.busy then return end
         state.color = {r, g, b, a or 1}
         PageText:Apply(sel)
-    end)
-    hooksecurefunc(fontString, "SetFont", function(sel)
+    end))
+    hooksecurefunc(fontString, "SetFont", AzerothCompendium.Profile("theme PageText SetFont", function(sel)
         if state.busy then return end
         state.font = {sel:GetFont()}
         state.active = true
         PageText:Apply(sel)
-    end)
-    hooksecurefunc(fontString, "SetFontObject", function(sel)
+    end))
+    hooksecurefunc(fontString, "SetFontObject", AzerothCompendium.Profile("theme PageText SetFontObject", function(sel)
         if state.busy then return end
         PageText:Capture(sel, state)
         state.active = true
         PageText:Apply(sel)
-    end)
+    end))
     self:Apply(fontString)
 end
 
@@ -1108,13 +1108,13 @@ function PageText:Register(root, whole)
     root:HookScript("OnShow", function(sel) PageText:Refresh(sel) end)
     local elapsed = 0
     local ticker = CreateFrame("Frame", nil, root)
-    ticker:SetScript("OnUpdate", function(_, delta)
+    ticker:SetScript("OnUpdate", AzerothCompendium.Profile("theme PageText Ticker OnUpdate", function(_, delta)
         if Theme:IsModern() then return end
         elapsed = elapsed + delta
         if elapsed < 0.5 then return end
         elapsed = 0
         PageText:Refresh(root)
-    end)
+    end))
 end
 
 function PageText:RefreshAll()
@@ -1185,7 +1185,7 @@ function Theme:RegisterRoot(frame)
     local watcher = CreateFrame("Frame", nil, frame)
     watcher.elapsed = 0
     watcher:SetScript("OnShow", function() Theme:QueueRefresh() end)
-    watcher:SetScript("OnUpdate", function(sel, delta)
+    watcher:SetScript("OnUpdate", AzerothCompendium.Profile("theme RootWatcher OnUpdate", function(sel, delta)
         sel.elapsed = sel.elapsed + delta
         if sel.elapsed < 0.5 then return end
         sel.elapsed = 0
@@ -1194,12 +1194,12 @@ function Theme:RegisterRoot(frame)
         if count == sel.count then return end
         sel.count = count
         Theme:QueueRefresh()
-    end)
+    end))
 
     if not self.hooked and type(AzerothCompendium.RefreshCompendium) == "function" then
         self.hooked = true
-        hooksecurefunc(AzerothCompendium, "RefreshCompendium", function() if Theme:IsModern() then Theme:QueueRefresh() end end)
-        if type(AzerothCompendium.RefreshModuleView) == "function" then hooksecurefunc(AzerothCompendium, "RefreshModuleView", function() if Theme:IsModern() then Theme:QueueRefresh() else Theme.PageText:RefreshAll() end end) end
+        hooksecurefunc(AzerothCompendium, "RefreshCompendium", AzerothCompendium.Profile("theme RefreshCompendium hook", function() if Theme:IsModern() then Theme:QueueRefresh() end end))
+        if type(AzerothCompendium.RefreshModuleView) == "function" then hooksecurefunc(AzerothCompendium, "RefreshModuleView", AzerothCompendium.Profile("theme RefreshModuleView hook", function() if Theme:IsModern() then Theme:QueueRefresh() else Theme.PageText:RefreshAll() end end)) end
     end
 
     self:QueueRefresh()

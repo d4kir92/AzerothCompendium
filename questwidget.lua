@@ -1240,14 +1240,14 @@ function Widget:AttachEmbeddedItemOverlay(button)
             if onLeave then onLeave(owner) end
         end)
 
-        overlay:SetScript("OnUpdate", function(sel)
+        overlay:SetScript("OnUpdate", AzerothCompendium.Profile("questwidget EmbeddedOverlay OnUpdate", function(sel)
             local owner = sel.owner
             if owner == nil or not owner:IsVisible() or not owner:IsMouseOver() then
                 Widget:ReleaseEmbeddedItemOverlay()
                 local onLeave = owner and owner:GetScript("OnLeave")
                 if onLeave then onLeave(owner) end
             end
-        end)
+        end))
 
         overlay:RegisterEvent("PLAYER_REGEN_DISABLED")
         overlay:SetScript("OnEvent", function() Widget:ReleaseEmbeddedItemOverlay() end)
@@ -1614,7 +1614,7 @@ function Widget:CreateQuestRow(parent, secureItems)
         AzerothCompendium:HideGameTooltip()
     end)
 
-    itemBtn:SetScript("OnUpdate", function(sel, elapsed)
+    itemBtn:SetScript("OnUpdate", AzerothCompendium.Profile("questwidget ItemBtn OnUpdate", function(sel, elapsed)
         if sel.itemID == nil or not UnitExists or not UnitExists("target") then
             sel.rangeTimer = 0
             sel.range:SetAlpha(0)
@@ -1627,7 +1627,7 @@ function Widget:CreateQuestRow(parent, secureItems)
             sel.rangeTimer = 0.3
             sel:UpdateRange()
         end
-    end)
+    end))
 
     itemBtn:Hide()
     row.itemBtn = itemBtn
@@ -3118,19 +3118,19 @@ if AzerothCompendium.RegisterWaypointMarker then
 end
 
 if WorldMapFrame ~= nil then
-    WorldMapFrame:HookScript("OnShow", function()
+    WorldMapFrame:HookScript("OnShow", AzerothCompendium.Profile("questwidget Map OnShow", function()
         Widget:InvalidateMapPins()
         Widget:UpdateMapPins()
-    end)
+    end))
 
     local mapUpdater = CreateFrame("Frame", nil, WorldMapFrame)
     mapUpdater.elapsed = 0
-    mapUpdater:SetScript("OnUpdate", function(sel, elapsed)
+    mapUpdater:SetScript("OnUpdate", AzerothCompendium.Profile("questwidget Map OnUpdate", function(sel, elapsed)
         sel.elapsed = sel.elapsed + elapsed
         if sel.elapsed < Widget.config.mapUpdateInterval then return end
         sel.elapsed = 0
         Widget:UpdateMapPins()
-    end)
+    end))
 end
 
 AzerothCompendium:OnLanguage(function() Widget:InvalidateMapPins() end)
@@ -3201,4 +3201,4 @@ for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "ZONE_C
     pcall(eventFrame.RegisterEvent, eventFrame, event)
 end
 
-eventFrame:SetScript("OnEvent", function(_, event) Widget:OnEvent(event) end)
+eventFrame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("questwidget OnEvent", function(_, event) Widget:OnEvent(event) end))

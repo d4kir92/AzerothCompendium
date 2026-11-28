@@ -1579,12 +1579,12 @@ function Tracker:CreateFrame()
     frame.grip = self:CreateResizeGrip(frame)
     self:SyncChromeLevels(frame)
     frame:HookScript("OnShow", function(sel) Tracker:SyncChromeLevels(sel) end)
-    frame:SetScript("OnUpdate", function(_, elapsed)
+    frame:SetScript("OnUpdate", AzerothCompendium.Profile("tracker Frame OnUpdate", function(_, elapsed)
         Tracker.elapsed = Tracker.elapsed + elapsed
         if Tracker.elapsed < 0.5 then return end
         Tracker.elapsed = 0
         Tracker:UpdateStats()
-    end)
+    end))
 
     frame:Hide()
     AzerothCompendium:OnLanguage(function() Tracker:Refresh() end)
@@ -2208,4 +2208,4 @@ for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYE
     pcall(Tracker.eventFrame.RegisterEvent, Tracker.eventFrame, event)
 end
 
-Tracker.eventFrame:SetScript("OnEvent", function(_, event, ...) Tracker:OnEvent(event, ...) end)
+Tracker.eventFrame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("tracker OnEvent", function(_, event, ...) Tracker:OnEvent(event, ...) end))

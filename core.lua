@@ -1028,9 +1028,9 @@ end
 creatureNames.preloadPending = true
 creatureNames.frame = CreateFrame("Frame")
 creatureNames.frame:RegisterEvent("PLAYER_ENTERING_WORLD")
-creatureNames.frame:SetScript("OnEvent", function()
+creatureNames.frame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("core CreatureNames", function()
     if creatureNames.preloadPending then AzerothCompendium:PreloadCreatureNames() end
-end)
+end))
 
 function AzerothCompendium:GetBossCreatureName(boss)
     if type(boss.name) ~= "string" or not boss.name:find(" / ", 1, true) then return AzerothCompendium:GetCreatureName(boss.npcs[1]) end
@@ -1112,7 +1112,7 @@ learnedBossLevels.frame:RegisterEvent("PLAYER_LOGIN")
 learnedBossLevels.frame:RegisterEvent("PLAYER_TARGET_CHANGED")
 learnedBossLevels.frame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 learnedBossLevels.frame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
-learnedBossLevels.frame:SetScript("OnEvent", function(_, event, unit)
+learnedBossLevels.frame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("core BossLevels", function(_, event, unit)
     if event == "PLAYER_LOGIN" then
         AzerothCompendium:ApplyLearnedBossLevels()
     elseif event == "PLAYER_TARGET_CHANGED" then
@@ -1122,7 +1122,7 @@ learnedBossLevels.frame:SetScript("OnEvent", function(_, event, unit)
     elseif unit then
         AzerothCompendium:LearnBossLevel(unit)
     end
-end)
+end))
 
 function AzerothCompendium:GetBossName(boss)
     if boss == nil then return "" end
@@ -2144,40 +2144,40 @@ end
 
 local function InstallLegacyQuestTooltipHook(tooltip)
     if type(tooltip) ~= "table" or tooltip.AzerothCompendiumQuestHook then return end
-    local hooked = pcall(tooltip.HookScript, tooltip, "OnTooltipSetQuest", function(owner)
+    local hooked = pcall(tooltip.HookScript, tooltip, "OnTooltipSetQuest", AzerothCompendium.Profile("core QuestTooltip Legacy", function(owner)
         AddQuestPrerequisiteTooltip(owner, tonumber(owner.AzerothCompendiumQuestID or owner.questID))
-    end)
+    end))
     if not hooked then return end
     tooltip.AzerothCompendiumQuestHook = true
     pcall(tooltip.HookScript, tooltip, "OnTooltipCleared", function(owner)
         owner.AzerothCompendiumQuestID = nil
     end)
     if hooksecurefunc then
-        hooksecurefunc(tooltip, "SetHyperlink", function(owner, link)
+        hooksecurefunc(tooltip, "SetHyperlink", AzerothCompendium.Profile("core QuestTooltip SetHyperlink", function(owner, link)
             local questID = type(link) == "string" and tonumber(string.match(link, "^quest:(%d+)"))
             owner.AzerothCompendiumQuestID = questID
             if questID then AddQuestPrerequisiteTooltip(owner, questID) end
-        end)
+        end))
     end
 end
 
 local function InstallQuestTooltipHooks()
     if EventRegistry and EventRegistry.RegisterCallback then
-        local function OnManualQuestTooltip(_, _, questID)
+        local OnManualQuestTooltip = AzerothCompendium.Profile("core QuestTooltip Manual", function(_, _, questID)
             AddQuestPrerequisiteTooltip(GameTooltip, tonumber(questID))
-        end
+        end)
         pcall(EventRegistry.RegisterCallback, EventRegistry, "QuestMapLogTitleButton.OnEnter", OnManualQuestTooltip, AzerothCompendium)
         pcall(EventRegistry.RegisterCallback, EventRegistry, "MapCanvas.QuestPin.OnEnter", OnManualQuestTooltip, AzerothCompendium)
     end
     local tooltipType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Quest
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and tooltipType then
-        local installed = pcall(TooltipDataProcessor.AddTooltipPostCall, tooltipType, function(tooltip, data)
+        local installed = pcall(TooltipDataProcessor.AddTooltipPostCall, tooltipType, AzerothCompendium.Profile("core QuestTooltip PostCall", function(tooltip, data)
             local questID = data and tonumber(data.id or data.questID)
             if questID == nil and data and type(data.hyperlink) == "string" then
                 questID = tonumber(string.match(data.hyperlink, "^quest:(%d+)"))
             end
             AddQuestPrerequisiteTooltip(tooltip, questID)
-        end)
+        end))
         if installed then return end
     end
     InstallLegacyQuestTooltipHook(GameTooltip)
@@ -2422,14 +2422,14 @@ local function CreateMapOpener()
         if onLeave then onLeave(owner) end
     end)
 
-    opener:SetScript("OnUpdate", function(sel)
+    opener:SetScript("OnUpdate", AzerothCompendium.Profile("core MapOpener OnUpdate", function(sel)
         local owner = sel.owner
         if owner == nil or not owner:IsVisible() or not owner:IsMouseOver() then
             local onLeave = owner and owner:GetScript("OnLeave")
             ReleaseMapOpener()
             if onLeave then onLeave(owner) end
         end
-    end)
+    end))
 
     opener:RegisterEvent("PLAYER_REGEN_DISABLED")
     opener:SetScript("OnEvent", ReleaseMapOpener)
