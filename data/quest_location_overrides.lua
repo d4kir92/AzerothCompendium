@@ -4,7 +4,15 @@ local OVERRIDES = {
 	endInside = {
 		[92459] = 16544,
 	},
+	sides = {
+		[79358] = 1,
+	},
 }
+
+AzerothCompendium.QUESTSIDES = AzerothCompendium.QUESTSIDES or {}
+for questID, side in pairs(OVERRIDES.sides) do
+	AzerothCompendium.QUESTSIDES[questID] = side
+end
 
 AzerothCompendium.QUESTINSIDE = AzerothCompendium.QUESTINSIDE or {}
 for _, questID in ipairs(OVERRIDES.inside) do
