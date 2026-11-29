@@ -137,6 +137,9 @@ local function HandleSlash(args)
         AzerothCompendium.QuestWidget:Toggle()
     elseif sub == "instpos" and AzerothCompendium.PrintInstancePositionStatus ~= nil then
         AzerothCompendium:PrintInstancePositionStatus()
+    elseif sub == "instcal" and AzerothCompendium.ToggleInstanceCalibration ~= nil then
+        if type(ACOTAB) ~= "table" then ACOTAB = {} end
+        AzerothCompendium:ToggleInstanceCalibration(ACOTAB)
     elseif (sub == "profile" or sub == "profiler" or sub == "perf") and AzerothCompendium.ToggleProfiler ~= nil then
         AzerothCompendium:ToggleProfiler()
     elseif (sub == "profile start" or sub == "profiler start" or sub == "perf start") and AzerothCompendium.StartProfiler ~= nil then

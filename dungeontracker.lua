@@ -577,14 +577,65 @@ function Tracker:UpdateBest(run)
     if best.time == nil or duration < best.time then best.time = duration end
 end
 
-function Tracker:MarkKilled(npcID)
+Tracker.syncPrefix = "ACDTKill"
+Tracker.syncQueue = {}
+
+function Tracker:GetSyncChannel()
+    if LE_PARTY_CATEGORY_INSTANCE ~= nil and IsInGroup ~= nil and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+    if IsInRaid ~= nil and IsInRaid() then return "RAID" end
+    if IsInGroup ~= nil and IsInGroup() then return "PARTY" end
+
+    return nil
+end
+
+function Tracker:FlushKillSync()
+    if #self.syncQueue == 0 or C_ChatInfo == nil or C_ChatInfo.SendAddonMessage == nil then return end
+    local channel = self:GetSyncChannel()
+    if channel == nil then
+        wipe(self.syncQueue)
+
+        return
+    end
+
+    if C_ChatInfo.InChatMessagingLockdown ~= nil then
+        local locked = C_ChatInfo.InChatMessagingLockdown()
+        if IsSecret(locked) or locked then return end
+    end
+
+    while #self.syncQueue > 0 do
+        local ok = pcall(C_ChatInfo.SendAddonMessage, self.syncPrefix, self.syncQueue[1], channel)
+        if not ok then return end
+        tremove(self.syncQueue, 1)
+    end
+end
+
+function Tracker:QueueKillSync(npcID)
+    local instanceID = self:GetCurrentInstance()
+    if instanceID == nil or self:GetSyncChannel() == nil then return end
+    tinsert(self.syncQueue, format("K:%d:%d", instanceID, npcID))
+    self:FlushKillSync()
+end
+
+function Tracker:OnAddonMessage(prefix, msg)
+    if IsSecret(prefix) or prefix ~= self.syncPrefix or IsSecret(msg) or type(msg) ~= "string" then return end
+    local instanceID, npcID = strmatch(msg, "^K:(%d+):(%d+)$")
+    instanceID, npcID = tonumber(instanceID), tonumber(npcID)
+    if instanceID == nil or npcID == nil or instanceID ~= self:GetCurrentInstance() then return end
+    self:MarkKilled(npcID, true)
+end
+
+function Tracker:MarkKilled(npcID, remote)
     if npcID == nil or not self:IsTracking() then return end
     if self.npcWing == nil or self.npcWing[npcID] == nil then return end
     AzerothCompendium:MarkNpcSeen(npcID)
     local run = self:GetRun()
     if run.killed[npcID] then return end
     run.killed[npcID] = true
-    AzerothCompendium:RecordOwnKill(npcID)
+    if not remote then
+        AzerothCompendium:RecordOwnKill(npcID)
+        self:QueueKillSync(npcID)
+    end
+
     self:NarrowWing(npcID)
     self:CheckFinished(run)
     self:Refresh()
@@ -2213,6 +2264,9 @@ function Tracker:OnEvent(event, ...)
         if C_Timer and C_Timer.After then C_Timer.After(2, function() Tracker:CheckZone() end) end
     elseif event == "PLAYER_REGEN_ENABLED" then
         if self.pendingPost then self:PostToChat() end
+        self:FlushKillSync()
+    elseif event == "CHAT_MSG_ADDON" then
+        self:OnAddonMessage(...)
     elseif event == "PLAYER_REGEN_DISABLED" then
         local currentID = self:GetCurrentInstance()
         if currentID ~= nil and currentID == self.instanceID then
@@ -2255,8 +2309,10 @@ function Tracker:OnEvent(event, ...)
 end
 
 Tracker.eventFrame = CreateFrame("Frame")
-for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_FACTION_CHANGE", "UPDATE_FACTION", "PLAYER_MONEY", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LEVEL_UP"}) do
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_FACTION_CHANGE", "UPDATE_FACTION", "PLAYER_MONEY", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LEVEL_UP", "CHAT_MSG_ADDON"}) do
     pcall(Tracker.eventFrame.RegisterEvent, Tracker.eventFrame, event)
 end
+
+if C_ChatInfo ~= nil and C_ChatInfo.RegisterAddonMessagePrefix ~= nil then C_ChatInfo.RegisterAddonMessagePrefix(Tracker.syncPrefix) end
 
 Tracker.eventFrame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("tracker OnEvent", function(_, event, ...) Tracker:OnEvent(event, ...) end))
