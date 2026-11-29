@@ -107,7 +107,7 @@ AzerothCompendium:AddTrans("esMX", "LID_HIDEQUESTPINS", "Ocultar marcadores de m
 AzerothCompendium:AddTrans("esMX", "LID_HONORRANKS", "Rangos de honor")
 AzerothCompendium:AddTrans("esMX", "LID_INSTANCEENTRANCES", "Entradas de mazmorras y bandas")
 AzerothCompendium:AddTrans("esMX", "LID_INSTANCEGROUPPOS", "Miembros del grupo")
-AzerothCompendium:AddTrans("esMX", "LID_INSTANCEGROUPPOSDESC", "Muestra a los miembros del grupo en los mapas de mazmorras y bandas y comparte tu posición con los miembros del grupo que también usen MapUtils o AzerothCompendium.")
+AzerothCompendium:AddTrans("esMX", "LID_INSTANCEGROUPPOSDESC", "Muestra a los miembros del grupo en los mapas de mazmorras y bandas y comparte tu posición con los miembros del grupo que también usen MapUtils, AzerothCompendium o GuildHelper.")
 AzerothCompendium:AddTrans("esMX", "LID_INSTANCEMAPS", "Mapas de mazmorras y bandas")
 AzerothCompendium:AddTrans("esMX", "LID_INSTANCEPLAYERPOS", "Posición del jugador")
 AzerothCompendium:AddTrans("esMX", "LID_INSTANCEPLAYERPOSDESC", "Calcula tu posición en tiempo real dentro de calabozos y bandas mediante triangulación 3D mientras el mapa está abierto.")
