@@ -1,6 +1,11 @@
 local _, AzerothCompendium = ...
 AzerothCompendium.UNAVAILABLEQUESTS = {
 	[909] = true,
+	[2953] = true,
+	[4603] = true,
+	[4604] = true,
+	[80324] = true,
+	[80325] = true,
 	[999] = true,
 	[1500] = true,
 	[3366] = true,
