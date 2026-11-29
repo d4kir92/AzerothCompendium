@@ -1311,6 +1311,7 @@ function Widget:ReleaseEmbeddedItemOverlay()
     overlay:SetAttribute("type1", nil)
     overlay:SetAttribute("item1", nil)
     overlay:Hide()
+    overlay:ClearAllPoints()
     if owner and owner.row and owner.row.UnlockHighlight then owner.row:UnlockHighlight() end
 end
 
@@ -1357,11 +1358,15 @@ function Widget:AttachEmbeddedItemOverlay(button)
         self.embeddedItemOverlay = overlay
     end
 
+    local left, bottom, width, height = button:GetRect()
+    if left == nil then return end
+    local ratio = button:GetEffectiveScale() / UIParent:GetEffectiveScale()
     overlay.owner = button
     overlay:SetAttribute("type1", "item")
     overlay:SetAttribute("item1", "item:" .. button.itemID)
     overlay:ClearAllPoints()
-    overlay:SetAllPoints(button)
+    overlay:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * ratio, bottom * ratio)
+    overlay:SetSize(width * ratio, height * ratio)
     overlay:Show()
 end
 

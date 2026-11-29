@@ -1794,6 +1794,14 @@ end
 
 ListBox.flow = {cardH = 42, lineH = 12, gap = 6, arrowH = 16, padTop = 2, columns = 3, minCardW = 150, boxGap = 14}
 
+function ListBox.PassClicks(frame)
+    if frame.SetMouseClickEnabled then
+        frame:SetMouseClickEnabled(false)
+    elseif frame.SetPropagateMouseClicks and not (InCombatLockdown and InCombatLockdown()) then
+        frame:SetPropagateMouseClicks(true)
+    end
+end
+
 function ListBox.SetFlowWidth(width)
     local flow = ListBox.flow
     flow.activeColumns = max(1, min(flow.columns, floor((width + flow.gap) / (flow.minCardW + flow.gap))))
@@ -2189,7 +2197,7 @@ local function CreateListRow(parent, tree)
     row.statusHit = CreateFrame("Frame", nil, row)
     row.statusHit:SetAllPoints(row.icon)
     row.statusHit:EnableMouse(true)
-    if row.statusHit.SetPropagateMouseClicks then row.statusHit:SetPropagateMouseClicks(true) end
+    ListBox.PassClicks(row.statusHit)
     row.statusHit:SetScript("OnEnter", function(sel)
         local status = row.status
         if status == nil or STATUS_TEXT[status] == nil then return end
@@ -2211,7 +2219,7 @@ local function CreateListRow(parent, tree)
     row.instanceHit = CreateFrame("Frame", nil, row)
     row.instanceHit:SetAllPoints(row.instanceIcon)
     row.instanceHit:EnableMouse(true)
-    if row.instanceHit.SetPropagateMouseClicks then row.instanceHit:SetPropagateMouseClicks(true) end
+    ListBox.PassClicks(row.instanceHit)
     row.instanceHit:SetScript("OnEnter", function(sel)
         GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
         GameTooltip:SetText(AzerothCompendium:Trans("LID_QUESTTREEINSTANCE"))
