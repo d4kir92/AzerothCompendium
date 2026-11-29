@@ -944,6 +944,14 @@ function Tracker:PostToChat()
         return
     end
 
+    local locked = (InCombatLockdown and InCombatLockdown()) or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown())
+    if locked then
+        self.pendingPost = true
+
+        return
+    end
+
+    self.pendingPost = nil
     local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
     send(msg, channel)
 end
@@ -2203,6 +2211,8 @@ function Tracker:OnEvent(event, ...)
     if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
         self:CheckZone()
         if C_Timer and C_Timer.After then C_Timer.After(2, function() Tracker:CheckZone() end) end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if self.pendingPost then self:PostToChat() end
     elseif event == "PLAYER_REGEN_DISABLED" then
         local currentID = self:GetCurrentInstance()
         if currentID ~= nil and currentID == self.instanceID then
@@ -2245,7 +2255,7 @@ function Tracker:OnEvent(event, ...)
 end
 
 Tracker.eventFrame = CreateFrame("Frame")
-for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_DISABLED", "UNIT_HEALTH", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_FACTION_CHANGE", "UPDATE_FACTION", "PLAYER_MONEY", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LEVEL_UP"}) do
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_FACTION_CHANGE", "UPDATE_FACTION", "PLAYER_MONEY", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LEVEL_UP"}) do
     pcall(Tracker.eventFrame.RegisterEvent, Tracker.eventFrame, event)
 end
 
