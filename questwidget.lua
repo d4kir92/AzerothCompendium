@@ -389,6 +389,33 @@ function Widget:GetQuestObjectives(questID)
     return list
 end
 
+function Widget:GetQuestLogObjectiveText(questID, logIndex)
+    if questID == nil or GetQuestLogQuestText == nil then return nil end
+    local cache = self.questLogTextCache
+    if cache == nil then
+        cache = {}
+        self.questLogTextCache = cache
+    end
+
+    local cached = cache[questID]
+    if cached ~= nil then return cached or nil end
+    logIndex = logIndex or self:GetQuestLogIndex(questID)
+    if logIndex == nil or logIndex <= 0 then return nil end
+    local previous = nil
+    if SelectQuestLogEntry and GetQuestLogSelection then
+        previous = GetQuestLogSelection()
+        SelectQuestLogEntry(logIndex)
+    end
+
+    local ok, _, objectiveText = pcall(GetQuestLogQuestText, logIndex)
+    if previous ~= nil and previous ~= logIndex then SelectQuestLogEntry(previous) end
+    local text = ok and type(objectiveText) == "string" and not IsSecret(objectiveText) and objectiveText:match("^%s*(.-)%s*$") or nil
+    if text == "" then text = nil end
+    cache[questID] = text or false
+
+    return text
+end
+
 function Widget:GetQuestObjectiveSummary(questID)
     local objectives = self:GetQuestObjectives(questID)
     for _, obj in ipairs(objectives) do
@@ -553,8 +580,36 @@ function Widget:IsTargetInLocation(inst, target, location)
 
     if target.inside then return false end
     if target.mapID and location.mapSet[target.mapID] then return true end
+    if target.mapID and target.x and target.y then
+        for mapID in pairs(location.mapSet) do
+            if self:IsMapPointOnMap(target.mapID, target.x, target.y, mapID) then return true end
+        end
+    end
 
     return false
+end
+
+function Widget:IsMapPointOnMap(pointMapID, x, y, mapID)
+    if type(x) ~= "number" or type(y) ~= "number" or (x <= 0 and y <= 0) then return false end
+    local cache = self.mapOverlapCache
+    if cache == nil then
+        cache = {}
+        self.mapOverlapCache = cache
+    end
+
+    local key = format("%d:%d:%d:%d", pointMapID, mapID, floor(x * 10), floor(y * 10))
+    local hit = cache[key]
+    if hit ~= nil then return hit end
+    local ok, px = pcall(self.ProjectMapPoint, self, {
+        mapID = pointMapID,
+        nx = x / 100,
+        ny = y / 100,
+    }, mapID)
+
+    hit = ok and px ~= nil
+    cache[key] = hit
+
+    return hit
 end
 
 function Widget:CollectActionable(inst, location)
@@ -1169,17 +1224,7 @@ function Widget:BuildEntryLines(entry)
     local lines = {}
     if entry.status == "active" then
         local objectives = entry.objectives
-        local hasUnfinished = false
         if type(objectives) == "table" and #objectives > 0 then
-            for _, obj in ipairs(objectives) do
-                if not obj.finished then
-                    hasUnfinished = true
-                    break
-                end
-            end
-        end
-
-        if hasUnfinished then
             for _, obj in ipairs(objectives) do
                 local text = obj.text:sub(1, 2) == "- " and obj.text or ("- " .. obj.text)
                 if obj.finished then
@@ -1189,8 +1234,13 @@ function Widget:BuildEntryLines(entry)
                 end
             end
         else
-            local text, r, g, b = self:FormatRowSubtext(entry)
-            tinsert(lines, {text, r, g, b})
+            local objectiveText = self:GetQuestLogObjectiveText(entry.activeID or entry.id, entry.logIndex)
+            if objectiveText then
+                tinsert(lines, {objectiveText, 0.92, 0.92, 0.92})
+            else
+                local text, r, g, b = self:FormatRowSubtext(entry)
+                tinsert(lines, {text, r, g, b})
+            end
         end
 
         return lines
