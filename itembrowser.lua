@@ -580,7 +580,7 @@ function Browser:Create(parent)
         end)
     end
     self:BuildColumns()
-    self.horizontalViewport:SetScript("OnSizeChanged", function() self:Layout() end)
+    self.horizontalViewport:SetScript("OnSizeChanged", function() if panel:IsVisible() then self:Layout() end end)
     panel:SetScript("OnShow", function() self:Refresh() self:Layout() end)
     panel:Hide()
     return panel

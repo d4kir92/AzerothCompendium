@@ -3650,6 +3650,12 @@ function AzerothCompendium:ShowCompendiumQuestsTab()
     RefreshBosses()
 end
 
+GetLootList = AzerothCompendium.Profile("Compendium.GetLootList", GetLootList)
+GetSpellList = AzerothCompendium.Profile("Compendium.GetSpellList", GetSpellList)
+UpdateModel = AzerothCompendium.Profile("Compendium.UpdateModel", UpdateModel)
+UpdateMapView = AzerothCompendium.Profile("Compendium.UpdateMapView", UpdateMapView)
+RefreshDetail = AzerothCompendium.Profile("Compendium.RefreshDetail", RefreshDetail)
+RefreshBosses = AzerothCompendium.Profile("Compendium.RefreshBosses", RefreshBosses)
 local function OnBossClick(boss)
     selectedBoss = boss
     SaveNavigationState()
@@ -4599,6 +4605,7 @@ local function MakeResizable(frame)
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
     grip:SetScript("OnEnter", function(sel)
+        if sel.sizing ~= nil then return end
         GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
         GameTooltip:ClearLines()
         GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_LEFTCLICK"), AzerothCompendium:Trans("LID_RESIZEWINDOW"), 1, 0.82, 0, 1, 1, 1)
@@ -4606,7 +4613,7 @@ local function MakeResizable(frame)
         GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_RIGHTCLICK"), AzerothCompendium:Trans("LID_RESETSIZEANDSCALE"), 1, 0.82, 0, 1, 1, 1)
         GameTooltip:Show()
     end)
-    grip:SetScript("OnLeave", function(sel) if GameTooltip:IsOwned(sel) then GameTooltip:Hide() end end)
+    grip:SetScript("OnLeave", function(sel) if sel.sizing == nil and GameTooltip:IsOwned(sel) then GameTooltip:Hide() end end)
     grip:SetScript("OnMouseDown", function(sel, button)
         if button == "RightButton" then
             sel.sizing = nil
@@ -4645,11 +4652,14 @@ local function MakeResizable(frame)
             left = left * scale,
             top = top * scale,
         }
+        AzerothCompendium.liveResizing = true
+        if GameTooltip:IsOwned(sel) then GameTooltip:Hide() end
         sel:SetScript("OnUpdate", sel.OnSizingUpdate)
     end)
 
     local function StopSizing(sel)
         sel:SetScript("OnUpdate", nil)
+        AzerothCompendium.liveResizing = nil
         if sel.sizing == nil then return end
         sel.sizing = nil
         AzerothCompendium:SetConfig("COMPENDIUMSCALE", frame:GetScale())
@@ -6874,7 +6884,12 @@ local function CreateJournal()
         previousTab = tab
     end
 
-    compendium:HookScript("OnSizeChanged", function() AzerothCompendium:UpdateMinimumHeight() end)
+    compendium:HookScript("OnSizeChanged", function(sel, _, newHeight)
+        local rounded = floor((newHeight or sel:GetHeight()) + 0.5)
+        if sel.minimumHeightFor == rounded then return end
+        sel.minimumHeightFor = rounded
+        AzerothCompendium:UpdateMinimumHeight()
+    end)
     AzerothCompendium:RefreshModuleTabs()
     AzerothCompendium.ProfileLap("CreateJournal.InstanceControls")
     AzerothCompendium:CreateInstanceControls()

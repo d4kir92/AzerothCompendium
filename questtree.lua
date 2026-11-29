@@ -3833,8 +3833,11 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         end
         if sel.layoutQueued then return end
         sel.layoutQueued = true
-        C_Timer.After(0, function()
+        local delay = 0
+        if AzerothCompendium.liveResizing then delay = max(0, (sel.lastSizeLayout or 0) + 0.1 - GetTime()) end
+        C_Timer.After(delay, function()
             sel.layoutQueued = false
+            sel.lastSizeLayout = GetTime()
             if sel:IsShown() then sel:Layout() end
         end)
     end)
