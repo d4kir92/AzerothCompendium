@@ -6645,6 +6645,7 @@ end
 local function CreateJournal()
     LoadNavigationState()
     if compendium ~= nil then return compendium end
+    AzerothCompendium.ProfileLap("CreateJournal.Frame")
     AzerothCompendium:PreloadItems()
     local template = nil
     compendium, template = CreateTemplated("Frame", "AzerothCompendiumFrame", UIParent, {"ButtonFrameTemplate", "PortraitFrameTemplate", "BasicFrameTemplateWithInset"})
@@ -6702,6 +6703,7 @@ local function CreateJournal()
 
         if compendium.foreverNotice then compendium.foreverNotice:UpdatePlacement() end
     end)
+    AzerothCompendium.ProfileLap("CreateJournal.Notice")
     compendium.foreverNotice = CreateFrame("Frame", nil, compendium)
     compendium.foreverNotice:SetHeight(24)
     compendium.foreverNotice:EnableMouse(false)
@@ -6774,6 +6776,7 @@ local function CreateJournal()
         compendium.foreverNotice:UpdateWidth()
     end)
     if type(UISpecialFrames) == "table" then tinsert(UISpecialFrames, "AzerothCompendiumFrame") end
+    AzerothCompendium.ProfileLap("CreateJournal.Search")
     local search = CreateTemplated("EditBox", "AzerothCompendiumSearchBox", compendium, {"InputBoxTemplate", "SearchBoxTemplate"})
     search:SetWidth(180)
     search.acoSearch = true
@@ -6839,6 +6842,7 @@ local function CreateJournal()
     searchLabel:SetPoint("RIGHT", search, "LEFT", -6, 0)
     searchLabel:SetText(AzerothCompendium:Trans("LID_SEARCH"))
     compendium.searchLabel = searchLabel
+    AzerothCompendium.ProfileLap("CreateJournal.KindTabs")
     CreateFlavorControl(compendium)
     compendium.kindTabs = {}
     local pvpIcon = "Interface\\Icons\\INV_BannerPVP_02"
@@ -6872,6 +6876,7 @@ local function CreateJournal()
 
     compendium:HookScript("OnSizeChanged", function() AzerothCompendium:UpdateMinimumHeight() end)
     AzerothCompendium:RefreshModuleTabs()
+    AzerothCompendium.ProfileLap("CreateJournal.InstanceControls")
     AzerothCompendium:CreateInstanceControls()
     local bossTitle = compendium:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     bossTitle:SetWidth(MIDDLE_COL_W)
@@ -6896,6 +6901,7 @@ local function CreateJournal()
         end
     end)
     hooksecurefunc(bossTitle, "Hide", function(sel) sel.repBar:Hide() end)
+    AzerothCompendium.ProfileLap("CreateJournal.Bosses")
     local bosses = CreateScroller(compendium, ROW_H, function(scroller)
         local row = CreateTextRow(scroller, OnBossClick)
         AddBossPortrait(row)
@@ -6918,6 +6924,7 @@ local function CreateJournal()
     bosses:SetWidth(MIDDLE_COL_W)
     bosses:EnableEmptyText()
     compendium.bosses = bosses
+    AzerothCompendium.ProfileLap("CreateJournal.QuestTree")
     local questTree = AzerothCompendium:CreateQuestTree(compendium)
     AddContentBorder(questTree)
     AzerothCompendium:AnchorContent(questTree)
@@ -6936,6 +6943,7 @@ local function CreateJournal()
     end
 
     compendium.questTree = questTree
+    AzerothCompendium.ProfileLap("CreateJournal.MapView")
     local mapView = CreateFrame("Frame", nil, compendium)
     AddContentBorder(mapView)
     mapView.acoKeepLight = true
@@ -7040,6 +7048,7 @@ local function CreateJournal()
     end
     mapView:Hide()
     compendium.mapView = mapView
+    AzerothCompendium.ProfileLap("CreateJournal.MapLevels")
     local mapLevelControl = CreateFrame("Frame", nil, mapView)
     mapLevelControl.acoKeepLight = true
     mapLevelControl:EnableMouse(true)
@@ -7452,6 +7461,7 @@ local function CreateJournal()
     mapLevelControl:Hide()
     compendium.mapLevel = mapLevelControl
     compendium.middleTabs = {}
+    AzerothCompendium.ProfileLap("CreateJournal.MiddleTabs")
     local mapTab = CreateTabButton(compendium, "LID_MAP", TAB_ICONS["map"], function()
         middleKind = "map"
         SaveNavigationState()
@@ -7560,6 +7570,7 @@ local function CreateJournal()
     compendium.middleTabs["map"] = mapTab
     compendium.middleTabs["bosses"] = bossTab
     compendium.middleTabs["quests"] = questTab
+    AzerothCompendium.ProfileLap("CreateJournal.FactionToggle")
     compendium.factionToggle = CreateFrame("Frame", nil, compendium)
     compendium.factionToggle:SetSize(64, 28)
     compendium.factionToggle:SetPoint("BOTTOMRIGHT", compendium.questTree, "TOPRIGHT", -2, 4)
@@ -7709,6 +7720,7 @@ local function CreateJournal()
     end
 
     compendium.factionToggle:Hide()
+    AzerothCompendium.ProfileLap("CreateJournal.Lists")
     local loot = CreateScroller(compendium, LOOT_ROW_H + 6, CreateLootRow, 2, nil, true)
     loot.rowGap = 0
     loot:SetRowHeight(LOOT_ROW_H + 6)
@@ -7785,6 +7797,7 @@ local function CreateJournal()
     AzerothCompendium:AnchorContentTab(lootTab, loot)
     AzerothCompendium:AnchorContentTab(spellTab, loot, lootTab)
     local lastDetailTab = spellTab
+    AzerothCompendium.ProfileLap("CreateJournal.Detail")
     local model = CreateModelFrame(compendium)
     if model ~= nil then
         AddContentBorder(model)
@@ -7864,6 +7877,7 @@ local function CreateJournal()
         compendium.spoilerLootFilter:SetPoint("RIGHT", classFilter, "LEFT", -6, 0)
     end
 
+    AzerothCompendium.ProfileLap("CreateJournal.SpecialTabs")
     CreateSettingsPanel()
     compendium.specialTabs = {}
     for _, info in ipairs({{"settings", "LID_SETTINGS", compendium.settingsPanel}, {"worldquestitems", "LID_WORLDQUESTITEMS", worldQuestItems}}) do
@@ -7903,12 +7917,14 @@ local function CreateJournal()
         compendium.factionToggle.spoilerFilter.label:SetText(AzerothCompendium:Trans("LID_SPOILERFREE"))
     end)
 
+    AzerothCompendium.ProfileLap("CreateJournal.Finish")
     local empty = compendium:CreateFontString(nil, "ARTWORK", "GameFontDisableLarge")
     empty:SetPoint("CENTER", loot, "CENTER", 0, 0)
     empty:SetText(AzerothCompendium:Trans("LID_NOENTRIES"))
     empty:Hide()
     compendium.empty = empty
     AzerothCompendium.Theme:RegisterRoot(compendium)
+    AzerothCompendium.ProfileLap(nil)
     return compendium
 end
 
