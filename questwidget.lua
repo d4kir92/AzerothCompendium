@@ -38,6 +38,7 @@ Widget.pinAssets = {
     trackingCircle = "UI-QuestPoi-QuestNumber-SuperTracked",
 }
 
+Widget.entranceRange = 1000
 Widget.mapPins = {}
 Widget.mapPinState = {}
 Widget.mapPinVersion = 0
@@ -584,6 +585,8 @@ function Widget:IsTargetInLocation(inst, target, location)
         for mapID in pairs(location.mapSet) do
             if self:IsMapPointOnMap(target.mapID, target.x, target.y, mapID) then return true end
         end
+
+        if self:IsTargetNearInstanceEntrance(inst, target, location) then return true end
     end
 
     return false
@@ -600,16 +603,64 @@ function Widget:IsMapPointOnMap(pointMapID, x, y, mapID)
     local key = format("%d:%d:%d:%d", pointMapID, mapID, floor(x * 10), floor(y * 10))
     local hit = cache[key]
     if hit ~= nil then return hit end
-    local ok, px = pcall(self.ProjectMapPoint, self, {
-        mapID = pointMapID,
-        nx = x / 100,
-        ny = y / 100,
-    }, mapID)
+    hit = false
+    local continentID, wx, wy = self:GetWorldPoint(pointMapID, x / 100, y / 100)
+    local c1, ax, ay = self:GetWorldPoint(mapID, 0, 0)
+    local c2, bx, by = self:GetWorldPoint(mapID, 1, 1)
+    if continentID and continentID == c1 and continentID == c2 and ax ~= bx and ay ~= by then
+        local nx, ny = (wx - ax) / (bx - ax), (wy - ay) / (by - ay)
+        hit = nx >= 0 and nx <= 1 and ny >= 0 and ny <= 1
+    else
+        local ok, px = pcall(self.ProjectMapPoint, self, {
+            mapID = pointMapID,
+            nx = x / 100,
+            ny = y / 100,
+        }, mapID)
 
-    hit = ok and px ~= nil
+        hit = ok and px ~= nil
+    end
+
     cache[key] = hit
 
     return hit
+end
+
+function Widget:GetWorldPoint(mapID, nx, ny)
+    if mapID == nil or C_Map == nil or C_Map.GetWorldPosFromMapPos == nil or CreateVector2D == nil then return nil end
+    local cache = self.worldPointCache
+    if cache == nil then
+        cache = {}
+        self.worldPointCache = cache
+    end
+
+    local key = format("%d:%d:%d", mapID, floor(nx * 10000), floor(ny * 10000))
+    local hit = cache[key]
+    if hit == nil then
+        hit = false
+        local ok, continentID, pos = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(nx, ny))
+        if ok and continentID ~= nil and pos ~= nil and not IsSecret(continentID) then
+            local wx, wy = pos:GetXY()
+            if type(wx) == "number" and type(wy) == "number" and not IsSecret(wx) and not IsSecret(wy) then hit = {continentID, wx, wy} end
+        end
+
+        cache[key] = hit
+    end
+
+    if hit == false then return nil end
+
+    return hit[1], hit[2], hit[3]
+end
+
+function Widget:IsTargetNearInstanceEntrance(inst, target, location)
+    if inst == nil or target.mapID == nil or target.x == nil or target.y == nil then return false end
+    local entrance = AzerothCompendium:GetInstanceEntrance(inst)
+    if entrance == nil or entrance[1] == nil or not location.mapSet[entrance[1]] then return false end
+    local c1, x1, y1 = self:GetWorldPoint(target.mapID, target.x / 100, target.y / 100)
+    local c2, x2, y2 = self:GetWorldPoint(entrance[1], entrance[2] / 100, entrance[3] / 100)
+    if c1 == nil or c1 ~= c2 then return false end
+    local dx, dy = x1 - x2, y1 - y2
+
+    return dx * dx + dy * dy <= self.entranceRange * self.entranceRange
 end
 
 function Widget:CollectActionable(inst, location)

@@ -1792,18 +1792,62 @@ function ListBox.FlattenChains(items, expanded, out)
     end
 end
 
-ListBox.flow = {cardH = 42, gap = 6, arrowH = 16, padTop = 2, columns = 3, minCardW = 150, boxGap = 14}
+ListBox.flow = {cardH = 42, lineH = 12, gap = 6, arrowH = 16, padTop = 2, columns = 3, minCardW = 150, boxGap = 14}
 
 function ListBox.SetFlowWidth(width)
     local flow = ListBox.flow
     flow.activeColumns = max(1, min(flow.columns, floor((width + flow.gap) / (flow.minCardW + flow.gap))))
 end
 
-function ListBox.GetFlowHeight(count, connector)
-    local flow = ListBox.flow
-    local lines = math.ceil(count / (flow.activeColumns or flow.columns))
+function ListBox.GetCardLines(node)
+    if node == nil or GetQuestStatus(node.id, node) ~= "active" or Spoiler.IsMasked(node) then return nil end
+    local widget = AzerothCompendium.QuestWidget
+    if widget == nil or widget.GetQuestObjectives == nil then return nil end
+    local activeID = widget.GetActiveQuestID and widget:GetActiveQuestID(node.id) or node.id
+    local objectives = widget:GetQuestObjectives(activeID)
+    if #objectives == 0 then
+        local text = widget.GetQuestLogObjectiveText and widget:GetQuestLogObjectiveText(activeID)
+        if text then return {text} end
 
-    return (connector and flow.arrowH or flow.padTop) + lines * flow.cardH + (lines - 1) * flow.gap
+        return nil
+    end
+
+    local lines = {}
+    for _, obj in ipairs(objectives) do
+        tinsert(lines, (obj.finished and "|cff40ff40" or "|cffebebeb") .. obj.text .. "|r")
+    end
+
+    return lines
+end
+
+function ListBox.GetCardHeight(child)
+    local flow = ListBox.flow
+    local lines = child and child.node and ListBox.GetCardLines(child.node)
+
+    return flow.cardH + max(0, (lines and #lines or 1) - 1) * flow.lineH
+end
+
+function ListBox.GetFlowLineHeights(cards)
+    local flow = ListBox.flow
+    local columns = flow.activeColumns or flow.columns
+    local heights = {}
+    for index, child in ipairs(cards) do
+        local line = floor((index - 1) / columns) + 1
+        heights[line] = max(heights[line] or flow.cardH, ListBox.GetCardHeight(child))
+    end
+
+    return heights
+end
+
+function ListBox.GetFlowHeight(cards, connector)
+    local flow = ListBox.flow
+    local height = connector and flow.arrowH or flow.padTop
+    local heights = ListBox.GetFlowLineHeights(cards)
+    for line, lineH in ipairs(heights) do
+        height = height + lineH + (line > 1 and flow.gap or 0)
+    end
+
+    return height
 end
 
 function ListBox.CountDone(item)
@@ -1837,7 +1881,7 @@ function ListBox.FlattenFlow(items, expanded, out, compact)
         local open = ListBox.IsFlowOpen(item, expanded)
         local group = {state = ListBox.GetState(item)}
         if #item.children == 1 then
-            tinsert(out, {kind = "flow", cards = {item.children[1]}, depth = 0, box = group, boxStart = true, height = ListBox.GetFlowHeight(1, false)})
+            tinsert(out, {kind = "flow", cards = {item.children[1]}, depth = 0, box = group, boxStart = true, height = ListBox.GetFlowHeight({item.children[1]}, false)})
         else
             local done = ListBox.CountDone(item)
 
@@ -1862,7 +1906,7 @@ function ListBox.FlattenFlow(items, expanded, out, compact)
 
                 for index = first, last do
                     local cards = stages[index]
-                    tinsert(out, {kind = "flow", cards = cards, depth = 0, box = group, connector = index > first, height = ListBox.GetFlowHeight(#cards, index > first)})
+                    tinsert(out, {kind = "flow", cards = cards, depth = 0, box = group, connector = index > first, height = ListBox.GetFlowHeight(cards, index > first)})
                 end
 
                 if compact and last < #stages then
@@ -1872,7 +1916,7 @@ function ListBox.FlattenFlow(items, expanded, out, compact)
                     if nextOpen then
                         for index = last + 1, #stages do
                             local cards = stages[index]
-                            tinsert(out, {kind = "flow", cards = cards, depth = 0, box = group, connector = true, height = ListBox.GetFlowHeight(#cards, true)})
+                            tinsert(out, {kind = "flow", cards = cards, depth = 0, box = group, connector = true, height = ListBox.GetFlowHeight(cards, true)})
                         end
                     end
                 end
@@ -1982,7 +2026,14 @@ function ListBox.UpdateCard(card, child, selected)
         card.status:SetVertexColor(1, 1, 1)
     end
 
-    card.sub:SetText(AzerothCompendium:Trans(STATUS_TEXT[status] or "LID_QUESTNOTACCEPTED"))
+    local lines = ListBox.GetCardLines(node)
+    card.sub:SetWordWrap(lines ~= nil)
+    if card.sub.SetMaxLines then card.sub:SetMaxLines(lines and #lines or 1) end
+    if lines then
+        card.sub:SetText(table.concat(lines, "\n"))
+    else
+        card.sub:SetText(AzerothCompendium:Trans(STATUS_TEXT[status] or "LID_QUESTNOTACCEPTED"))
+    end
     card.inside:SetShown(card.isInside)
     local provided = not Spoiler.IsMasked(node) and GetProvidedItem(node.id)
     if provided then
@@ -2011,6 +2062,14 @@ function ListBox.UpdateFlow(row, entry, selectedKey)
     row.arrow:SetPoint("TOP", row, "TOP", 0, -1)
     row.arrow:SetShown(top == flow.arrowH)
     local width = row:GetWidth() or 0
+    local lineHeights = ListBox.GetFlowLineHeights(cards)
+    local lineTops = {}
+    local offset = top
+    for line, lineH in ipairs(lineHeights) do
+        lineTops[line] = offset
+        offset = offset + lineH + flow.gap
+    end
+
     for index, child in ipairs(cards) do
         local card = row.cards[index]
         if card == nil then
@@ -2025,8 +2084,8 @@ function ListBox.UpdateFlow(row, entry, selectedKey)
         local column = index - first
         local cardW = (width - (inLine - 1) * flow.gap) / inLine
         card:ClearAllPoints()
-        card:SetSize(max(1, cardW), flow.cardH)
-        card:SetPoint("TOPLEFT", row, "TOPLEFT", column * (cardW + flow.gap), -(top + line * (flow.cardH + flow.gap)))
+        card:SetSize(max(1, cardW), lineHeights[line + 1] or flow.cardH)
+        card:SetPoint("TOPLEFT", row, "TOPLEFT", column * (cardW + flow.gap), -(lineTops[line + 1] or top))
         card:SetFrameLevel(row:GetFrameLevel() + 1)
         row.flowKeys[child.key] = true
         ListBox.UpdateCard(card, child, child.key == selectedKey)
