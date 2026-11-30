@@ -440,7 +440,16 @@ function Theme:SkinTopTab(button)
             button:SetSize(record.buttonWidth, record.buttonHeight)
             button.Icon:SetSize(record.iconWidth, record.iconHeight)
             button.Icon:SetPoint("CENTER", button, "CENTER", button.questIcon and -2 or 0, button:GetIconYOffset(IsSelected()))
+            if button.SquareBackground and button.SquareBackgroundActive then
+                button.SquareBackground:SetShown(not IsSelected())
+                button.SquareBackgroundActive:SetShown(IsSelected())
+                if button.SquareBackgroundActiveGlow then button.SquareBackgroundActiveGlow:SetShown(IsSelected()) end
+            end
             return
+        end
+
+        for _, key in ipairs({"SquareBackground", "SquareBackgroundActive", "SquareBackgroundActiveGlow"}) do
+            if button[key] then button[key]:Hide() end
         end
 
         local inner = 28 * (button.iconScale or 1)
@@ -449,6 +458,21 @@ function Theme:SkinTopTab(button)
         button.Icon:SetPoint("CENTER", button, "CENTER", 0, 0)
         Theme:ShowShape(accent, IsSelected())
         Theme:Paint(background, IsSelected() and Theme.colors.selected or Theme.colors.control)
+    end
+
+    for _, key in ipairs({"SquareBackground", "SquareBackgroundActive", "SquareBackgroundActiveGlow"}) do
+        local art = self:Child(button, key)
+        if art then
+            local function Suppress()
+                if Theme:IsModern() and art:IsShown() then art:Hide() end
+            end
+
+            hooksecurefunc(art, "Show", Suppress)
+            hooksecurefunc(art, "SetShown", Suppress)
+            hooksecurefunc(art, "SetAlpha", function(_, alpha)
+                if Theme:IsModern() and alpha > 0 then art:SetAlpha(0) end
+            end)
+        end
     end
 
     self:AddHover(button, background, IsSelected)
@@ -922,7 +946,14 @@ function Theme:ScanChildren(...)
 end
 
 function Theme:Scan(frame)
-    if not frame:IsShown() or (frame.IsForbidden and frame:IsForbidden()) then return end
+    if frame.IsForbidden and frame:IsForbidden() then return end
+    if not frame:IsShown() then
+        if not frame.acoThemeShowHook and frame.HookScript then
+            frame.acoThemeShowHook = true
+            frame:HookScript("OnShow", function(sel) if Theme:IsModern() then Theme:QueueScan(sel) end end)
+        end
+        return
+    end
     if frame.acoTheme == nil then self:Detect(frame) end
     if frame:GetNumChildren() > 0 then self:ScanChildren(frame:GetChildren()) end
 end
@@ -1261,6 +1292,32 @@ function Theme:Nudge(frame)
         frame.acoNudging = nil
         if InCombatLockdown and InCombatLockdown() then return end
         Theme:RestorePoints(frame, points)
+    end)
+end
+
+function Theme:QueueScan(frame)
+    self.pendingScans = self.pendingScans or {}
+    self.pendingScans[frame] = true
+    if self.scanQueued then return end
+    self.scanQueued = true
+    C_Timer.After(0, function()
+        Theme.scanQueued = false
+        local pending = Theme.pendingScans
+        Theme.pendingScans = {}
+        if not Theme:IsModern() then return end
+        local prevRecords = #Theme.records
+        for target in pairs(pending) do
+            if target:IsVisible() then Theme:Scan(target) end
+        end
+
+        if #Theme.records == prevRecords then return end
+        for i = prevRecords + 1, #Theme.records do
+            Theme:ApplyRecord(Theme.records[i], true)
+        end
+
+        for _, root in ipairs(Theme.roots) do
+            Theme:Nudge(root)
+        end
     end)
 end
 
