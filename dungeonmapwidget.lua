@@ -255,6 +255,8 @@ function MapWidget:UpdatePlayerArrow()
             AzerothCompendium:HideInstanceGroupPins(self.groupLayer)
         end
     end
+
+    self:UpdateGroupList()
 end
 
 function MapWidget:LayoutArt()
@@ -796,22 +798,155 @@ function MapWidget:GetPlayerOffset()
     return self.view.x - width / 2 + arrow._d4X, self.view.y + height / 2 + arrow._d4Y
 end
 
-function MapWidget:FollowPlayer()
+function MapWidget:CenterOnArtPoint(ax, ay)
     local frame = self.frame
-    local arrow = self.posArrow
-    if self.centering or not self:IsFollowing() or frame == nil or frame.art == nil or arrow == nil or arrow._d4X == nil or self.view.drag ~= nil then return end
+    if frame == nil or frame.art == nil or ax == nil or ay == nil then return end
     local width, height = frame.art:GetWidth() or 0, frame.art:GetHeight() or 0
     if width <= 0 or height <= 0 then return end
     local maxX = max(0, (width - (frame.viewport:GetWidth() or 0)) / 2)
     local maxY = max(0, (height - (frame.viewport:GetHeight() or 0)) / 2)
-    local x = min(maxX, max(-maxX, width / 2 - arrow._d4X))
-    local y = min(maxY, max(-maxY, -height / 2 - arrow._d4Y))
+    local x = min(maxX, max(-maxX, width / 2 - ax))
+    local y = min(maxY, max(-maxY, -height / 2 - ay))
     if abs(x - self.view.x) < 0.5 and abs(y - self.view.y) < 0.5 then return end
     self.view.x = x
     self.view.y = y
     self.centering = true
     self:ApplyView()
     self.centering = nil
+end
+
+function MapWidget:FollowPlayer()
+    local arrow = self.posArrow
+    if self.centering or not self:IsFollowing() or arrow == nil or arrow._d4X == nil or self.view.drag ~= nil then return end
+    self:CenterOnArtPoint(arrow._d4X, arrow._d4Y)
+end
+
+function MapWidget:FindMemberPoint(member)
+    if member.isPlayer then
+        local arrow = self.posArrow
+        if arrow ~= nil and arrow:IsShown() and arrow._d4X ~= nil then return arrow._d4X, arrow._d4Y end
+
+        return nil
+    end
+
+    local layer = self.groupLayer
+    if layer == nil then return nil end
+    for i = 1, layer.activeCount or 0 do
+        local pin = layer.pins[i]
+        if pin ~= nil and pin:IsShown() and pin._d4X ~= nil and pin._d4Name == member.name then return pin._d4X, pin._d4Y end
+    end
+
+    return nil
+end
+
+function MapWidget:CenterOnMember(member)
+    if member == nil then return end
+    if self:IsFollowing() then self:SetFollowing(false) end
+    if self:FindMemberPoint(member) == nil then return end
+    if self.view.zoom <= 1 then
+        self.view.zoom = min(self.config.zoomMax, 2)
+        self:ApplyView()
+    end
+
+    self:CenterOnArtPoint(self:FindMemberPoint(member))
+end
+
+function MapWidget:CreateGroupRow(list)
+    local row = CreateFrame("Button", nil, list)
+    row:SetHeight(20)
+    row.bg = row:CreateTexture(nil, "BACKGROUND")
+    row.bg:SetAllPoints()
+    row.bg:SetColorTexture(0, 0, 0, 0.45)
+    row:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    row.pin = AzerothCompendium:CreateInstancePortraitPin(row, nil, 16)
+    row.pin:SetPoint("LEFT", row, "LEFT", 3, 0)
+    row.pin:Show()
+    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.name:SetPoint("LEFT", row.pin, "RIGHT", 4, 0)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
+    row:SetScript("OnClick", function(sel) MapWidget:CenterOnMember(sel.member) end)
+    row:SetScript("OnEnter", function(sel)
+        local member = sel.member
+        if member == nil then return end
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(member.name or "", sel.r or 1, sel.g or 1, sel.b or 1)
+        if sel.hasPos then
+            GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPCENTERMEMBER"), 0.25, 1, 0.25)
+        else
+            GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPNOPOSITION"), 0.65, 0.65, 0.65, true)
+        end
+
+        GameTooltip:Show()
+    end)
+
+    row:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+
+    return row
+end
+
+function MapWidget:UpdateGroupList()
+    local frame = self.frame
+    if frame == nil or frame.viewport == nil or AzerothCompendium.GetInstanceGroupMembers == nil or AzerothCompendium.CreateInstancePortraitPin == nil then return end
+    local now = GetTime()
+    if self.groupListAt and now - self.groupListAt < 0.5 then return end
+    self.groupListAt = now
+    local list = frame.groupList
+    if list == nil then
+        list = CreateFrame("Frame", nil, frame.viewport)
+        list:SetPoint("LEFT", frame.viewport, "LEFT", 6, 0)
+        list:SetFrameLevel(frame.viewport:GetFrameLevel() + 800)
+        list.rows = {}
+        list.members = {}
+        frame.groupList = list
+    end
+
+    local count = AzerothCompendium:GetInstanceGroupMembers(list.members)
+    if count <= 1 then
+        list:Hide()
+
+        return
+    end
+
+    local width = 0
+    for index, member in ipairs(list.members) do
+        local row = list.rows[index]
+        if row == nil then
+            row = self:CreateGroupRow(list)
+            row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -(index - 1) * 22)
+            list.rows[index] = row
+        end
+
+        row.member = member
+        row.hasPos = self:FindMemberPoint(member) ~= nil
+        local color = member.class and (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(member.class) or RAID_CLASS_COLORS and RAID_CLASS_COLORS[member.class])
+        row.r, row.g, row.b = 1, 1, 1
+        if color then row.r, row.g, row.b = color.r, color.g, color.b end
+        AzerothCompendium:ApplyInstancePortraitPin(row.pin, member)
+        row.name:SetText(member.name or "")
+        if row.hasPos then
+            row.name:SetTextColor(row.r, row.g, row.b)
+            row:SetAlpha(1)
+        else
+            row.name:SetTextColor(0.55, 0.55, 0.55)
+            row:SetAlpha(0.55)
+        end
+
+        if row.pin.portrait and row.pin.portrait.SetDesaturated then row.pin.portrait:SetDesaturated(not row.hasPos or member.dead == true) end
+        width = max(width, ceil(row.name:GetStringWidth()) + 30)
+        row:Show()
+    end
+
+    for index = count + 1, #list.rows do
+        list.rows[index]:Hide()
+    end
+
+    for index = 1, count do
+        list.rows[index]:SetWidth(width)
+    end
+
+    list:SetSize(width, count * 22 - 2)
+    list:Show()
 end
 
 function MapWidget:ToggleSettingsPopover()
