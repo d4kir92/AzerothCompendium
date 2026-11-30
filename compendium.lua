@@ -287,23 +287,31 @@ local function VisibleLootCount(boss)
 end
 
 local allEntries = {}
-local function GetAllEntry(inst)
+local function GetAllEntry(inst, recipes)
     if allEntries[inst] == nil then
         allEntries[inst] = {
             all = true
         }
     end
-    return allEntries[inst]
+    local entry = allEntries[inst]
+    if recipes then
+        entry.recipesEntry = entry.recipesEntry or {
+            all = true,
+            recipes = true
+        }
+        return entry.recipesEntry
+    end
+    return entry
 end
 
-local function GetAllLoot(inst, countOnly)
+local function GetAllLoot(inst, countOnly, recipesOnly)
     local list = {}
     local seen = {}
     if inst == nil then return list end
     for _, boss in ipairs(inst.bosses or {}) do
         for _, entry in ipairs(AzerothCompendium:GetBossLoot(boss)) do
             local itemID = entry[1]
-            if IsItemVisible(itemID) then
+            if IsItemVisible(itemID) and (not recipesOnly or (entry.itemClass or select(6, AzerothCompendium:GetItemInfoInstant(itemID))) == 9) then
                 local row = seen[itemID]
                 if row == nil then
                     row = {
@@ -1175,6 +1183,27 @@ local function AddIconRing(parent, icon, size, round)
     return ring
 end
 
+local function AddRankBorder(parent, icon, size, round)
+    if round and parent.CreateMaskTexture and icon.AddMaskTexture then
+        local mask = parent:CreateMaskTexture()
+        mask:SetAllPoints(icon)
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        icon:AddMaskTexture(mask)
+    end
+
+    local border = parent:CreateTexture(nil, "BACKGROUND", nil, 1)
+    border:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    border:SetSize(size + 3, size + 3)
+    border:SetPoint("CENTER", icon, "CENTER", 0, 0)
+    border:Hide()
+    return border
+end
+
+function AzerothCompendium:IsDragonShownForRank(rank)
+    local style = LEVEL_BADGE_STYLE[rank or 0]
+    return style ~= nil and style.dragon ~= nil and AzerothCompendium:IsBossDragonShown(rank)
+end
+
 function AzerothCompendium:MakeIconToggle(check, texture, coords)
     check.acoTheme = check.acoTheme or {}
     check:SetSize(28, 28)
@@ -1632,7 +1661,7 @@ local function AddBossPortrait(row)
         row.portrait:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask")
     end
 
-    row.portraitRing = AddIconRing(row.portraitFrame, row.portrait, size)
+    row.rankBorder = AddRankBorder(row.portraitFrame, row.portraitFrame, size)
     row.bossDragon = row.portraitFrame:CreateTexture(nil, "OVERLAY", nil, 2)
     row.bossDragon:SetSize(256 * DRAGON_SCALE, 128 * DRAGON_SCALE)
     row.bossDragon:SetPoint("CENTER", row.portraitFrame, "CENTER", -54 * DRAGON_SCALE, -20 * DRAGON_SCALE)
@@ -1674,11 +1703,16 @@ local function UpdateBossLevelBadge(row, boss)
     if row.levelBadge == nil then return end
     row.bossDragon:Hide()
     row.levelBadge:Hide()
-    if boss.all or boss.trash then return end
     local npcID = boss.npcs and boss.npcs[1]
-    local rank = boss.classification or npcID and AzerothCompendium.BOSSRANKS and AzerothCompendium.BOSSRANKS[npcID] or DEFAULT_BOSS_RANK
+    local rank = not (boss.all or boss.trash) and (boss.classification or npcID and AzerothCompendium.BOSSRANKS and AzerothCompendium.BOSSRANKS[npcID] or DEFAULT_BOSS_RANK) or 0
     local style = LEVEL_BADGE_STYLE[rank] or LEVEL_BADGE_STYLE[0]
-    if style.dragon then
+    if row.rankBorder then
+        row.rankBorder:SetVertexColor(style.ring[1], style.ring[2], style.ring[3], 1)
+        row.rankBorder:Show()
+    end
+
+    if boss.all or boss.trash then return end
+    if style.dragon and AzerothCompendium:IsBossDragonShown(rank) then
         row.bossDragon:SetTexture(MEDIA_PATH .. style.dragon)
         row.bossDragon:Show()
     end
@@ -1713,12 +1747,21 @@ local function UpdateBossPortrait(row, boss)
     end
 
     row.info:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -6, 5)
-    local offsetY = (boss.all or boss.trash) and 0 or BOSS_PORTRAIT_Y
+    local npcID = boss.npcs and boss.npcs[1]
+    local dragons = not (boss.all or boss.trash) and AzerothCompendium:IsDragonShownForRank(boss.classification or npcID and AzerothCompendium.BOSSRANKS and AzerothCompendium.BOSSRANKS[npcID] or DEFAULT_BOSS_RANK)
+    local frameSize = dragons and BOSS_PORTRAIT_SIZE or 42
+    local offsetY = (dragons and not (boss.all or boss.trash)) and BOSS_PORTRAIT_Y or 0
+    row.portraitFrame:SetSize(frameSize, frameSize)
     row.portraitFrame:ClearAllPoints()
-    row.portraitFrame:SetPoint("LEFT", row, "LEFT", BOSS_PORTRAIT_X, offsetY)
+    row.portraitFrame:SetPoint("LEFT", row, "LEFT", dragons and BOSS_PORTRAIT_X or 6, offsetY)
+    if row.rankBorder then row.rankBorder:SetSize(frameSize + 3, frameSize + 3) end
+    if row.levelBadge then
+        row.levelBadge:ClearAllPoints()
+        row.levelBadge:SetPoint("CENTER", row.portraitFrame, "CENTER", 19.5 * frameSize / 64, -22 * frameSize / 64)
+    end
     local size = row.portraitFrame:GetWidth()
     if boss.all or boss.trash then
-        row.portrait:SetTexture(boss.all and ALL_PORTRAIT or TRASH_PORTRAIT)
+        row.portrait:SetTexture(boss.recipes and "Interface\\Icons\\INV_Scroll_03" or boss.all and ALL_PORTRAIT or TRASH_PORTRAIT)
         if row.portraitZoomable then size = size / (1 - 2 * PORTRAIT_ICON_ZOOM) end
     else
         local applied = false
@@ -1729,7 +1772,7 @@ local function UpdateBossPortrait(row, boss)
     row.portrait:SetSize(size, size)
     UpdateBossLevelBadge(row, boss)
     row.portraitFrame:Show()
-    row.text:SetPoint("LEFT", row.portraitFrame, "RIGHT", BOSS_TEXT_GAP, -offsetY)
+    row.text:SetPoint("LEFT", row.portraitFrame, "RIGHT", dragons and BOSS_TEXT_GAP or 6, -offsetY)
     row.text:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 end
 
@@ -1737,7 +1780,7 @@ local function UpdateBossRow(row, boss)
     row.entry = boss
     UpdateBossPortrait(row, boss)
     row.text:SetText(AzerothCompendium:GetBossName(boss))
-    local count = boss.all and #GetAllLoot(selectedInstance, true) or VisibleLootCount(boss)
+    local count = boss.all and #GetAllLoot(selectedInstance, true, boss.recipes) or VisibleLootCount(boss)
     if count > 0 then
         row.info:SetText(AzerothCompendium:Trans("LID_ITEMCOUNT", nil, count))
     else
@@ -1944,7 +1987,21 @@ local function GetBossList()
         end)
     end
 
-    if #list > 0 and not selectedInstance.vendor and (listKind == "dungeon" or listKind == "raid") then tinsert(list, 1, GetAllEntry(selectedInstance)) end
+    if #list > 0 and not selectedInstance.vendor and (listKind == "dungeon" or listKind == "raid") then
+        if #GetAllLoot(selectedInstance, true, true) > 0 then
+            local position = #list + 1
+            for index, boss in ipairs(list) do
+                if boss.trash then
+                    position = index
+                    break
+                end
+            end
+
+            tinsert(list, position, GetAllEntry(selectedInstance, true))
+        end
+
+        tinsert(list, 1, GetAllEntry(selectedInstance))
+    end
     return list
 end
 
@@ -1967,12 +2024,30 @@ local function GetLootList()
     local onlyClass = AzerothCompendium:IsClassFilterOn()
     local class = select(2, UnitClass("player"))
     local loot = AzerothCompendium:GetBossLoot(selectedBoss)
-    if selectedBoss.all then loot = GetAllLoot(selectedInstance) end
+    if selectedBoss.all then loot = GetAllLoot(selectedInstance, nil, selectedBoss.recipes) end
+    local qualityFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and not selectedBoss.recipes
+    local qualities, pending = {}, false
+    local professionFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and AzerothCompendium:IsOnlyMyProfessions()
+    compendium.loot.professionHidden = 0
     for _, entry in ipairs(loot) do
         local itemID = entry[1]
         filterItems[itemID] = true
         local boss = entry.source or selectedBoss
         local ok = IsItemVisible(itemID)
+        local quality = select(3, AzerothCompendium:GetItemDisplay(itemID))
+        if quality == nil then pending = true end
+        if ok and qualityFilter and not AzerothCompendium:IsLootQualityShown(quality) then
+            ok = false
+            hidden = hidden + 1
+        end
+        if ok and professionFilter then
+            local _, _, _, _, _, classID, subClassID = AzerothCompendium:GetItemInfoInstant(itemID)
+            if (entry.itemClass or classID) == 9 and not AzerothCompendium:IsRecipeForMyProfessions(subClassID) then
+                ok = false
+                hidden = hidden + 1
+                compendium.loot.professionHidden = compendium.loot.professionHidden + 1
+            end
+        end
         if ok and (listKind == "pvp" or listKind == "sets") and not AzerothCompendium:IsQuestSideVisible(AzerothCompendium.ITEMSIDES and AzerothCompendium.ITEMSIDES[itemID]) then ok = false end
         if ok and searchText ~= "" and not Matches(AzerothCompendium:GetBossName(boss)) and not Matches(boss.name) and not Matches(AzerothCompendium:GetItemDisplay(itemID)) then ok = false end
         if ok and onlyClass and not AzerothCompendium:IsUsableByClass(itemID, class) then
@@ -1983,31 +2058,35 @@ local function GetLootList()
             ok = false
             hidden = hidden + 1
         end
-        if ok then tinsert(list, entry) end
+        if ok then
+            qualities[entry] = quality
+            tinsert(list, entry)
+        end
     end
     local order = {[2] = 1, [4] = 2, [9] = 3, [0] = 4, [7] = 5, [12] = 6, [15] = 7}
     local keys = {}
     for index, entry in ipairs(list) do
-        local classID = entry.itemClass or select(6, AzerothCompendium:GetItemInfoInstant(entry[1]))
-        keys[entry] = {order[classID] or 8, classID or 99, index}
+        local _, _, _, _, _, instantClass, subClassID = AzerothCompendium:GetItemInfoInstant(entry[1])
+        local classID = entry.itemClass or instantClass
+        if selectedBoss.recipes then classID = subClassID or 99 end
+        local ranked = selectedInstance ~= nil and not selectedInstance.vendor
+        keys[entry] = {not selectedBoss.recipes and order[classID] or 8, classID or 99, ranked and -(qualities[entry] or -1) or 0, ranked and -(tonumber(entry[2]) or -1) or 0, index}
     end
     table.sort(list, function(a, b)
         local keyA, keyB = keys[a], keys[b]
-        if keyA[1] ~= keyB[1] then return keyA[1] < keyB[1] end
-        if keyA[2] ~= keyB[2] then return keyA[2] < keyB[2] end
-        return keyA[3] < keyB[3]
+        for index = 1, 4 do
+            if keyA[index] ~= keyB[index] then return keyA[index] < keyB[index] end
+        end
+        return keyA[5] < keyB[5]
     end)
     ACOTABPC = ACOTABPC or {}
     ACOTABPC.LOOTGROUPS = ACOTABPC.LOOTGROUPS or {}
-    if selectedInstance == nil or selectedInstance.vendor or selectedBoss.all then return list, hidden end
-    local own, shared, pending = {}, {}, false
+    if selectedInstance == nil or selectedInstance.vendor then return list, hidden end
+    local own, shared = {}, {}
     for _, entry in ipairs(list) do
-        local quality = nil
-        if not selectedBoss.trash then quality = select(3, AzerothCompendium:GetItemDisplay(entry[1])) end
+        local quality = qualities[entry]
         local mobs = nil
-        if quality == nil then
-            pending = pending or not selectedBoss.trash
-        elseif quality >= 3 then
+        if quality ~= nil and quality >= 3 and not selectedBoss.trash and not selectedBoss.all then
             for _, source in ipairs(GetSharedLootSources(entry[1])) do
                 local boss = source.boss
                 if boss ~= selectedBoss then
@@ -2046,6 +2125,10 @@ local function GetLootList()
 
     local grouped, group = {}, nil
     local getClassInfo = C_Item and C_Item.GetItemClassInfo or GetItemClassInfo
+    if selectedBoss.recipes then
+        local getSubClassInfo = C_Item and C_Item.GetItemSubClassInfo or GetItemSubClassInfo
+        getClassInfo = getSubClassInfo and function(subClassID) return getSubClassInfo(9, subClassID) end or nil
+    end
     local function AddGroup(key, name, count, indent)
         group = {
             lootHeader = true,
@@ -2065,7 +2148,7 @@ local function GetLootList()
             local classID = keys[entry][2]
             if group == nil or group.classID ~= classID then
                 local name = classID ~= 99 and getClassInfo and getClassInfo(classID) or nil
-                AddGroup(prefix .. classID, name or AzerothCompendium:Trans("LID_OTHER"), 0, indent)
+                AddGroup(prefix .. (selectedBoss.recipes and "recipe:" or "") .. classID, name or AzerothCompendium:Trans("LID_OTHER"), 0, indent)
                 group.classID = classID
             end
 
@@ -2099,6 +2182,7 @@ end
 
 local function GetBossKey(boss)
     if boss == nil then return nil end
+    if boss.recipes then return "recipes" end
     if boss.all then return "all" end
     if boss.trash then return "trash" end
     if boss.npcs and boss.npcs[1] then return "npc:" .. boss.npcs[1] end
@@ -2581,6 +2665,7 @@ function MapPins.Create(view)
     pin.portrait:SetPoint("TOPLEFT", pin, "TOPLEFT", 2, -2)
     pin.portrait:SetPoint("BOTTOMRIGHT", pin, "BOTTOMRIGHT", -2, 2)
     pin.ring = AddIconRing(pin, pin.portrait, MapPins.bossSize - 4)
+    pin.rankBorder = AddRankBorder(pin, pin.portrait, MapPins.bossSize - 4)
     local scale = (MapPins.bossSize - 4) / 64
     local badgeSize = LEVEL_BADGE_SIZE * (MapPins.bossSize - 4) / BOSS_PORTRAIT_SIZE
     pin.bossDragon = pin:CreateTexture(nil, "OVERLAY", nil, 2)
@@ -2648,6 +2733,8 @@ function MapPins.Style(pin)
     pin.icon:SetShown(not isBoss and not isItem)
     pin.portrait:SetTexCoord(0, 1, 0, 1)
     pin.ring:SetSize((size - 4) * 1.55, (size - 4) * 1.55)
+    pin.rankBorder:SetSize(size - 1, size - 1)
+    pin.rankBorder:Hide()
     pin.bossDragon:Hide()
     pin.dead:Hide()
     pin.levelBadge:Hide()
@@ -2662,8 +2749,6 @@ function MapPins.Style(pin)
 
     if isBoss then
         UpdateBossLevelBadge(pin, pin.boss)
-        pin.ring:Show()
-        pin.ring:SetVertexColor(1, 1, 1, 1)
         pin.highlight:SetTexture(nil)
         local model = pin.boss.model
         if model == nil or pin.portraitModel ~= model then
@@ -3254,6 +3339,8 @@ local function RefreshDetail(keepLootScroll)
 
         compendium.classFilter:Hide()
         compendium.classFilterLabel:Hide()
+        compendium.lootQuality:Hide()
+        compendium.professionFilter:Hide()
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         compendium.detailCount:SetText("")
@@ -3271,6 +3358,8 @@ local function RefreshDetail(keepLootScroll)
 
         compendium.classFilter:Hide()
         compendium.classFilterLabel:Hide()
+        compendium.lootQuality:Hide()
+        compendium.professionFilter:Hide()
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         compendium.detailCount:ClearAllPoints()
@@ -3305,10 +3394,28 @@ local function RefreshDetail(keepLootScroll)
         local lootFilters = {}
         if AzerothCompendium:IsClassFilterOn() then tinsert(lootFilters, AzerothCompendium:Trans("LID_CLASSFILTER")) end
         if AzerothCompendium:IsSpoilerFree() then tinsert(lootFilters, AzerothCompendium:Trans("LID_SPOILERFREE")) end
+        local qualityNames = {}
+        if (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil and not selectedBoss.recipes then
+            for quality = 2, 4 do
+                if not AzerothCompendium:IsLootQualityShown(quality) then
+                    local r, g, b = AzerothCompendium.DungeonTracker:GetQualityColor(quality)
+                    tinsert(qualityNames, format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, AzerothCompendium.DungeonTracker:GetQualityName(quality)))
+                end
+            end
+        end
+
+        if #qualityNames > 0 then tinsert(lootFilters, AzerothCompendium:Trans("LID_QUALITYHIDDEN", nil, table.concat(qualityNames, ", "))) end
+        if (compendium.loot.professionHidden or 0) > 0 then tinsert(lootFilters, AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS")) end
         if #lootFilters > 0 then
             compendium.loot:SetBanner(AzerothCompendium:Trans("LID_FILTEREDRESULT") .. ": " .. table.concat(lootFilters, ", "), AzerothCompendium:Trans("LID_HIDDENCOUNT", nil, hidden), function()
                 ACOTABPC = ACOTABPC or {}
                 ACOTABPC.SPOILERFREE = false
+                for quality = 2, 4 do
+                    AzerothCompendium:SetLootQualityShown(quality, true)
+                end
+
+                AzerothCompendium:SetOnlyMyProfessions(false)
+
                 AzerothCompendium:SetScopedClassFilter(false)
             end)
         else
@@ -3335,6 +3442,8 @@ local function RefreshDetail(keepLootScroll)
         compendium.detailCount:SetText("")
         compendium.classFilter:Hide()
         compendium.classFilterLabel:Hide()
+        compendium.lootQuality:Hide()
+        compendium.professionFilter:Hide()
         empty = count == 0
     else
         compendium.loot:Hide()
@@ -3342,12 +3451,22 @@ local function RefreshDetail(keepLootScroll)
         compendium.detailCount:SetText("")
         compendium.classFilter:Hide()
         compendium.classFilterLabel:Hide()
+        compendium.lootQuality:Hide()
+        compendium.professionFilter:Hide()
         empty = not UpdateModel()
     end
 
     local title = selectedBoss ~= nil and AzerothCompendium:GetBossName(selectedBoss) or ""
     if showCount then title = strtrim(title .. " (" .. AzerothCompendium:Trans(detailKind == "spells" and "LID_ABILITYCOUNT" or "LID_ITEMCOUNT", nil, count) .. ")") end
     compendium.detailTitle:SetText(title)
+    local qualityShown = compendium.classFilter:IsShown() and detailKind == "loot" and (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil and not selectedBoss.recipes
+    compendium.lootQuality:SetShown(qualityShown)
+    local professionShown = compendium.classFilter:IsShown() and detailKind == "loot" and (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil
+    local professionFilter = compendium.professionFilter
+    professionFilter:ClearAllPoints()
+    professionFilter:SetPoint("RIGHT", qualityShown and compendium.lootQuality or compendium.classFilter, "LEFT", -6, 0)
+    professionFilter:SetChecked(AzerothCompendium:IsOnlyMyProfessions())
+    professionFilter:SetShown(professionShown)
     if compendium.classFilter:IsShown() then
         local y = AzerothCompendium.Theme:IsModern() and 18 or 20
         compendium.classFilter:ClearAllPoints()
@@ -3358,7 +3477,7 @@ local function RefreshDetail(keepLootScroll)
         spoiler.label:SetFontObject(AzerothCompendium:IsSpoilerFree() and GameFontNormalSmall or GameFontDisableSmall)
         compendium.detailTitle:ClearAllPoints()
         local sided = listKind == "pvp" or listKind == "sets"
-        compendium.detailTitle:SetPoint("RIGHT", sided and compendium.factionToggle.factionSeparator or compendium.classFilterLabel, "LEFT", -12, 0)
+        compendium.detailTitle:SetPoint("RIGHT", sided and compendium.factionToggle.factionSeparator or professionShown and professionFilter or qualityShown and compendium.lootQuality or compendium.classFilterLabel, "LEFT", -12, 0)
         compendium.detailTitle:SetJustifyH("RIGHT")
     elseif AzerothCompendium.LayoutEntries[compendium.detailTitle] then
         AzerothCompendium.LayoutEntries[compendium.detailTitle](AzerothCompendium.Theme:IsModern())
@@ -3412,7 +3531,7 @@ local function RefreshBosses()
         button.icon:SetAlpha(enabled and 1 or 0.45)
     end
     if compendium.overviewActive and AzerothCompendium:IsGroupedKind(listKind) then
-        for _, frame in ipairs({compendium.bosses, compendium.bossTitle, compendium.questTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.empty}) do frame:Hide() end
+        for _, frame in ipairs({compendium.bosses, compendium.bossTitle, compendium.questTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.empty}) do frame:Hide() end
         if compendium.model then compendium.model:Hide() end
         for _, tab in pairs(compendium.middleTabs) do tab:Hide() end
         compendium.lfgTab:Hide()
@@ -3829,7 +3948,6 @@ local function CreateLootRow(scroller)
     row.icon:SetSize(26, 26)
     row.icon:SetPoint("LEFT", row, "LEFT", 5, 0)
     row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    row.iconRing = AddIconRing(row, row.icon, 26, true)
     row.chance = row:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     row.chance:SetPoint("RIGHT", row, "RIGHT", -8, 0)
     row.chance:SetJustifyH("RIGHT")
@@ -3880,42 +3998,64 @@ local function CreateLootRow(scroller)
     row.mobFrame = CreateFrame("Frame", nil, row)
     row.mobFrame:SetPoint("RIGHT", row.chance, "LEFT", -20, 0)
     row.mobs = {}
-    row.mobStepX = 50
-    row.mobStepY = 38
-    function row:GetMobColumns(width)
-        return math.max(1, math.floor(width * 0.45 / self.mobStepX))
-    end
-    function row:GetRowHeight(entry, width, baseHeight)
-        local lines = math.ceil(#(entry.mobs or {}) / self:GetMobColumns(width))
-        return math.max(baseHeight or LOOT_ROW_H + 6, lines * self.mobStepY + 6)
-    end
-    function row:LayoutMobs()
-        local width = self:GetWidth()
-        if not self.mobCount or width <= 0 then return end
-        local stepX, stepY = self.mobStepX, self.mobStepY
-        local columns = self:GetMobColumns(width)
-        local lines = math.ceil(self.mobCount / columns)
-        local frameWidth = math.min(self.mobCount, columns) * stepX
-        self.mobFrame:SetSize(math.max(1, frameWidth), math.max(1, lines * stepY))
-        for index = 1, self.mobCount do
-            local line = math.floor((index - 1) / columns)
-            local column = (index - 1) % columns
-            local count = math.min(columns, self.mobCount - line * columns)
-            local mob = self.mobs[index]
-            mob:ClearAllPoints()
-            mob:SetPoint("CENTER", self.mobFrame, "TOPLEFT", frameWidth - count * stepX + column * stepX + stepX / 2, -line * stepY - stepY / 2)
-            mob:SetFrameLevel(self.mobFrame:GetFrameLevel() + (self.mobCount - index + 1) * 2)
-            mob.levelBadge:SetFrameLevel(mob:GetFrameLevel() + 1)
-        end
-    end
-    row:HookScript("OnSizeChanged", function(sel) sel:LayoutMobs() end)
-    function row:UpdateMobs(entry)
+    function row:SortMobSources(list)
         local sources = {}
-        for _, source in ipairs(entry.mobs or {}) do tinsert(sources, source) end
+        for _, source in ipairs(list or {}) do tinsert(sources, source) end
         table.sort(sources, function(a, b)
             if a.chance ~= b.chance then return (a.chance or -1) < (b.chance or -1) end
             return (a.npcs[1] or 0) < (b.npcs[1] or 0)
         end)
+        return sources
+    end
+    function row:GetMobLines(sources, width)
+        local maxWidth = math.max(1, width * 0.45)
+        local lines, line = {}, nil
+        for index, source in ipairs(sources) do
+            local wide = AzerothCompendium:IsDragonShownForRank(source.classification)
+            local cell = wide and 50 or 30
+            if line == nil or line.width > 0 and line.width + cell > maxWidth then
+                line = {first = index, last = index, width = 0, height = 29}
+                tinsert(lines, line)
+            end
+            line.last = index
+            line.width = line.width + cell
+            if wide then line.height = 38 end
+        end
+        return lines
+    end
+    function row:GetRowHeight(entry, width, baseHeight)
+        local height = 0
+        for _, line in ipairs(self:GetMobLines(self:SortMobSources(entry.mobs), width)) do height = height + line.height end
+        return math.max(baseHeight or LOOT_ROW_H + 6, height + 6)
+    end
+    function row:LayoutMobs()
+        local width = self:GetWidth()
+        if not self.mobCount or width <= 0 or not self.mobSources then return end
+        local lines = self:GetMobLines(self.mobSources, width)
+        local frameWidth, frameHeight = 0, 0
+        for _, line in ipairs(lines) do
+            frameWidth = math.max(frameWidth, line.width)
+            frameHeight = frameHeight + line.height
+        end
+        self.mobFrame:SetSize(math.max(1, frameWidth), math.max(1, frameHeight))
+        local top = 0
+        for _, line in ipairs(lines) do
+            local x = frameWidth - line.width
+            for index = line.first, line.last do
+                local cell = AzerothCompendium:IsDragonShownForRank(self.mobSources[index].classification) and 50 or 30
+                local mob = self.mobs[index]
+                mob:ClearAllPoints()
+                mob:SetPoint("CENTER", self.mobFrame, "TOPLEFT", x + cell - 15, -top - line.height / 2)
+                mob:SetFrameLevel(self.mobFrame:GetFrameLevel() + (self.mobCount - index + 1) * 2)
+                x = x + cell
+            end
+            top = top + line.height
+        end
+    end
+    row:HookScript("OnSizeChanged", function(sel) sel:LayoutMobs() end)
+    function row:UpdateMobs(entry)
+        local sources = self:SortMobSources(entry.mobs)
+        self.mobSources = sources
         for _, mob in ipairs(self.mobs) do mob:Hide() end
         self.mobCount = nil
         self.mobFrame:SetShown(#sources > 0)
@@ -3927,42 +4067,18 @@ local function CreateLootRow(scroller)
                 mob:EnableMouse(true)
                 mob.icon = mob:CreateTexture(nil, "ARTWORK")
                 mob.icon:SetAllPoints(mob)
-                mob.ring = AddIconRing(mob, mob.icon, 26, true)
+                mob.rankBorder = AddRankBorder(mob, mob.icon, 26, true)
                 mob.dragon = mob:CreateTexture(nil, "OVERLAY", nil, 2)
                 mob.dragon:SetSize(104, 52)
                 mob.dragon:SetPoint("CENTER", mob, "CENTER", -21.94, -8.13)
-                local badgeSize = LEVEL_BADGE_SIZE * 26 / BOSS_PORTRAIT_SIZE
-                mob.levelBadge = CreateFrame("Frame", nil, mob)
-                mob.levelBadge:SetSize(badgeSize, badgeSize)
-                mob.levelBadge:SetPoint("CENTER", mob, "CENTER", 7.92, -8.94)
-                mob.levelRing = mob.levelBadge:CreateTexture(nil, "BORDER")
-                mob.levelRing:SetAllPoints(mob.levelBadge)
-                mob.levelFill = mob.levelBadge:CreateTexture(nil, "ARTWORK")
-                mob.levelFill:SetPoint("TOPLEFT", mob.levelBadge, "TOPLEFT", 1.5, -1.5)
-                mob.levelFill:SetPoint("BOTTOMRIGHT", mob.levelBadge, "BOTTOMRIGHT", -1.5, 1.5)
-                mob.levelFill:SetColorTexture(0.05, 0.04, 0.03, 0.95)
-                if mob.levelBadge.CreateMaskTexture and mob.levelRing.AddMaskTexture then
-                    for _, texture in ipairs({mob.levelRing, mob.levelFill}) do
-                        local mask = mob.levelBadge:CreateMaskTexture()
-                        mask:SetAllPoints(texture)
-                        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-                        texture:AddMaskTexture(mask)
-                    end
-                end
-
-                mob.levelText = mob.levelBadge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                mob.levelText:SetPoint("CENTER", mob.levelBadge, "CENTER", 0.5, 0)
-                local fontFile, _, fontFlags = mob.levelText:GetFont()
-                if fontFile then mob.levelText:SetFont(fontFile, LEVEL_BADGE_FONT_SIZE - 2, fontFlags) end
-                mob.levelSkull = mob.levelBadge:CreateTexture(nil, "OVERLAY")
-                mob.levelSkull:SetSize(badgeSize - 4, badgeSize - 4)
-                mob.levelSkull:SetPoint("CENTER", mob.levelBadge, "CENTER", 0, 0)
-                mob.levelSkull:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame-Skull")
-                mob.levelBadge:Hide()
                 mob:SetScript("OnEnter", function(sel)
                     local tooltip = GameTooltip
                     tooltip:SetOwner(sel, "ANCHOR_RIGHT")
                     tooltip:SetText(AzerothCompendium:GetBossName(sel.source))
+                    if sel.source.level ~= nil then
+                        local r, g, b = AzerothCompendium:GetLevelDifficultyColor(sel.source.level)
+                        tooltip:AddLine(AzerothCompendium:Trans("LID_LEVEL", nil, sel.source.level), r, g, b)
+                    end
                     if sel.source.inst ~= nil and sel.source.inst ~= selectedInstance then tooltip:AddLine(AzerothCompendium:GetInstanceName(sel.source.inst), 0.9, 0.9, 0.9) end
                     if sel.source.chance ~= nil then tooltip:AddLine(format("%.2f%%", sel.source.chance), 1, 0.82, 0) end
                     if sel.source.boss ~= nil then tooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_GOTOSOURCE"), 0.9, 0.9, 0.9, 1, 0.82, 0) end
@@ -3992,24 +4108,14 @@ local function CreateLootRow(scroller)
             if mob.source.model and SetPortraitTextureFromCreatureDisplayID then applied = pcall(SetPortraitTextureFromCreatureDisplayID, mob.icon, mob.source.model) end
             if not applied then mob.icon:SetTexture(BOSS_PORTRAIT_FALLBACK) end
             local style = LEVEL_BADGE_STYLE[mob.source.classification or 0] or LEVEL_BADGE_STYLE[0]
+            mob.rankBorder:SetVertexColor(style.ring[1], style.ring[2], style.ring[3], 1)
+            mob.rankBorder:Show()
             mob.dragon:Hide()
-            if style.dragon then
+            if style.dragon and AzerothCompendium:IsBossDragonShown(mob.source.classification or 0) then
                 mob.dragon:SetTexture(MEDIA_PATH .. style.dragon)
                 mob.dragon:Show()
             end
 
-            local level = mob.source.level
-            local isSkull = mob.source.classification == 3 or level ~= nil and level >= LEVEL_SKULL_MIN
-            mob.levelBadge:SetShown(level ~= nil or isSkull)
-            if level ~= nil or isSkull then
-                mob.levelRing:SetColorTexture(style.ring[1], style.ring[2], style.ring[3], 1)
-                mob.levelSkull:SetShown(isSkull)
-                mob.levelText:SetShown(not isSkull)
-                if not isSkull then
-                    mob.levelText:SetText(level)
-                    mob.levelText:SetTextColor(AzerothCompendium:GetLevelDifficultyColor(level))
-                end
-            end
             mob:Show()
         end
         self.mobCount = #sources
@@ -4024,7 +4130,6 @@ local function CreateLootRow(scroller)
         self.lootHeader = header
         self.lootGroup = entry.key
         self.icon:SetShown(not header)
-        self.iconRing:SetShown(not header)
         self.slot:SetShown(not header)
         self.collapseIcon:SetShown(header)
         self.name:ClearAllPoints()
@@ -4118,7 +4223,6 @@ local function CreateWishlistRow(scroller)
     row.icon:SetSize(26, 26)
     row.icon:SetPoint("LEFT", row, "LEFT", 5, 0)
     row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    row.iconRing = AddIconRing(row, row.icon, 26, true)
     row.name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, -1)
     row.name:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -4154,7 +4258,6 @@ local function CreateWishlistRow(scroller)
         self.boss = nil
         self.link = nil
         self.icon:SetShown(not entry.wishlistCategory)
-        self.iconRing:SetShown(not entry.wishlistCategory)
         self.source:SetShown(not entry.wishlistCategory)
         self.collapseIcon:SetShown(entry.wishlistCategory == true)
         self.name:ClearAllPoints()
@@ -4197,7 +4300,6 @@ local function CreateWorldQuestItemRow(scroller)
     row.icon:SetSize(26, 26)
     row.icon:SetPoint("LEFT", row, "LEFT", 5, 0)
     row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    row.iconRing = AddIconRing(row, row.icon, 26, true)
     row.pin = CreateFrame("Button", nil, row)
     row.pin:SetSize(28, 28)
     row.pin:SetPoint("RIGHT", row, "RIGHT", -6, 0)
@@ -4285,7 +4387,6 @@ local function CreateWorldQuestItemRow(scroller)
         self.worldQuestHeader = header
         self.worldQuestGroup = entry.key
         self.icon:SetShown(not header)
-        self.iconRing:SetShown(not header)
         self.detail:SetShown(not header)
         self.collapseIcon:SetShown(header)
         self.name:ClearAllPoints()
@@ -5168,7 +5269,7 @@ local function SetSpecialMode(mode)
     if compendium.overview then compendium.overview:Hide() end
     if enabled then compendium.overviewActive = false end
     if compendium.instancePopup then compendium.instancePopup:Hide() end
-    local regular = {compendium.instanceControl, compendium.factionToggle, compendium.bossTitle, compendium.bosses, compendium.questTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.empty}
+    local regular = {compendium.instanceControl, compendium.factionToggle, compendium.bossTitle, compendium.bosses, compendium.questTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.empty}
     if compendium.model then tinsert(regular, compendium.model) end
     for _, tab in pairs(compendium.detailTabs or {}) do
         tinsert(regular, tab)
@@ -5844,14 +5945,26 @@ function AzerothCompendium:CreateInstanceControls()
     popupSearch:SetPoint("TOPRIGHT", instancePopup, "TOPRIGHT", -8, -5)
     popupSearch:SetFontObject("ChatFontNormal")
     popupSearch:SetAutoFocus(false)
-    popupSearch:SetScript("OnTextChanged", function(sel)
+    popupSearch:SetScript("OnTextChanged", function(sel, userInput)
         local query = Lower(strtrim(sel:GetText() or ""))
         if query == (instances.popupSearch or "") then return end
         instances.popupSearch = query
         instances.savedScroll = nil
         instances:SetData(AzerothCompendium:GetInstancePopupList(instances.fullList))
         instancePopup:UpdateHeight()
+        if not userInput or query == "" then return end
+        local match = nil
+        for _, entry in ipairs(instances.data or {}) do
+            if not entry.levelGroup then
+                if match ~= nil then return end
+                match = entry
+            end
+        end
+
+        if match ~= nil then OnInstanceClick(match) end
     end)
+
+    popupSearch:SetScript("OnTabPressed", function() instancePopup:Hide() end)
 
     popupSearch:SetScript("OnEscapePressed", function(sel)
         sel:SetText("")
@@ -5888,21 +6001,48 @@ function AzerothCompendium:CreateInstanceControls()
         instances.savedScroll = instances:GetScrollOffset()
     end)
     compendium.autoClosePopups = {instancePopup}
+    function instancePopup:Open()
+        self:UpdateHeight()
+        self:Show()
+        instances:Refresh()
+        if instances.savedScroll ~= nil then
+            instances:SetScrollOffset(instances.savedScroll)
+        else
+            for index, inst in ipairs(instances.data) do
+                if inst == selectedInstance then instances:ScrollToIndex(index) end
+            end
+        end
+
+        popupSearch:SetFocus()
+    end
+
     instanceDropdown:SetScript("OnClick", function()
         if instancePopup:IsShown() then
             instancePopup:Hide()
         else
-            instancePopup:UpdateHeight()
-            instancePopup:Show()
-            instances:Refresh()
-            if instances.savedScroll ~= nil then
-                instances:SetScrollOffset(instances.savedScroll)
-            else
-                for index, inst in ipairs(instances.data) do
-                    if inst == selectedInstance then instances:ScrollToIndex(index) end
-                end
-            end
+            instancePopup:Open()
         end
+    end)
+
+    local tabKey = CreateFrame("Frame", nil, compendium)
+    function tabKey:SetActive(active)
+        self:EnableKeyboard(active)
+        if not InCombatLockdown() then self:SetPropagateKeyboardInput(true) end
+    end
+
+    if not InCombatLockdown() then tabKey:SetActive(true) end
+    tabKey:RegisterEvent("PLAYER_REGEN_DISABLED")
+    tabKey:RegisterEvent("PLAYER_REGEN_ENABLED")
+    tabKey:SetScript("OnEvent", function(sel, event) sel:SetActive(event == "PLAYER_REGEN_ENABLED") end)
+    tabKey:SetScript("OnKeyDown", function(sel, key)
+        if InCombatLockdown() then return end
+        local consume = key == "TAB" and instanceDropdown:IsVisible() and not instancePopup:IsShown() and not (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus())
+        sel:SetPropagateKeyboardInput(not consume)
+        if consume then instancePopup:Open() end
+    end)
+
+    tabKey:SetScript("OnKeyUp", function(sel)
+        if not InCombatLockdown() then sel:SetPropagateKeyboardInput(true) end
     end)
 
     if instanceControl.DecrementButton then instanceControl.DecrementButton:Hide() end
@@ -7858,6 +7998,43 @@ local function CreateJournal()
     classFilter:SetScript("OnClick", function(sel) AzerothCompendium:SetScopedClassFilter(sel:GetChecked() == true) end)
     compendium.classFilter = classFilter
     compendium.classFilterLabel = classFilterLabel
+    local lootQualityButtons = nil
+    compendium.lootQuality, lootQualityButtons = AzerothCompendium.DungeonTracker:CreateQualityFilters(compendium, {
+        order = {2, 3, 4},
+        get = function(quality) return AzerothCompendium:IsLootQualityShown(quality) end,
+        set = function(quality, shown)
+            AzerothCompendium:SetLootQualityShown(quality, shown)
+            RefreshDetail()
+        end
+    })
+    compendium.lootQuality:SetPoint("RIGHT", classFilter, "LEFT", -8, 0)
+    compendium.lootQuality:SetScript("OnShow", function() AzerothCompendium.DungeonTracker:UpdateQualityButtons(lootQualityButtons) end)
+    compendium.lootQuality:Hide()
+    local professionFilter = CreateTemplated("CheckButton", "AzerothCompendiumProfessionFilter", compendium, {"UICheckButtonTemplate", "ChatConfigCheckButtonTemplate"})
+    professionFilter:SetSize(24, 24)
+    professionFilter:SetChecked(AzerothCompendium:IsOnlyMyProfessions())
+    AzerothCompendium:MakeIconToggle(professionFilter, "Interface\\Icons\\INV_Scroll_03")
+    professionFilter:SetScript("OnClick", function(sel)
+        AzerothCompendium:SetOnlyMyProfessions(sel:GetChecked() == true)
+        RefreshDetail()
+    end)
+
+    professionFilter:SetScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS")))
+        local professions = AzerothCompendium:GetPlayerProfessions().list
+        if #professions > 0 then
+            GameTooltip:AddLine(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONSHINT", nil, table.concat(professions, ", ")), 1, 1, 1, true)
+        else
+            GameTooltip:AddLine(AzerothCompendium:Trans("LID_NOPROFESSIONS"), 1, 0.3, 0.3, true)
+        end
+
+        GameTooltip:Show()
+    end)
+
+    professionFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    professionFilter:Hide()
+    compendium.professionFilter = professionFilter
     compendium.spoilerLootFilter = CreateTemplated("CheckButton", "AzerothCompendiumSpoilerLootFilter", classFilter, {"UICheckButtonTemplate", "ChatConfigCheckButtonTemplate"})
     compendium.spoilerLootFilter:SetSize(24, 24)
     compendium.spoilerLootFilter:SetPoint("RIGHT", classFilterLabel, "LEFT", -12, 0)

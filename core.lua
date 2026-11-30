@@ -1262,6 +1262,7 @@ end))
 
 function AzerothCompendium:GetBossName(boss)
     if boss == nil then return "" end
+    if boss.recipes then return AzerothCompendium:Trans("LID_RECIPES") end
     if boss.all then return AzerothCompendium:Trans("LID_ALLLOOT") end
     if boss.trash then return AzerothCompendium:Trans("LID_TRASH") end
     if boss.standing ~= nil then
@@ -3042,6 +3043,98 @@ function AzerothCompendium:GetItemDisplay(itemID)
     end
 
     return name, link, quality, equipLoc, icon
+end
+
+function AzerothCompendium:IsLootQualityShown(quality)
+    if quality == nil or quality < 2 or quality > 4 then return true end
+    local filter = AzerothCompendium:GetConfig("LOOTQUALITIES", nil)
+    if type(filter) == "table" and filter[quality] ~= nil then return filter[quality] == true end
+    return quality >= 3
+end
+
+function AzerothCompendium:SetLootQualityShown(quality, shown)
+    local filter = AzerothCompendium:GetConfig("LOOTQUALITIES", nil)
+    if type(filter) ~= "table" then
+        filter = {}
+        for q = 2, 4 do
+            filter[q] = AzerothCompendium:IsLootQualityShown(q)
+        end
+    end
+
+    filter[quality] = shown == true
+    AzerothCompendium:SetConfig("LOOTQUALITIES", filter)
+end
+
+AzerothCompendium.RecipeSkillLines = {
+    [1] = 165,
+    [2] = 197,
+    [3] = 202,
+    [4] = 164,
+    [5] = 185,
+    [6] = 171,
+    [7] = 129,
+    [8] = 333,
+    [9] = 356,
+    [10] = 755,
+    [11] = 773
+}
+
+function AzerothCompendium:IsOnlyMyProfessions()
+    return AzerothCompendium:GetConfig("ONLYMYPROFESSIONS", true) ~= false
+end
+
+function AzerothCompendium:SetOnlyMyProfessions(value)
+    AzerothCompendium:SetConfig("ONLYMYPROFESSIONS", value == true)
+end
+
+function AzerothCompendium:GetRecipeSubClassName(subClassID)
+    local getSubClassInfo = C_Item and C_Item.GetItemSubClassInfo or GetItemSubClassInfo
+    return getSubClassInfo and getSubClassInfo(9, subClassID) or nil
+end
+
+function AzerothCompendium:GetPlayerProfessions()
+    local cache = AzerothCompendium.professionCache
+    local now = GetTime()
+    if cache and now - cache.time < 1 then return cache end
+    cache = {
+        time = now,
+        names = {},
+        lines = {},
+        list = {}
+    }
+
+    if GetProfessions and GetProfessionInfo then
+        for _, index in pairs({GetProfessions()}) do
+            local name, _, _, _, _, _, skillLine = GetProfessionInfo(index)
+            if name then cache.names[strlower(name)] = true end
+            if skillLine then cache.lines[skillLine] = true end
+        end
+    end
+
+    if GetNumSkillLines and GetSkillLineInfo then
+        for index = 1, GetNumSkillLines() do
+            local name, isHeader = GetSkillLineInfo(index)
+            if name and not isHeader then cache.names[strlower(name)] = true end
+        end
+    end
+
+    for subClassID, skillLine in pairs(AzerothCompendium.RecipeSkillLines) do
+        local name = AzerothCompendium:GetRecipeSubClassName(subClassID)
+        if cache.lines[skillLine] or name and cache.names[strlower(name)] then
+            cache.lines[skillLine] = true
+            if name then tinsert(cache.list, name) end
+        end
+    end
+
+    table.sort(cache.list)
+    AzerothCompendium.professionCache = cache
+    return cache
+end
+
+function AzerothCompendium:IsRecipeForMyProfessions(subClassID)
+    local skillLine = subClassID and AzerothCompendium.RecipeSkillLines[subClassID]
+    if skillLine == nil then return true end
+    return AzerothCompendium:GetPlayerProfessions().lines[skillLine] == true
 end
 
 function AzerothCompendium:IsJunkItem(itemID)

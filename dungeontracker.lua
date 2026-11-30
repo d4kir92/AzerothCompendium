@@ -1449,7 +1449,7 @@ end
 function Tracker:ShowQualityTooltip(button)
     local quality = button.quality
     local r, g, b = self:GetQualityColor(quality)
-    local enabled = self:IsQualityEnabled(quality)
+    local enabled = button.options.get(quality)
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
     GameTooltip:ClearLines()
     GameTooltip:AddLine(self:GetQualityName(quality), r, g, b)
@@ -1462,18 +1462,33 @@ function Tracker:ShowQualityTooltip(button)
     GameTooltip:Show()
 end
 
-function Tracker:CreateQualityFilters(parent)
+function Tracker:GetQualityFilterOptions()
+    if self.qualityFilterOptions == nil then
+        self.qualityFilterOptions = {
+            order = self.qualityOrder,
+            get = function(quality) return Tracker:IsQualityEnabled(quality) end,
+            set = function(quality, enabled) Tracker:SetQualityEnabled(quality, enabled) end
+        }
+    end
+
+    return self.qualityFilterOptions
+end
+
+function Tracker:CreateQualityFilters(parent, options)
+    options = options or self:GetQualityFilterOptions()
+    local order = options.order or self.qualityOrder
     local size = 14
     local gap = 3
     local circle = AzerothCompendium.Theme.MEDIA .. "circle"
     local container = CreateFrame("Frame", nil, parent)
-    container:SetSize(#self.qualityOrder * size + (#self.qualityOrder - 1) * gap, self.config.label)
+    container:SetSize(#order * size + (#order - 1) * gap, self.config.label)
     local buttons = {}
-    for index, quality in ipairs(self.qualityOrder) do
+    for index, quality in ipairs(order) do
         local button = CreateFrame("Button", nil, container)
         button:SetSize(size, size)
         button:SetPoint("LEFT", container, "LEFT", (index - 1) * (size + gap), 0)
         button.quality = quality
+        button.options = options
         button.outline = button:CreateTexture(nil, "BACKGROUND")
         button.outline:SetAllPoints()
         button.outline:SetTexture(circle)
@@ -1493,7 +1508,8 @@ function Tracker:CreateQualityFilters(parent)
         button.highlight:SetBlendMode("ADD")
         button.highlight:SetVertexColor(1, 1, 1, 0.25)
         button:SetScript("OnClick", function(sel)
-            Tracker:SetQualityEnabled(sel.quality, not Tracker:IsQualityEnabled(sel.quality))
+            sel.options.set(sel.quality, not sel.options.get(sel.quality))
+            Tracker:UpdateQualityButtons(buttons)
             if GameTooltip:IsOwned(sel) then Tracker:ShowQualityTooltip(sel) end
         end)
 
@@ -1508,9 +1524,13 @@ end
 function Tracker:UpdateQualityFilters()
     local frame = self.frame
     if frame == nil or frame.qualityButtons == nil then return end
-    for _, button in ipairs(frame.qualityButtons) do
+    self:UpdateQualityButtons(frame.qualityButtons)
+end
+
+function Tracker:UpdateQualityButtons(buttons)
+    for _, button in ipairs(buttons or {}) do
         local r, g, b = self:GetQualityColor(button.quality)
-        local enabled = self:IsQualityEnabled(button.quality)
+        local enabled = button.options.get(button.quality)
         button.fill:SetVertexColor(r, g, b, enabled and 1 or 0.55)
         button.hole:SetShown(not enabled)
     end
@@ -1710,10 +1730,9 @@ function Tracker:AcquireIcon(index)
         icon.portrait:SetMask(c.mask)
     end
 
-    icon.ring = icon:CreateTexture(nil, "OVERLAY", nil, 1)
-    icon.ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-    icon.ring:SetTexCoord(0, 0.6, 0, 0.6)
-    icon.ring:SetSize(size * 1.55, size * 1.55)
+    icon.ring = icon:CreateTexture(nil, "BACKGROUND", nil, 1)
+    icon.ring:SetTexture(c.mask)
+    icon.ring:SetSize(size + 3, size + 3)
     icon.ring:SetPoint("CENTER", icon, "CENTER", 0, 0)
     icon.dragon = icon:CreateTexture(nil, "OVERLAY", nil, 2)
     icon.dragon:SetSize(256 * scale, 128 * scale)
@@ -1808,6 +1827,8 @@ function Tracker:UpdateIcon(icon, entry, killed)
         icon.portrait:SetTexture(self.config.fallback)
         icon.portrait:SetDesaturated(true)
         icon.portrait:SetVertexColor(0.5, 0.5, 0.5)
+        icon.ring:SetVertexColor(0.55, 0.5, 0.4, 1)
+        icon.ring:SetDesaturated(true)
         icon.dragon:Hide()
         icon.badge:Hide()
         icon.dead:Hide()
@@ -1823,7 +1844,10 @@ function Tracker:UpdateIcon(icon, entry, killed)
     local shade = killed and 0.6 or 1
     icon.portrait:SetVertexColor(shade, shade, shade)
     local style = self.ranks[entry.rank]
-    if style and style.dragon then
+    local ringColor = (style or self.ranks[0]).ring
+    icon.ring:SetVertexColor(ringColor[1], ringColor[2], ringColor[3], 1)
+    icon.ring:SetDesaturated(killed)
+    if style and style.dragon and AzerothCompendium:IsBossDragonShown(entry.rank) then
         icon.dragon:SetTexture(self.config.media .. style.dragon)
         icon.dragon:Show()
     else
