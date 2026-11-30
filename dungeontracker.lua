@@ -256,7 +256,7 @@ end
 
 function Tracker:ArchiveRun(run)
     if type(run) ~= "table" or not run.start or type(run.killed) ~= "table" or type(run.loot) ~= "table" then return end
-    if not run.mode and next(run.killed) == nil and #run.loot == 0 and (run.xp or 0) <= 0 and (run.rep or 0) <= 0 and (run.gold or 0) <= 0 then return end
+    if not run.mode and next(run.killed) == nil and #run.loot == 0 and (run.xp or 0) <= 0 and (run.rep or 0) <= 0 and (run.gold or 0) <= 0 and (run.itemGold or 0) <= 0 then return end
     local history = self:GetHistory()
     for _, entry in ipairs(history) do
         if entry == run then return end
@@ -572,7 +572,8 @@ function Tracker:UpdateBest(run)
     local best = self:GetBest(run)
     if (run.xp or 0) > (best.xp or 0) then best.xp = run.xp end
     if (run.rep or 0) > (best.rep or 0) then best.rep = run.rep end
-    if (run.gold or 0) > (best.gold or 0) then best.gold = run.gold end
+    local total = self:GetTotalGold(run)
+    if total > (best.gold or 0) then best.gold = total end
     local duration = self:GetElapsed(run)
     if best.time == nil or duration < best.time then best.time = duration end
 end
@@ -896,18 +897,24 @@ function Tracker:OnLoot(msg, ...)
     for _, info in ipairs(self:GetPatterns().loot) do
         local captures = {strmatch(msg, info.pattern)}
         if #captures > 0 then
-            local link, winner = nil, nil
+            local link, winner, count = nil, nil, 1
             for _, capture in ipairs(captures) do
                 local itemLink = strmatch(capture, "|c.-|Hitem:.-|h|r")
                 if itemLink then
                     link = itemLink
                 elseif tonumber(capture) == nil then
                     winner = capture
+                else
+                    count = tonumber(capture)
                 end
             end
 
             if link then
-                if info.self then winner = UnitName("player") end
+                if info.self then
+                    winner = UnitName("player")
+                    self:AddItemGold(self:GetRun(), link, count)
+                end
+
                 local quality = self:GetLinkQuality(link)
                 if self:IsAcceptedLoot(quality, link) then
                     tinsert(self:GetRun().loot, 1, {
@@ -924,6 +931,49 @@ function Tracker:OnLoot(msg, ...)
             end
         end
     end
+end
+
+function Tracker:GetSellPrice(link)
+    local price = select(11, AzerothCompendium:GetItemInfo(link))
+    if type(price) == "number" and not IsSecret(price) then return price end
+
+    return nil
+end
+
+function Tracker:AddItemGold(run, link, count)
+    local function apply(price)
+        if price <= 0 then return end
+        run.itemGold = (run.itemGold or 0) + price * max(1, count or 1)
+        self:UpdateBest(run)
+        self:UpdateStats()
+    end
+
+    local price = self:GetSellPrice(link)
+    if price then
+        apply(price)
+    elseif Item and Item.CreateFromItemLink then
+        local item = Item:CreateFromItemLink(link)
+        if item and item.ContinueOnItemLoad then
+            item:ContinueOnItemLoad(function()
+                local loaded = Tracker:GetSellPrice(link)
+                if loaded then apply(loaded) end
+            end)
+        end
+    end
+end
+
+function Tracker:GetTotalGold(run)
+    return (run.gold or 0) + (run.itemGold or 0)
+end
+
+function Tracker:ShowGoldTooltip(owner)
+    local run = self:GetShownRun()
+    if run == nil then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(AzerothCompendium:Trans("LID_LOOT"))
+    GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DT_RAWGOLD"), self:FormatMoney(run.gold or 0), 0.9, 0.9, 0.9, 1, 1, 1)
+    GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DT_ITEMGOLD"), self:FormatMoney(run.itemGold or 0), 0.9, 0.9, 0.9, 1, 1, 1)
+    GameTooltip:Show()
 end
 
 function Tracker:IsAcceptedLoot(quality, link)
@@ -987,7 +1037,7 @@ function Tracker:PostToChat()
     local run = self:GetShownRun()
     if run == nil then return end
     local secondText = self:ShowsXP() and format(" %s: %s", XP or "XP", self:FormatNumber(run.xp or 0)) or format(" %s: %s", AzerothCompendium:Trans("LID_REPUTATION"), self:FormatNumber(run.rep or 0))
-    local msg = format("[%s] %s: %s%s %s: %s", AzerothCompendium:Trans("LID_TITLE"), AzerothCompendium:Trans("LID_DT_TIME"), self:FormatTime(self:GetElapsed(run)), secondText, AzerothCompendium:Trans("LID_DT_GOLD"), self:FormatPlainMoney(run.gold))
+    local msg = format("[%s] %s: %s%s %s: %s", AzerothCompendium:Trans("LID_TITLE"), AzerothCompendium:Trans("LID_DT_TIME"), self:FormatTime(self:GetElapsed(run)), secondText, AzerothCompendium:Trans("LID_LOOT"), self:FormatPlainMoney(self:GetTotalGold(run)))
     local channel = nil
     if IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
         channel = "INSTANCE_CHAT"
@@ -998,7 +1048,7 @@ function Tracker:PostToChat()
     end
 
     if channel == nil then
-        DEFAULT_CHAT_FRAME:AddMessage(format("[%s] %s: %s%s %s: %s", AzerothCompendium:Trans("LID_TITLE"), AzerothCompendium:Trans("LID_DT_TIME"), self:FormatTime(self:GetElapsed(run)), secondText, AzerothCompendium:Trans("LID_DT_GOLD"), self:FormatMoney(run.gold or 0)))
+        DEFAULT_CHAT_FRAME:AddMessage(format("[%s] %s: %s%s %s: %s", AzerothCompendium:Trans("LID_TITLE"), AzerothCompendium:Trans("LID_DT_TIME"), self:FormatTime(self:GetElapsed(run)), secondText, AzerothCompendium:Trans("LID_LOOT"), self:FormatMoney(self:GetTotalGold(run))))
 
         return
     end
@@ -1662,18 +1712,23 @@ function Tracker:CreateFrame()
         frame.statColumns[index] = self:CreateStat(frame.stats)
     end
 
-    local repHit = CreateFrame("Frame", nil, frame.stats)
-    repHit:EnableMouse(true)
-    repHit:RegisterForDrag("LeftButton")
-    repHit:SetScript("OnDragStart", function() frame:StartMoving() end)
-    repHit:SetScript("OnDragStop", function()
-        frame:StopMovingOrSizing()
-        Tracker:SavePosition()
-        Tracker:RestorePosition()
-    end)
-    repHit:SetScript("OnEnter", function(sel) Tracker:ShowReputationTooltip(sel) end)
-    repHit:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
-    frame.statColumns[2].hit = repHit
+    for index, onEnter in pairs({
+        [2] = function(sel) Tracker:ShowReputationTooltip(sel) end,
+        [3] = function(sel) Tracker:ShowGoldTooltip(sel) end
+    }) do
+        local hit = CreateFrame("Frame", nil, frame.stats)
+        hit:EnableMouse(true)
+        hit:RegisterForDrag("LeftButton")
+        hit:SetScript("OnDragStart", function() frame:StartMoving() end)
+        hit:SetScript("OnDragStop", function()
+            frame:StopMovingOrSizing()
+            Tracker:SavePosition()
+            Tracker:RestorePosition()
+        end)
+        hit:SetScript("OnEnter", onEnter)
+        hit:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+        frame.statColumns[index].hit = hit
+    end
 
     frame.controls = CreateFrame("Frame", nil, frame.content)
     frame.controls:SetPoint("TOPLEFT", frame.stats, "BOTTOMLEFT", 0, -c.gap)
@@ -1978,7 +2033,7 @@ function Tracker:CreateRunRow(parent)
         self.title:SetText(Tracker:GetRunTitle(run))
         self.date:SetText(current and AzerothCompendium:Trans("LID_DT_CURRENT") or date("%d.%m.%y %H:%M", run.start or 0))
         local secondText = Tracker:ShowsXP() and format("%s %s   ", Tracker:FormatNumber(run.xp or 0), XP or "XP") or format("%s %s   ", Tracker:FormatNumber(run.rep or 0), AzerothCompendium:Trans("LID_REPUTATION"))
-        self.info:SetText(format("%s   %s   %s %d/%d   %s%s", Tracker:GetModeLabel(run), Tracker:FormatTime(Tracker:GetElapsed(run)), AzerothCompendium:Trans("LID_BOSSES"), Tracker:CountKilled(run, bosses), #bosses, secondText, Tracker:FormatMoney(run.gold or 0)))
+        self.info:SetText(format("%s   %s   %s %d/%d   %s%s", Tracker:GetModeLabel(run), Tracker:FormatTime(Tracker:GetElapsed(run)), AzerothCompendium:Trans("LID_BOSSES"), Tracker:CountKilled(run, bosses), #bosses, secondText, Tracker:FormatMoney(Tracker:GetTotalGold(run))))
     end
 
     return row
@@ -2039,7 +2094,7 @@ function Tracker:UpdateStats()
     local secondBest = showXP and best.xp or best.rep
     columns[1].value:SetText(elapsed)
     columns[2].value:SetText(self:FormatNumber(secondValue))
-    columns[3].value:SetText(self:FormatMoney(run.gold or 0))
+    columns[3].value:SetText(self:FormatMoney(self:GetTotalGold(run)))
     columns[1].best:SetText(AzerothCompendium:Trans("LID_DT_BEST", nil, best.time and self:FormatTime(best.time) or "-"))
     columns[2].best:SetText(AzerothCompendium:Trans("LID_DT_BEST", nil, secondBest and self:FormatNumber(secondBest) or "-"))
     columns[3].best:SetText(AzerothCompendium:Trans("LID_DT_BEST", nil, best.gold and self:FormatMoney(best.gold) or "-"))
@@ -2228,7 +2283,7 @@ function Tracker:Refresh()
     local showXP = self:ShowsXP()
     frame.statColumns[1].label:SetText(self:GetModeLabel(run))
     frame.statColumns[2].label:SetText(AzerothCompendium:Trans(showXP and "LID_DT_MOBXP" or "LID_REPUTATION"))
-    frame.statColumns[3].label:SetText(AzerothCompendium:Trans("LID_DT_GOLD"))
+    frame.statColumns[3].label:SetText(AzerothCompendium:Trans("LID_LOOT"))
     self.bossList, self.rareList = self:GetBosses(run)
     frame.bossLabel:SetText(format("%s (%d/%d)", AzerothCompendium:Trans("LID_BOSSES"), self:CountKilled(run, self.bossList), #self.bossList))
     frame.rareLabel:SetText(format("%s (%d/%d)", AzerothCompendium:Trans("LID_DT_RARES"), self:CountKilled(run, self.rareList), #self.rareList))
