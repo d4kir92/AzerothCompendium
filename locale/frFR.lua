@@ -102,6 +102,8 @@ AzerothCompendium:AddTrans("frFR", "LID_HIDECOMPLETEDQUESTS", "Masquer terminée
 AzerothCompendium:AddTrans("frFR", "LID_HIDECOMPLETEDQUESTSHINT", "Masque les quêtes déjà terminées par ce personnage. Enregistré pour ce personnage.")
 AzerothCompendium:AddTrans("frFR", "LID_HIDEENTRANCEPINS", "Masquer les repères d'entrée")
 AzerothCompendium:AddTrans("frFR", "LID_HIDELEVELPINS", "Masquer les repères de changement de niveau")
+AzerothCompendium:AddTrans("frFR", "LID_HIDELOWCHANCE", "Masquer les faibles chances de butin")
+AzerothCompendium:AddTrans("frFR", "LID_HIDELOWCHANCEHINT", "Masque les objets dont la chance de butin est inférieure à %s.")
 AzerothCompendium:AddTrans("frFR", "LID_HIDEMAPPINS", "Masquer les repères de la carte")
 AzerothCompendium:AddTrans("frFR", "LID_HIDENEWFOREVER", "Masquer les nouveaux donjons Forever")
 AzerothCompendium:AddTrans("frFR", "LID_HIDENEWFOREVERHINT", "Masque les donjons ajoutés dans WoW Forever dans le menu. Les donjons originaux et leur butin Forever restent visibles. Enregistré pour ce personnage.")

@@ -102,6 +102,8 @@ AzerothCompendium:AddTrans("itIT", "LID_HIDECOMPLETEDQUESTS", "Nascondi completa
 AzerothCompendium:AddTrans("itIT", "LID_HIDECOMPLETEDQUESTSHINT", "Nasconde le missioni già completate da questo personaggio. Salvato per questo personaggio.")
 AzerothCompendium:AddTrans("itIT", "LID_HIDEENTRANCEPINS", "Nascondi i segnalini degli ingressi")
 AzerothCompendium:AddTrans("itIT", "LID_HIDELEVELPINS", "Nascondi i segnalini dei cambi di livello")
+AzerothCompendium:AddTrans("itIT", "LID_HIDELOWCHANCE", "Nascondi bassa probabilità di bottino")
+AzerothCompendium:AddTrans("itIT", "LID_HIDELOWCHANCEHINT", "Nasconde gli oggetti con una probabilità di bottino inferiore al %s.")
 AzerothCompendium:AddTrans("itIT", "LID_HIDEMAPPINS", "Nascondi i segnalini della mappa")
 AzerothCompendium:AddTrans("itIT", "LID_HIDENEWFOREVER", "Nascondi i nuovi dungeon Forever")
 AzerothCompendium:AddTrans("itIT", "LID_HIDENEWFOREVERHINT", "Nasconde nel menu i dungeon aggiunti in WoW Forever. I dungeon originali e il loro bottino Forever restano visibili. Salvato per questo personaggio.")

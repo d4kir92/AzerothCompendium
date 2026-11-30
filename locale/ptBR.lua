@@ -102,6 +102,8 @@ AzerothCompendium:AddTrans("ptBR", "LID_HIDECOMPLETEDQUESTS", "Ocultar concluíd
 AzerothCompendium:AddTrans("ptBR", "LID_HIDECOMPLETEDQUESTSHINT", "Oculta missões que este personagem já concluiu. Salvo para este personagem.")
 AzerothCompendium:AddTrans("ptBR", "LID_HIDEENTRANCEPINS", "Ocultar marcadores de entradas")
 AzerothCompendium:AddTrans("ptBR", "LID_HIDELEVELPINS", "Ocultar marcadores de troca de nível")
+AzerothCompendium:AddTrans("ptBR", "LID_HIDELOWCHANCE", "Ocultar baixa chance de saque")
+AzerothCompendium:AddTrans("ptBR", "LID_HIDELOWCHANCEHINT", "Oculta itens com chance de saque abaixo de %s.")
 AzerothCompendium:AddTrans("ptBR", "LID_HIDEMAPPINS", "Ocultar marcadores do mapa")
 AzerothCompendium:AddTrans("ptBR", "LID_HIDENEWFOREVER", "Ocultar novas masmorras Forever")
 AzerothCompendium:AddTrans("ptBR", "LID_HIDENEWFOREVERHINT", "Oculta no menu as masmorras adicionadas no WoW Forever. As masmorras originais e seus saques Forever continuam visíveis. Salvo para este personagem.")

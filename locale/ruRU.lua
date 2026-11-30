@@ -102,6 +102,8 @@ AzerothCompendium:AddTrans("ruRU", "LID_HIDECOMPLETEDQUESTS", "Скрыть вы
 AzerothCompendium:AddTrans("ruRU", "LID_HIDECOMPLETEDQUESTSHINT", "Скрывает задания, которые этот персонаж уже выполнил. Сохраняется для этого персонажа.")
 AzerothCompendium:AddTrans("ruRU", "LID_HIDEENTRANCEPINS", "Скрыть метки входов")
 AzerothCompendium:AddTrans("ruRU", "LID_HIDELEVELPINS", "Скрыть метки переходов между уровнями")
+AzerothCompendium:AddTrans("ruRU", "LID_HIDELOWCHANCE", "Скрыть низкий шанс добычи")
+AzerothCompendium:AddTrans("ruRU", "LID_HIDELOWCHANCEHINT", "Скрывает предметы с шансом добычи ниже %s.")
 AzerothCompendium:AddTrans("ruRU", "LID_HIDEMAPPINS", "Скрыть метки на карте")
 AzerothCompendium:AddTrans("ruRU", "LID_HIDENEWFOREVER", "Скрыть новые подземелья Forever")
 AzerothCompendium:AddTrans("ruRU", "LID_HIDENEWFOREVERHINT", "Скрывает в меню подземелья, добавленные в WoW Forever. Исходные подземелья и их добыча Forever остаются видимыми. Сохраняется для этого персонажа.")

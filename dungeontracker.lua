@@ -909,7 +909,7 @@ function Tracker:OnLoot(msg, ...)
             if link then
                 if info.self then winner = UnitName("player") end
                 local quality = self:GetLinkQuality(link)
-                if quality == nil or quality >= self.config.minQuality then
+                if self:IsAcceptedLoot(quality, link) then
                     tinsert(self:GetRun().loot, 1, {
                         link = link,
                         winner = winner,
@@ -924,6 +924,14 @@ function Tracker:OnLoot(msg, ...)
             end
         end
     end
+end
+
+function Tracker:IsAcceptedLoot(quality, link)
+    if quality == nil or quality >= self.config.minQuality then return true end
+    if quality ~= 1 or type(link) ~= "string" then return false end
+    local itemID = tonumber(strmatch(link, "item:(%d+)"))
+    local classID = itemID and select(6, AzerothCompendium:GetItemInfoInstant(itemID))
+    return classID == 12
 end
 
 function Tracker:FormatTime(seconds)
@@ -1135,9 +1143,9 @@ function Tracker:GetFilteredLoot(run)
     if type(run) ~= "table" or type(run.loot) ~= "table" then return list, total end
     for _, entry in ipairs(run.loot) do
         local quality = self:GetEntryQuality(entry)
-        if quality == nil or quality >= self.config.minQuality then
+        if self:IsAcceptedLoot(quality, entry.link) then
             total = total + 1
-            if quality == nil or self:IsQualityEnabled(min(5, quality)) then tinsert(list, entry) end
+            if quality == nil or quality < self.config.minQuality or self:IsQualityEnabled(min(5, quality)) then tinsert(list, entry) end
         end
     end
 

@@ -102,6 +102,8 @@ AzerothCompendium:AddTrans("koKR", "LID_HIDECOMPLETEDQUESTS", "완료 숨기기"
 AzerothCompendium:AddTrans("koKR", "LID_HIDECOMPLETEDQUESTSHINT", "이 캐릭터가 이미 완료한 퀘스트를 숨깁니다. 이 캐릭터에 저장됩니다.")
 AzerothCompendium:AddTrans("koKR", "LID_HIDEENTRANCEPINS", "입구 핀 숨기기")
 AzerothCompendium:AddTrans("koKR", "LID_HIDELEVELPINS", "층 이동 핀 숨기기")
+AzerothCompendium:AddTrans("koKR", "LID_HIDELOWCHANCE", "낮은 획득 확률 숨기기")
+AzerothCompendium:AddTrans("koKR", "LID_HIDELOWCHANCEHINT", "획득 확률이 %s 미만인 아이템을 숨깁니다.")
 AzerothCompendium:AddTrans("koKR", "LID_HIDEMAPPINS", "지도 핀 숨기기")
 AzerothCompendium:AddTrans("koKR", "LID_HIDENEWFOREVER", "새 Forever 던전 숨기기")
 AzerothCompendium:AddTrans("koKR", "LID_HIDENEWFOREVERHINT", "WoW Forever에서 새로 추가된 던전을 드롭다운에서 숨깁니다. 기존 던전과 Forever 전리품은 계속 표시됩니다. 이 캐릭터에 저장됩니다.")

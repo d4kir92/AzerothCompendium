@@ -3045,26 +3045,44 @@ function AzerothCompendium:GetItemDisplay(itemID)
     return name, link, quality, equipLoc, icon
 end
 
-function AzerothCompendium:IsLootQualityShown(quality)
-    if quality == nil or quality < 2 or quality > 4 then return true end
-    local filter = AzerothCompendium:GetConfig("LOOTQUALITIES", nil)
-    if type(filter) == "table" and filter[quality] ~= nil then return filter[quality] == true end
-    return quality >= 3
+AzerothCompendium.LOW_CHANCE_LIMIT = 1
+
+function AzerothCompendium:GetLowChanceKey(boss)
+    if boss and boss.recipes then return "HIDELOWCHANCE_RECIPES", false end
+    if boss and boss.trash then return "HIDELOWCHANCE_TRASH", false end
+    return "HIDELOWCHANCE", true
 end
 
-function AzerothCompendium:SetLootQualityShown(quality, shown)
-    local filter = AzerothCompendium:GetConfig("LOOTQUALITIES", nil)
+function AzerothCompendium:IsHideLowChance(boss)
+    local key, default = AzerothCompendium:GetLowChanceKey(boss)
+    return AzerothCompendium:GetConfig(key, default) == true
+end
+
+function AzerothCompendium:SetHideLowChance(value, boss)
+    AzerothCompendium:SetConfig(AzerothCompendium:GetLowChanceKey(boss), value == true)
+end
+
+function AzerothCompendium:IsLootQualityShown(quality, boss)
+    if quality == nil or quality < 1 or quality > 4 then return true end
+    local recipes = boss ~= nil and boss.recipes == true
+    local filter = AzerothCompendium:GetConfig(recipes and "LOOTQUALITIES_RECIPES" or "LOOTQUALITIES", nil)
+    if type(filter) == "table" and filter[quality] ~= nil then return filter[quality] == true end
+    return recipes or quality ~= 2
+end
+
+function AzerothCompendium:SetLootQualityShown(quality, shown, boss)
+    local key = boss ~= nil and boss.recipes == true and "LOOTQUALITIES_RECIPES" or "LOOTQUALITIES"
+    local filter = AzerothCompendium:GetConfig(key, nil)
     if type(filter) ~= "table" then
         filter = {}
-        for q = 2, 4 do
-            filter[q] = AzerothCompendium:IsLootQualityShown(q)
+        for q = 1, 4 do
+            filter[q] = AzerothCompendium:IsLootQualityShown(q, boss)
         end
     end
 
     filter[quality] = shown == true
-    AzerothCompendium:SetConfig("LOOTQUALITIES", filter)
+    AzerothCompendium:SetConfig(key, filter)
 end
-
 AzerothCompendium.RecipeSkillLines = {
     [1] = 165,
     [2] = 197,

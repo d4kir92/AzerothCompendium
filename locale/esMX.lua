@@ -102,6 +102,8 @@ AzerothCompendium:AddTrans("esMX", "LID_HIDECOMPLETEDQUESTS", "Ocultar completad
 AzerothCompendium:AddTrans("esMX", "LID_HIDECOMPLETEDQUESTSHINT", "Oculta las misiones que este personaje ya completó. Se guarda para este personaje.")
 AzerothCompendium:AddTrans("esMX", "LID_HIDEENTRANCEPINS", "Ocultar marcadores de entradas")
 AzerothCompendium:AddTrans("esMX", "LID_HIDELEVELPINS", "Ocultar marcadores de cambio de nivel")
+AzerothCompendium:AddTrans("esMX", "LID_HIDELOWCHANCE", "Ocultar probabilidad de botín baja")
+AzerothCompendium:AddTrans("esMX", "LID_HIDELOWCHANCEHINT", "Oculta los objetos con una probabilidad de botín inferior al %s.")
 AzerothCompendium:AddTrans("esMX", "LID_HIDEMAPPINS", "Ocultar marcadores del mapa")
 AzerothCompendium:AddTrans("esMX", "LID_HIDENEWFOREVER", "Ocultar nuevos calabozos Forever")
 AzerothCompendium:AddTrans("esMX", "LID_HIDENEWFOREVERHINT", "Oculta los calabozos añadidos en WoW Forever en el menú. Los calabozos originales y su botín Forever siguen visibles. Se guarda para este personaje.")

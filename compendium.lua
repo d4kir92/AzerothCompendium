@@ -2029,6 +2029,8 @@ local function GetLootList()
     local qualities, pending = {}, false
     local professionFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and AzerothCompendium:IsOnlyMyProfessions()
     compendium.loot.professionHidden = 0
+    local lowChanceFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and AzerothCompendium:IsHideLowChance(selectedBoss)
+    compendium.loot.lowChanceHidden = 0
     for _, entry in ipairs(loot) do
         local itemID = entry[1]
         filterItems[itemID] = true
@@ -2036,7 +2038,7 @@ local function GetLootList()
         local ok = IsItemVisible(itemID)
         local quality = select(3, AzerothCompendium:GetItemDisplay(itemID))
         if quality == nil then pending = true end
-        if ok and qualityFilter and not AzerothCompendium:IsLootQualityShown(quality) then
+        if ok and qualityFilter and not AzerothCompendium:IsLootQualityShown(quality, selectedBoss) then
             ok = false
             hidden = hidden + 1
         end
@@ -2046,6 +2048,19 @@ local function GetLootList()
                 ok = false
                 hidden = hidden + 1
                 compendium.loot.professionHidden = compendium.loot.professionHidden + 1
+            end
+        end
+        if ok and lowChanceFilter then
+            local chance = tonumber(entry[2])
+            for _, mob in ipairs(entry.mobs or {}) do
+                local mobChance = tonumber(mob.chance)
+                if mobChance and (chance == nil or mobChance > chance) then chance = mobChance end
+            end
+
+            if chance ~= nil and chance < AzerothCompendium.LOW_CHANCE_LIMIT then
+                ok = false
+                hidden = hidden + 1
+                compendium.loot.lowChanceHidden = compendium.loot.lowChanceHidden + 1
             end
         end
         if ok and (listKind == "pvp" or listKind == "sets") and not AzerothCompendium:IsQuestSideVisible(AzerothCompendium.ITEMSIDES and AzerothCompendium.ITEMSIDES[itemID]) then ok = false end
@@ -3341,6 +3356,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.classFilterLabel:Hide()
         compendium.lootQuality:Hide()
         compendium.professionFilter:Hide()
+        compendium.lowChanceFilter:Hide()
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         compendium.detailCount:SetText("")
@@ -3360,6 +3376,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.classFilterLabel:Hide()
         compendium.lootQuality:Hide()
         compendium.professionFilter:Hide()
+        compendium.lowChanceFilter:Hide()
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         compendium.detailCount:ClearAllPoints()
@@ -3396,8 +3413,8 @@ local function RefreshDetail(keepLootScroll)
         if AzerothCompendium:IsSpoilerFree() then tinsert(lootFilters, AzerothCompendium:Trans("LID_SPOILERFREE")) end
         local qualityNames = {}
         if (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil then
-            for quality = 2, 4 do
-                if not AzerothCompendium:IsLootQualityShown(quality) then
+            for quality = 1, 4 do
+                if not AzerothCompendium:IsLootQualityShown(quality, selectedBoss) then
                     local r, g, b = AzerothCompendium.DungeonTracker:GetQualityColor(quality)
                     tinsert(qualityNames, format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, AzerothCompendium.DungeonTracker:GetQualityName(quality)))
                 end
@@ -3406,15 +3423,17 @@ local function RefreshDetail(keepLootScroll)
 
         if #qualityNames > 0 then tinsert(lootFilters, AzerothCompendium:Trans("LID_QUALITYHIDDEN", nil, table.concat(qualityNames, ", "))) end
         if (compendium.loot.professionHidden or 0) > 0 then tinsert(lootFilters, AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS")) end
+        if (compendium.loot.lowChanceHidden or 0) > 0 then tinsert(lootFilters, AzerothCompendium:Trans("LID_HIDELOWCHANCE")) end
         if #lootFilters > 0 then
             compendium.loot:SetBanner(AzerothCompendium:Trans("LID_FILTEREDRESULT") .. ": " .. table.concat(lootFilters, ", "), AzerothCompendium:Trans("LID_HIDDENCOUNT", nil, hidden), function()
                 ACOTABPC = ACOTABPC or {}
                 ACOTABPC.SPOILERFREE = false
-                for quality = 2, 4 do
-                    AzerothCompendium:SetLootQualityShown(quality, true)
+                for quality = 1, 4 do
+                    AzerothCompendium:SetLootQualityShown(quality, true, selectedBoss)
                 end
 
                 AzerothCompendium:SetOnlyMyProfessions(false)
+                AzerothCompendium:SetHideLowChance(false, selectedBoss)
 
                 AzerothCompendium:SetScopedClassFilter(false)
             end)
@@ -3444,6 +3463,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.classFilterLabel:Hide()
         compendium.lootQuality:Hide()
         compendium.professionFilter:Hide()
+        compendium.lowChanceFilter:Hide()
         empty = count == 0
     else
         compendium.loot:Hide()
@@ -3453,6 +3473,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.classFilterLabel:Hide()
         compendium.lootQuality:Hide()
         compendium.professionFilter:Hide()
+        compendium.lowChanceFilter:Hide()
         empty = not UpdateModel()
     end
 
@@ -3461,12 +3482,19 @@ local function RefreshDetail(keepLootScroll)
     compendium.detailTitle:SetText(title)
     local qualityShown = compendium.classFilter:IsShown() and detailKind == "loot" and (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil
     compendium.lootQuality:SetShown(qualityShown)
+    if qualityShown then AzerothCompendium.DungeonTracker:UpdateQualityButtons(compendium.lootQualityButtons) end
     local professionShown = compendium.classFilter:IsShown() and detailKind == "loot" and (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil
     local professionFilter = compendium.professionFilter
     professionFilter:ClearAllPoints()
     professionFilter:SetPoint("RIGHT", compendium.classFilter, "LEFT", -6, 0)
     compendium.lootQuality:ClearAllPoints()
-    compendium.lootQuality:SetPoint("RIGHT", professionShown and professionFilter or compendium.classFilter, "LEFT", -8, 0)
+    local lowChanceShown = professionShown
+    local lowChanceFilter = compendium.lowChanceFilter
+    lowChanceFilter:ClearAllPoints()
+    lowChanceFilter:SetPoint("RIGHT", professionShown and professionFilter or compendium.classFilter, "LEFT", -6, 0)
+    lowChanceFilter:SetChecked(AzerothCompendium:IsHideLowChance(selectedBoss))
+    lowChanceFilter:SetShown(lowChanceShown)
+    compendium.lootQuality:SetPoint("RIGHT", lowChanceShown and lowChanceFilter or professionShown and professionFilter or compendium.classFilter, "LEFT", -8, 0)
     professionFilter:SetChecked(AzerothCompendium:IsOnlyMyProfessions())
     professionFilter:SetShown(professionShown)
     if compendium.classFilter:IsShown() then
@@ -3479,7 +3507,7 @@ local function RefreshDetail(keepLootScroll)
         spoiler.label:SetFontObject(AzerothCompendium:IsSpoilerFree() and GameFontNormalSmall or GameFontDisableSmall)
         compendium.detailTitle:ClearAllPoints()
         local sided = listKind == "pvp" or listKind == "sets"
-        compendium.detailTitle:SetPoint("RIGHT", sided and compendium.factionToggle.factionSeparator or qualityShown and compendium.lootQuality or professionShown and professionFilter or compendium.classFilterLabel, "LEFT", -12, 0)
+        compendium.detailTitle:SetPoint("RIGHT", sided and compendium.factionToggle.factionSeparator or qualityShown and compendium.lootQuality or lowChanceShown and lowChanceFilter or professionShown and professionFilter or compendium.classFilterLabel, "LEFT", -12, 0)
         compendium.detailTitle:SetJustifyH("RIGHT")
     elseif AzerothCompendium.LayoutEntries[compendium.detailTitle] then
         AzerothCompendium.LayoutEntries[compendium.detailTitle](AzerothCompendium.Theme:IsModern())
@@ -3533,7 +3561,7 @@ local function RefreshBosses()
         button.icon:SetAlpha(enabled and 1 or 0.45)
     end
     if compendium.overviewActive and AzerothCompendium:IsGroupedKind(listKind) then
-        for _, frame in ipairs({compendium.bosses, compendium.bossTitle, compendium.questTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.empty}) do frame:Hide() end
+        for _, frame in ipairs({compendium.bosses, compendium.bossTitle, compendium.questTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.empty}) do frame:Hide() end
         if compendium.model then compendium.model:Hide() end
         for _, tab in pairs(compendium.middleTabs) do tab:Hide() end
         compendium.lfgTab:Hide()
@@ -5277,7 +5305,7 @@ local function SetSpecialMode(mode)
     if compendium.overview then compendium.overview:Hide() end
     if enabled then compendium.overviewActive = false end
     if compendium.instancePopup then compendium.instancePopup:Hide() end
-    local regular = {compendium.instanceControl, compendium.factionToggle, compendium.bossTitle, compendium.bosses, compendium.questTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.empty}
+    local regular = {compendium.instanceControl, compendium.factionToggle, compendium.bossTitle, compendium.bosses, compendium.questTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.empty}
     if compendium.model then tinsert(regular, compendium.model) end
     for _, tab in pairs(compendium.detailTabs or {}) do
         tinsert(regular, tab)
@@ -8008,14 +8036,15 @@ local function CreateJournal()
     compendium.classFilterLabel = classFilterLabel
     local lootQualityButtons = nil
     compendium.lootQuality, lootQualityButtons = AzerothCompendium.DungeonTracker:CreateQualityFilters(compendium, {
-        order = {2, 3, 4},
-        get = function(quality) return AzerothCompendium:IsLootQualityShown(quality) end,
+        order = {1, 2, 3, 4},
+        get = function(quality) return AzerothCompendium:IsLootQualityShown(quality, selectedBoss) end,
         set = function(quality, shown)
-            AzerothCompendium:SetLootQualityShown(quality, shown)
+            AzerothCompendium:SetLootQualityShown(quality, shown, selectedBoss)
             RefreshDetail()
         end
     })
     compendium.lootQuality:SetPoint("RIGHT", classFilter, "LEFT", -8, 0)
+    compendium.lootQualityButtons = lootQualityButtons
     compendium.lootQuality:SetScript("OnShow", function() AzerothCompendium.DungeonTracker:UpdateQualityButtons(lootQualityButtons) end)
     compendium.lootQuality:Hide()
     local professionFilter = CreateTemplated("CheckButton", "AzerothCompendiumProfessionFilter", compendium, {"UICheckButtonTemplate", "ChatConfigCheckButtonTemplate"})
@@ -8043,6 +8072,25 @@ local function CreateJournal()
     professionFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
     professionFilter:Hide()
     compendium.professionFilter = professionFilter
+    local lowChanceFilter = CreateTemplated("CheckButton", "AzerothCompendiumLowChanceFilter", compendium, {"UICheckButtonTemplate", "ChatConfigCheckButtonTemplate"})
+    lowChanceFilter:SetSize(24, 24)
+    lowChanceFilter:SetChecked(AzerothCompendium:IsHideLowChance(selectedBoss))
+    AzerothCompendium:MakeIconToggle(lowChanceFilter, "Interface\\Icons\\INV_Misc_Dice_01")
+    lowChanceFilter:SetScript("OnClick", function(sel)
+        AzerothCompendium:SetHideLowChance(sel:GetChecked() == true, selectedBoss)
+        RefreshDetail()
+    end)
+
+    lowChanceFilter:SetScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_HIDELOWCHANCE")))
+        GameTooltip:AddLine(AzerothCompendium:Trans("LID_HIDELOWCHANCEHINT", nil, AzerothCompendium.LOW_CHANCE_LIMIT .. "%"), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+
+    lowChanceFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    lowChanceFilter:Hide()
+    compendium.lowChanceFilter = lowChanceFilter
     compendium.spoilerLootFilter = CreateTemplated("CheckButton", "AzerothCompendiumSpoilerLootFilter", classFilter, {"UICheckButtonTemplate", "ChatConfigCheckButtonTemplate"})
     compendium.spoilerLootFilter:SetSize(24, 24)
     compendium.spoilerLootFilter:SetPoint("RIGHT", classFilterLabel, "LEFT", -12, 0)

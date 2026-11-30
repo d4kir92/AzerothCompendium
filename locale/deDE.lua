@@ -102,6 +102,8 @@ AzerothCompendium:AddTrans("deDE", "LID_HIDECOMPLETEDQUESTS", "Erledigte ausblen
 AzerothCompendium:AddTrans("deDE", "LID_HIDECOMPLETEDQUESTSHINT", "Blendet Quests aus, die dieser Charakter bereits abgeschlossen hat. Wird für diesen Charakter gespeichert.")
 AzerothCompendium:AddTrans("deDE", "LID_HIDEENTRANCEPINS", "Eingangs-Pins ausblenden")
 AzerothCompendium:AddTrans("deDE", "LID_HIDELEVELPINS", "Ebenenwechsel-Pins ausblenden")
+AzerothCompendium:AddTrans("deDE", "LID_HIDELOWCHANCE", "Niedrige Dropchance ausblenden")
+AzerothCompendium:AddTrans("deDE", "LID_HIDELOWCHANCEHINT", "Blendet Gegenstände mit einer Dropchance unter %s aus.")
 AzerothCompendium:AddTrans("deDE", "LID_HIDEMAPPINS", "Karten-Pins ausblenden")
 AzerothCompendium:AddTrans("deDE", "LID_HIDENEWFOREVER", "Ohne neue Forever")
 AzerothCompendium:AddTrans("deDE", "LID_HIDENEWFOREVERHINT", "Blendet die in WoW Forever neu hinzugefügten Dungeons im Dropdown aus. Ursprüngliche Dungeons und ihre Forever-Beute bleiben sichtbar. Wird für diesen Charakter gespeichert.")
