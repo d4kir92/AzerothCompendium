@@ -14,10 +14,13 @@ Tracker.config = {
     label = 18,
     panelPad = 8,
     portrait = 25,
-    cellW = 50,
-    cellH = 50,
-    iconX = 21,
-    iconY = 19,
+    iconLayout = {
+        gap = 6,
+        left = 4,
+        right = 14,
+        up = 3,
+        down = 8
+    },
     badge = 14,
     badgeFont = 8,
     skullLevel = 63,
@@ -130,12 +133,13 @@ function Tracker:GetPatterns()
         if pattern then tinsert(patterns.rep, pattern) end
     end
 
-    for _, info in ipairs({{LOOT_ITEM_SELF_MULTIPLE, true}, {LOOT_ITEM_SELF, true}, {LOOT_ITEM_MULTIPLE, false}, {LOOT_ITEM, false}}) do
+    for _, info in ipairs({{LOOT_ITEM_SELF_MULTIPLE, true}, {LOOT_ITEM_SELF, true}, {LOOT_ITEM_PUSHED_SELF_MULTIPLE, true, true}, {LOOT_ITEM_PUSHED_SELF, true, true}, {LOOT_ITEM_MULTIPLE, false}, {LOOT_ITEM, false}}) do
         local pattern = self:BuildPattern(info[1], true)
         if pattern then
             tinsert(patterns.loot, {
                 pattern = pattern,
-                self = info[2]
+                self = info[2],
+                pushed = info[3]
             })
         end
     end
@@ -393,6 +397,8 @@ function Tracker:CheckZone()
         local dead = UnitIsDeadOrGhost("player")
         local isGhost = not IsSecret(dead) and dead == true
         self.instanceID = nil
+        local lock = self:GetRankedLock()
+        if lock and not lock.left then lock.left = now end
         if run and run.active and run.start and not run.ended and (not run.finished or run.mode == "unranked") and (wasInside or self.away or isGhost) and self:ShouldStayAway() then
             self.away = true
         else
@@ -408,6 +414,14 @@ function Tracker:CheckZone()
 
     local wasAway = self.away
     self.away = false
+    local lock = self:GetRankedLock()
+    if lock and lock.id == instanceID then
+        if lock.left and now - lock.left > self.config.restartDelay then
+            ACOTABPC.DUNGEONRANKEDLOCK = nil
+        else
+            lock.left = nil
+        end
+    end
 
     local entering = self.instanceID ~= instanceID
     local left = run ~= nil and (not run.active or wasAway)
@@ -437,11 +451,55 @@ function Tracker:CheckZone()
     self:NotifyMapChange()
 end
 
+function Tracker:GetRankedLock()
+    local lock = ACOTABPC and ACOTABPC.DUNGEONRANKEDLOCK
+    if type(lock) ~= "table" then return nil end
+
+    return lock
+end
+
+function Tracker:IsRankedLocked(run)
+    local lock = self:GetRankedLock()
+
+    return lock ~= nil and run ~= nil and lock.id == run.instanceID
+end
+
+function Tracker:LockRanked(run)
+    if run == nil or run.reset or not run.instanceID or not (run.start or next(run.killed or {}) ~= nil) then return end
+    ACOTABPC = ACOTABPC or {}
+    ACOTABPC.DUNGEONRANKEDLOCK = {
+        id = run.instanceID
+    }
+end
+
+function Tracker:RequestControl(action)
+    local run = self:GetRun()
+    if action ~= "start" or run == nil or run.mode == "unranked" or self:IsRankedLocked(run) then
+        self:ControlRun(action)
+
+        return
+    end
+
+    StaticPopupDialogs = StaticPopupDialogs or {}
+    StaticPopupDialogs.AZEROTHCOMPENDIUM_DT_UNRANKED = {
+        text = AzerothCompendium:Trans("LID_DT_CONFIRMUNRANKED"),
+        button1 = YES or OKAY,
+        button2 = NO or CANCEL,
+        OnAccept = function() Tracker:ControlRun("start") end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3
+    }
+
+    StaticPopup_Show("AZEROTHCOMPENDIUM_DT_UNRANKED")
+end
+
 function Tracker:StartRankedRun()
     local run = self:GetRun()
     if not run or run.start or run.mode or not self:IsCurrentInstance(run) then return end
     run.start = time()
-    run.mode = "ranked"
+    run.mode = self:IsRankedLocked(run) and "unranked" or "ranked"
     if GetMoney then self.money = GetMoney() end
     self.repSnapshot = self:SnapshotReputation()
 end
@@ -478,7 +536,7 @@ end
 
 function Tracker:GetModeLabel(run)
     local key = "LID_DT_LEGACY"
-    if run.mode == "unranked" then
+    if run.mode == "unranked" or (not run.mode and self:IsRankedLocked(run)) then
         key = "LID_DT_UNRANKED"
     elseif run.mode == "ranked" or not run.start then
         key = "LID_DT_RANKED"
@@ -506,6 +564,7 @@ end
 function Tracker:ResetRun()
     local run = self:GetRun()
     local inside = self.instanceID ~= nil
+    self:LockRanked(run)
     self:EndRun(run)
     self:ArchiveRun(run)
     ACOTABPC = ACOTABPC or {}
@@ -829,6 +888,7 @@ function Tracker:OnSystem(msg)
     if type(msg) ~= "string" or IsSecret(msg) then return end
     local pattern = self:GetPatterns().reset
     if pattern == nil or not strmatch(msg, pattern) then return end
+    if ACOTABPC then ACOTABPC.DUNGEONRANKEDLOCK = nil end
     local run = self:GetRun()
     if run and not run.active then run.reset = true end
 end
@@ -910,9 +970,10 @@ function Tracker:OnLoot(msg, ...)
             end
 
             if link then
+                if info.pushed and not self:IsQuestItem(link) then return end
                 if info.self then
                     winner = UnitName("player")
-                    self:AddItemGold(self:GetRun(), link, count)
+                    if not info.pushed then self:AddItemGold(self:GetRun(), link, count) end
                 end
 
                 local quality = self:GetLinkQuality(link)
@@ -978,9 +1039,16 @@ end
 
 function Tracker:IsAcceptedLoot(quality, link)
     if quality == nil or quality >= self.config.minQuality then return true end
-    if quality ~= 1 or type(link) ~= "string" then return false end
+    if quality ~= 1 then return false end
+
+    return self:IsQuestItem(link)
+end
+
+function Tracker:IsQuestItem(link)
+    if type(link) ~= "string" then return false end
     local itemID = tonumber(strmatch(link, "item:(%d+)"))
     local classID = itemID and select(6, AzerothCompendium:GetItemInfoInstant(itemID))
+
     return classID == 12
 end
 
@@ -1121,13 +1189,12 @@ function Tracker:SetBossesCollapsed(collapsed)
     self:Layout()
 end
 
-function Tracker:IsRaresCollapsed()
-    return AzerothCompendium:GetConfig("DUNGEONTRACKERRARESCOLLAPSED", false) == true
-end
+function Tracker:GetBossHeaderText(run, bosses, rares)
+    local parts = {}
+    if #bosses > 0 then tinsert(parts, format("%s (%d/%d)", AzerothCompendium:Trans("LID_BOSSES"), self:CountKilled(run, bosses), #bosses)) end
+    if #rares > 0 then tinsert(parts, format("%s (%d/%d)", AzerothCompendium:Trans("LID_DT_RAREBOSSES"), self:CountKilled(run, rares), #rares)) end
 
-function Tracker:SetRaresCollapsed(collapsed)
-    AzerothCompendium:SetConfig("DUNGEONTRACKERRARESCOLLAPSED", collapsed == true)
-    self:Layout()
+    return table.concat(parts, " / ")
 end
 
 function Tracker:IsLootCollapsed()
@@ -1390,7 +1457,7 @@ end
 function Tracker:SyncChromeLevels(frame)
     if frame == nil then return end
     local level = self:GetChromeLevel(frame)
-    for _, child in ipairs({frame.toggle, frame.post, frame.reset, frame.runsButton, frame.headerOverlay, frame.grip}) do
+    for _, child in ipairs({frame.toggle, frame.settingsButton, frame.post, frame.reset, frame.runsButton, frame.headerOverlay, frame.grip}) do
         if child then child:SetFrameLevel(level) end
     end
 end
@@ -1634,9 +1701,11 @@ function Tracker:CreateFrame()
     frame.toggle.icon:SetAllPoints()
     frame.toggle:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD")
     frame.toggle:SetScript("OnClick", function() Tracker:SetCollapsed(not Tracker:IsCollapsed()) end)
+    frame.settingsButton = AzerothCompendium:CreateWidgetSettingsButton(frame, function() Tracker:ToggleSettingsPopover() end)
+    frame.settingsButton:SetPoint("RIGHT", frame.toggle, "LEFT", -4, 0)
     frame.post = CreateFrame("Button", nil, frame)
     frame.post:SetSize(18, 18)
-    frame.post:SetPoint("RIGHT", frame.toggle, "LEFT", -4, 0)
+    frame.post:SetPoint("RIGHT", frame.settingsButton, "LEFT", -2, 0)
     frame.post:SetFrameLevel(frame:GetFrameLevel() + 30)
     frame.post:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIcon-Chat-Up")
     frame.post:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-Chat-Down")
@@ -1737,7 +1806,7 @@ function Tracker:CreateFrame()
     for index, action in ipairs({"start", "pause", "end"}) do
         local button = CreateFrame("Button", nil, frame.controls, "UIPanelButtonTemplate")
         button:SetHeight(22)
-        button:SetScript("OnClick", function() Tracker:ControlRun(action) end)
+        button:SetScript("OnClick", function() Tracker:RequestControl(action) end)
         frame.controls[index] = button
     end
 
@@ -1745,8 +1814,6 @@ function Tracker:CreateFrame()
     ui.AddContentBorder(frame.bosses)
     frame.bossHeader = self:CreateSectionHeader(frame.bosses, function() Tracker:SetBossesCollapsed(not Tracker:IsBossesCollapsed()) end)
     frame.bossLabel = frame.bossHeader.label
-    frame.rareHeader = self:CreateSectionHeader(frame.bosses, function() Tracker:SetRaresCollapsed(not Tracker:IsRaresCollapsed()) end)
-    frame.rareLabel = frame.rareHeader.label
     frame.lootHeader = self:CreateSectionHeader(frame.content, function() Tracker:SetLootCollapsed(not Tracker:IsLootCollapsed()) end)
     frame.lootLabel = frame.lootHeader.label
     frame.lootLabel:SetPoint("RIGHT", frame.lootHeader, "RIGHT", 0, 0)
@@ -1767,10 +1834,35 @@ function Tracker:CreateFrame()
         Tracker:UpdateStats()
     end))
 
+    frame:HookScript("OnShow", function() Tracker:ApplyBackgroundAlpha() end)
+    frame:HookScript("OnHide", function()
+        if Tracker.settingsPopover then Tracker.settingsPopover:Hide() end
+    end)
+
     frame:Hide()
+    self:ApplyBackgroundAlpha()
     AzerothCompendium:OnLanguage(function() Tracker:Refresh() end)
 
     return frame
+end
+
+function Tracker:GetBackgroundAlpha()
+    return AzerothCompendium:GetWidgetAlpha("DUNGEONTRACKERALPHA", 1)
+end
+
+function Tracker:SetBackgroundAlpha(value)
+    AzerothCompendium:SetWidgetAlpha("DUNGEONTRACKERALPHA", value, 1)
+    self:ApplyBackgroundAlpha()
+end
+
+function Tracker:ApplyBackgroundAlpha()
+    AzerothCompendium:ApplyWindowBackgroundAlpha(self.frame, self:GetBackgroundAlpha())
+end
+
+function Tracker:ToggleSettingsPopover()
+    if self.frame == nil or self.frame.settingsButton == nil then return end
+    if self.settingsPopover == nil then self.settingsPopover = AzerothCompendium:CreateAlphaPopover(function() return Tracker:GetBackgroundAlpha() end, function(value) Tracker:SetBackgroundAlpha(value) end, function() return Tracker.frame and Tracker.frame.settingsButton end) end
+    self.settingsPopover.Toggle()
 end
 
 function Tracker:AcquireIcon(index)
@@ -1924,20 +2016,52 @@ end
 
 function Tracker:PlaceIcons(run, list, index, top, width)
     local c = self.config
-    local perRow = max(1, floor(width / c.cellW))
-    for position, entry in ipairs(list) do
-        index = index + 1
-        local icon = self:AcquireIcon(index)
-        local col = (position - 1) % perRow
-        local row = floor((position - 1) / perRow)
-        local inRow = min(perRow, #list - row * perRow)
-        local left = c.panelPad + (width - inRow * c.cellW) / 2
-        icon:ClearAllPoints()
-        icon:SetPoint("CENTER", self.frame.bosses, "TOPLEFT", left + col * c.cellW + c.iconX, top - row * c.cellH - c.iconY)
-        self:UpdateIcon(icon, entry, self:IsKilled(run, entry.boss))
+    local layout = c.iconLayout
+    local lines, line = {}, nil
+    for _, entry in ipairs(list) do
+        local killed = self:IsKilled(run, entry.boss)
+        local style = self.ranks[entry.rank]
+        local wide = style ~= nil and style.dragon ~= nil and not self:IsBossConcealed(entry, killed) and AzerothCompendium:IsBossDragonShown(entry.rank)
+        local cell = c.portrait + layout.gap + (wide and layout.left + layout.right or 0)
+        if line == nil or (line.width > 0 and line.width + cell > width) then
+            line = {
+                items = {},
+                width = 0,
+                height = c.portrait + layout.gap,
+                up = 0
+            }
+
+            tinsert(lines, line)
+        end
+
+        tinsert(line.items, {
+            entry = entry,
+            killed = killed,
+            wide = wide
+        })
+
+        line.width = line.width + cell
+        if wide then
+            line.height = c.portrait + layout.gap + layout.up + layout.down
+            line.up = layout.up
+        end
     end
 
-    return top - ceil(#list / perRow) * c.cellH, index
+    for _, current in ipairs(lines) do
+        local x = c.panelPad + (width - current.width) / 2
+        for _, item in ipairs(current.items) do
+            index = index + 1
+            local icon = self:AcquireIcon(index)
+            icon:ClearAllPoints()
+            icon:SetPoint("CENTER", self.frame.bosses, "TOPLEFT", x + layout.gap / 2 + (item.wide and layout.left or 0) + c.portrait / 2, top - layout.gap / 2 - current.up - c.portrait / 2)
+            self:UpdateIcon(icon, item.entry, item.killed)
+            x = x + c.portrait + layout.gap + (item.wide and layout.left + layout.right or 0)
+        end
+
+        top = top - current.height
+    end
+
+    return top, index
 end
 
 function Tracker:GetItemTexture(link)
@@ -2182,13 +2306,19 @@ function Tracker:Layout()
     frame.bosses:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -c.gap)
     local bosses, rares = self.bossList or {}, self.rareList or {}
     local bossesCollapsed = self:IsBossesCollapsed()
-    local raresCollapsed = self:IsRaresCollapsed()
     local iconWidth = innerWidth - c.panelPad * 2
     local top = -c.panelPad
     local index = 0
     local lastCollapsed = false
-    frame.bossHeader:SetShown(#bosses > 0)
-    if #bosses > 0 then
+    local combined = {}
+    for _, list in ipairs({bosses, rares}) do
+        for _, entry in ipairs(list) do
+            tinsert(combined, entry)
+        end
+    end
+
+    frame.bossHeader:SetShown(#combined > 0)
+    if #combined > 0 then
         AzerothCompendium.Theme:SetCollapseIcon(frame.bossHeader.icon, bossesCollapsed)
         frame.bossHeader:ClearAllPoints()
         frame.bossHeader:SetPoint("TOPLEFT", frame.bosses, "TOPLEFT", c.panelPad + 2, top)
@@ -2197,23 +2327,7 @@ function Tracker:Layout()
         if bossesCollapsed then
             lastCollapsed = true
         else
-            top, index = self:PlaceIcons(run, bosses, index, top, iconWidth)
-            lastCollapsed = false
-        end
-    end
-
-    frame.rareHeader:SetShown(#rares > 0)
-    if #rares > 0 then
-        if #bosses > 0 then top = top - 4 end
-        AzerothCompendium.Theme:SetCollapseIcon(frame.rareHeader.icon, raresCollapsed)
-        frame.rareHeader:ClearAllPoints()
-        frame.rareHeader:SetPoint("TOPLEFT", frame.bosses, "TOPLEFT", c.panelPad + 2, top)
-        frame.rareHeader:SetPoint("TOPRIGHT", frame.bosses, "TOPRIGHT", -c.panelPad, top)
-        top = top - c.label
-        if raresCollapsed then
-            lastCollapsed = true
-        else
-            top, index = self:PlaceIcons(run, rares, index, top, iconWidth)
+            top, index = self:PlaceIcons(run, combined, index, top, iconWidth)
             lastCollapsed = false
         end
     end
@@ -2285,8 +2399,7 @@ function Tracker:Refresh()
     frame.statColumns[2].label:SetText(AzerothCompendium:Trans(showXP and "LID_DT_MOBXP" or "LID_REPUTATION"))
     frame.statColumns[3].label:SetText(AzerothCompendium:Trans("LID_LOOT"))
     self.bossList, self.rareList = self:GetBosses(run)
-    frame.bossLabel:SetText(format("%s (%d/%d)", AzerothCompendium:Trans("LID_BOSSES"), self:CountKilled(run, self.bossList), #self.bossList))
-    frame.rareLabel:SetText(format("%s (%d/%d)", AzerothCompendium:Trans("LID_DT_RARES"), self:CountKilled(run, self.rareList), #self.rareList))
+    frame.bossLabel:SetText(self:GetBossHeaderText(run, self.bossList, self.rareList))
     local loot, total = self:GetFilteredLoot(run)
     frame.lootLabel:SetText(format("%s (%d)", AzerothCompendium:Trans("LID_LOOT"), #loot))
     frame.lootEmpty:SetText(AzerothCompendium:Trans(total == 0 and "LID_DT_NOLOOT" or "LID_DT_NOLOOTFILTERED"))

@@ -2031,131 +2031,14 @@ end
 
 function Widget:CreateSettingsPopover()
     if self.settingsPopover then return self.settingsPopover end
-    local pop = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    pop:SetSize(220, 74)
-    pop:SetFrameStrata("DIALOG")
-    pop:SetClampedToScreen(true)
-    pop:EnableMouse(true)
-    if pop.SetBackdrop then
-        pop:SetBackdrop({
-            bgFile = "Interface\\Buttons\\WHITE8X8",
-            edgeFile = "Interface\\Buttons\\WHITE8X8",
-            edgeSize = 1,
-        })
-        pop:SetBackdropColor(0.08, 0.09, 0.11, 0.96)
-        pop:SetBackdropBorderColor(0.32, 0.34, 0.38, 1)
-    else
-        local bg = pop:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(0.08, 0.09, 0.11, 0.96)
-    end
+    self.settingsPopover = AzerothCompendium:CreateAlphaPopover(function() return Widget:GetBackgroundAlpha() end, function(value) Widget:SetBackgroundAlpha(value) end, function() return Widget.frame and Widget.frame.settingsButton end)
 
-    pop.label = pop:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    pop.label:SetPoint("TOPLEFT", pop, "TOPLEFT", 12, -12)
-    pop.label:SetJustifyH("LEFT")
-    pop.valueText = pop:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    pop.valueText:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -12, -12)
-    pop.valueText:SetJustifyH("RIGHT")
-    local function UpdateValueText(pct)
-        pop.valueText:SetText(format("%d%%", floor(pct + 0.5)))
-    end
-
-    local ok, slider = pcall(CreateFrame, "Frame", nil, pop, "MinimalSliderWithSteppersTemplate")
-    if ok and slider and type(slider.Init) == "function" and type(slider.RegisterCallback) == "function" and slider.Slider then
-        slider:SetPoint("TOPLEFT", pop, "TOPLEFT", 10, -34)
-        slider:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -10, -34)
-        slider:SetHeight(24)
-        slider:Init(floor(self:GetBackgroundAlpha() * 100 + 0.5), 0, 100, 100, {})
-        slider:RegisterCallback("OnValueChanged", function(_, value)
-            if pop.updating then return end
-            UpdateValueText(value)
-            Widget:SetBackgroundAlpha(value / 100)
-        end, pop)
-
-        slider:EnableMouseWheel(true)
-        slider:SetScript("OnMouseWheel", function(sel, delta)
-            local cur = sel.Slider:GetValue() or 0
-            sel.Slider:SetValue(min(100, max(0, cur + delta * 5)))
-        end)
-
-        pop.slider = slider
-        pop.SetSliderPercent = function(pct)
-            pop.updating = true
-            if slider.SetValue then
-                slider:SetValue(pct)
-            elseif slider.Slider then
-                slider.Slider:SetValue(pct)
-            end
-
-            UpdateValueText(pct)
-            pop.updating = nil
-        end
-    else
-        local fallback = CreateFrame("Slider", nil, pop, AzerothCompendium:CheckTemplates("OptionsSliderTemplate") and "OptionsSliderTemplate" or nil)
-        fallback:SetPoint("TOPLEFT", pop, "TOPLEFT", 14, -40)
-        fallback:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -14, -40)
-        fallback:SetHeight(18)
-        fallback:SetOrientation("HORIZONTAL")
-        fallback:SetMinMaxValues(0, 100)
-        fallback:SetValueStep(1)
-        if fallback.SetObeyStepOnDrag then fallback:SetObeyStepOnDrag(true) end
-        if fallback.Low then fallback.Low:SetText("") end
-        if fallback.High then fallback.High:SetText("") end
-        if fallback.Text then fallback.Text:SetText("") end
-        fallback:SetScript("OnValueChanged", function(_, value)
-            if pop.updating then return end
-            UpdateValueText(value)
-            Widget:SetBackgroundAlpha(value / 100)
-        end)
-
-        pop.slider = fallback
-        pop.SetSliderPercent = function(pct)
-            pop.updating = true
-            fallback:SetValue(pct)
-            UpdateValueText(pct)
-            pop.updating = nil
-        end
-    end
-
-    pop:SetScript("OnEvent", function(sel, event, button)
-        if event == "GLOBAL_MOUSE_DOWN" and button == "LeftButton" and sel:IsShown() then
-            if sel:IsMouseOver() then return end
-            if Widget.frame and Widget.frame.settingsButton and Widget.frame.settingsButton:IsMouseOver() then return end
-            sel:Hide()
-        end
-    end)
-
-    pop:SetScript("OnShow", function(sel)
-        pcall(sel.RegisterEvent, sel, "GLOBAL_MOUSE_DOWN")
-    end)
-
-    pop:SetScript("OnHide", function(sel)
-        pcall(sel.UnregisterEvent, sel, "GLOBAL_MOUSE_DOWN")
-    end)
-
-    pop:Hide()
-    pop.acoTheme = {}
-    if AzerothCompendium.Theme and AzerothCompendium.Theme.RegisterRoot then AzerothCompendium.Theme:RegisterRoot(pop) end
-    self.settingsPopover = pop
-
-    return pop
+    return self.settingsPopover
 end
 
 function Widget:ToggleSettingsPopover()
-    local frame = self.frame
-    if frame == nil or frame.settingsButton == nil then return end
-    local pop = self:CreateSettingsPopover()
-    if pop:IsShown() then
-        pop:Hide()
-
-        return
-    end
-
-    pop.label:SetText(AzerothCompendium:Trans("LID_QW_BGALPHA"))
-    pop.SetSliderPercent(floor(self:GetBackgroundAlpha() * 100 + 0.5))
-    pop:ClearAllPoints()
-    pop:SetPoint("TOPRIGHT", frame.settingsButton, "BOTTOMRIGHT", 0, -6)
-    pop:Show()
+    if self.frame == nil or self.frame.settingsButton == nil then return end
+    self:CreateSettingsPopover().Toggle()
 end
 
 function Widget:BuildDropdownEntries()

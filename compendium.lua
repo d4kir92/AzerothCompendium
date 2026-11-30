@@ -5272,6 +5272,239 @@ function AzerothCompendium:ApplyWidgetLayer(frame, layer)
     frame:SetFrameLevel(200 + index * 100)
 end
 
+function AzerothCompendium:GetWidgetAlpha(key, default)
+    local value = tonumber(self:GetConfig(key, default))
+    if value == nil then return default end
+
+    return min(1, max(0, value))
+end
+
+function AzerothCompendium:SetWidgetAlpha(key, value, default)
+    value = tonumber(value) or default
+    value = floor(min(1, max(0, value)) * 100 + 0.5) / 100
+    self:SetConfig(key, value)
+
+    return value
+end
+
+function AzerothCompendium:FadeThemedRegion(owner, region, alpha)
+    if region == nil or region.SetAlpha == nil then return end
+    local record = owner.acoTheme
+    local base = record and record.alpha and record.alpha[region]
+    if base ~= nil then
+        region:SetAlpha(self.Theme:IsModern() and 0 or base * alpha)
+    else
+        region:SetAlpha(alpha)
+    end
+end
+
+function AzerothCompendium:FadePanelBackgrounds(frame, alpha, depth)
+    if depth > 6 then return end
+    if frame.contentBackground then
+        self:FadeThemedRegion(frame, frame.contentBackground, alpha)
+        if frame.border and frame.border.GetObjectType and frame.border:GetObjectType() == "Texture" then self:FadeThemedRegion(frame, frame.border, alpha) end
+        local record = frame.acoTheme
+        for _, piece in ipairs(record and record.show or {}) do
+            if piece.GetDrawLayer and piece:GetDrawLayer() == "BACKGROUND" then piece:SetAlpha(alpha) end
+        end
+    end
+
+    for _, child in ipairs({frame:GetChildren()}) do
+        self:FadePanelBackgrounds(child, alpha, depth + 1)
+    end
+end
+
+function AzerothCompendium:ApplyWindowBackgroundAlpha(frame, alpha, textures)
+    if frame == nil then return end
+    frame.acoBgAlpha = alpha
+    frame.acoBgTextures = textures
+    if self.FadedWindows == nil then
+        self.FadedWindows = {}
+        if hooksecurefunc and self.Theme and self.Theme.Refresh then
+            hooksecurefunc(self.Theme, "Refresh", function()
+                for faded in pairs(AzerothCompendium.FadedWindows) do
+                    AzerothCompendium:ApplyWindowBackgroundAlpha(faded, faded.acoBgAlpha, faded.acoBgTextures)
+                end
+            end)
+        end
+    end
+
+    self.FadedWindows[frame] = true
+    if frame.SetIgnoreParentAlpha then
+        frame:SetAlpha(alpha)
+        for _, child in ipairs({frame:GetChildren()}) do
+            if child ~= frame.NineSlice and child.SetIgnoreParentAlpha then child:SetIgnoreParentAlpha(true) end
+        end
+
+        for _, region in ipairs({frame:GetRegions()}) do
+            if region.SetIgnoreParentAlpha then
+                local layer = region.GetDrawLayer and region:GetDrawLayer()
+                local chrome = region:GetObjectType() == "Texture" and (layer == "BACKGROUND" or layer == "BORDER")
+                region:SetIgnoreParentAlpha(not chrome)
+            end
+        end
+    else
+        if frame.NineSlice then frame.NineSlice:SetAlpha(alpha) end
+        self:FadeThemedRegion(frame, frame.Bg, alpha)
+    end
+
+    self:FadePanelBackgrounds(frame, alpha, 0)
+    for _, texture in ipairs(textures or {}) do
+        texture:SetAlpha(alpha)
+    end
+end
+
+function AzerothCompendium:CreateWidgetSettingsButton(frame, onClick)
+    local button = CreateFrame("Button", nil, frame)
+    button:SetSize(16, 16)
+    button:SetFrameLevel(frame:GetFrameLevel() + 30)
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetAllPoints()
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("QuestLog-icon-setting") then
+        button.icon:SetAtlas("QuestLog-icon-setting")
+    else
+        button.icon:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+    end
+
+    button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    button:SetScript("OnClick", onClick)
+    button:SetScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:Trans("LID_SETTINGS"))
+        GameTooltip:Show()
+    end)
+
+    button:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+
+    return button
+end
+
+function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor)
+    local pop = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    pop:SetSize(220, 74)
+    pop:SetFrameStrata("DIALOG")
+    pop:SetClampedToScreen(true)
+    pop:EnableMouse(true)
+    if pop.SetBackdrop then
+        pop:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Buttons\\WHITE8X8",
+            edgeSize = 1,
+        })
+        pop:SetBackdropColor(0.08, 0.09, 0.11, 0.96)
+        pop:SetBackdropBorderColor(0.32, 0.34, 0.38, 1)
+    else
+        local bg = pop:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.08, 0.09, 0.11, 0.96)
+    end
+
+    pop.label = pop:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    pop.label:SetPoint("TOPLEFT", pop, "TOPLEFT", 12, -12)
+    pop.label:SetJustifyH("LEFT")
+    pop.valueText = pop:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    pop.valueText:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -12, -12)
+    pop.valueText:SetJustifyH("RIGHT")
+    local function UpdateValueText(pct)
+        pop.valueText:SetText(format("%d%%", floor(pct + 0.5)))
+    end
+
+    local ok, slider = pcall(CreateFrame, "Frame", nil, pop, "MinimalSliderWithSteppersTemplate")
+    if ok and slider and type(slider.Init) == "function" and type(slider.RegisterCallback) == "function" and slider.Slider then
+        slider:SetPoint("TOPLEFT", pop, "TOPLEFT", 10, -34)
+        slider:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -10, -34)
+        slider:SetHeight(24)
+        slider:Init(floor(getAlpha() * 100 + 0.5), 0, 100, 100, {})
+        slider:RegisterCallback("OnValueChanged", function(_, value)
+            if pop.updating then return end
+            UpdateValueText(value)
+            setAlpha(value / 100)
+        end, pop)
+
+        slider:EnableMouseWheel(true)
+        slider:SetScript("OnMouseWheel", function(sel, delta)
+            local cur = sel.Slider:GetValue() or 0
+            sel.Slider:SetValue(min(100, max(0, cur + delta * 5)))
+        end)
+
+        pop.SetSliderPercent = function(pct)
+            pop.updating = true
+            if slider.SetValue then
+                slider:SetValue(pct)
+            elseif slider.Slider then
+                slider.Slider:SetValue(pct)
+            end
+
+            UpdateValueText(pct)
+            pop.updating = nil
+        end
+    else
+        slider = CreateFrame("Slider", nil, pop, self:CheckTemplates("OptionsSliderTemplate") and "OptionsSliderTemplate" or nil)
+        slider:SetPoint("TOPLEFT", pop, "TOPLEFT", 14, -40)
+        slider:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -14, -40)
+        slider:SetHeight(18)
+        slider:SetOrientation("HORIZONTAL")
+        slider:SetMinMaxValues(0, 100)
+        slider:SetValueStep(1)
+        if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+        if slider.Low then slider.Low:SetText("") end
+        if slider.High then slider.High:SetText("") end
+        if slider.Text then slider.Text:SetText("") end
+        slider:SetScript("OnValueChanged", function(_, value)
+            if pop.updating then return end
+            UpdateValueText(value)
+            setAlpha(value / 100)
+        end)
+
+        pop.SetSliderPercent = function(pct)
+            pop.updating = true
+            slider:SetValue(pct)
+            UpdateValueText(pct)
+            pop.updating = nil
+        end
+    end
+
+    pop.slider = slider
+    pop:SetScript("OnEvent", function(sel, event, button)
+        if event == "GLOBAL_MOUSE_DOWN" and button == "LeftButton" and sel:IsShown() then
+            if sel:IsMouseOver() then return end
+            local anchor = getAnchor()
+            if anchor and anchor:IsMouseOver() then return end
+            sel:Hide()
+        end
+    end)
+
+    pop:SetScript("OnShow", function(sel)
+        pcall(sel.RegisterEvent, sel, "GLOBAL_MOUSE_DOWN")
+    end)
+
+    pop:SetScript("OnHide", function(sel)
+        pcall(sel.UnregisterEvent, sel, "GLOBAL_MOUSE_DOWN")
+    end)
+
+    pop.Toggle = function()
+        local anchor = getAnchor()
+        if anchor == nil then return end
+        if pop:IsShown() then
+            pop:Hide()
+
+            return
+        end
+
+        pop.label:SetText(AzerothCompendium:Trans("LID_QW_BGALPHA"))
+        pop.SetSliderPercent(floor(getAlpha() * 100 + 0.5))
+        pop:ClearAllPoints()
+        pop:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -6)
+        pop:Show()
+    end
+
+    pop:Hide()
+    pop.acoTheme = {}
+    if self.Theme and self.Theme.RegisterRoot then self.Theme:RegisterRoot(pop) end
+
+    return pop
+end
+
 AzerothCompendium.SharedUI = {
     CreateScroller = CreateScroller,
     AddContentBorder = AddContentBorder,

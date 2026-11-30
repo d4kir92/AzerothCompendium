@@ -552,16 +552,31 @@ function MapWidget:CreateFrame()
 
     frame:SetScale(AzerothCompendium:GetConfig("DUNGEONMAPWIDGETSCALE", 1) or 1)
     if frame.CloseButton then frame.CloseButton:SetScript("OnClick", function() self:Close() end) end
+    frame.settingsButton = AzerothCompendium:CreateWidgetSettingsButton(frame, function() self:ToggleSettingsPopover() end)
+    if frame.CloseButton then
+        frame.settingsButton:SetPoint("RIGHT", frame.CloseButton, "LEFT", -2, 0)
+        frame.settingsButton:SetFrameLevel(max(frame.settingsButton:GetFrameLevel(), frame.CloseButton:GetFrameLevel() + 2))
+    else
+        frame.settingsButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -30, -4)
+    end
+
     local dropdown = self:CreateDungeonDropdown(frame)
-    dropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", c.side, -c.top)
-    dropdown:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -c.side, -c.top)
-    dropdown:SetFrameLevel(max(frame:GetFrameLevel() + 10, frame.NineSlice and frame.NineSlice:GetFrameLevel() + 2 or 0))
+    dropdown:SetHeight(c.dropdownH)
+    if frame.titleText then
+        frame.titleText:SetAlpha(0)
+        dropdown:SetPoint("LEFT", frame.titleText, "LEFT", -2, 0)
+    else
+        dropdown:SetPoint("TOPLEFT", frame, "TOPLEFT", 60, -2)
+    end
+
+    dropdown:SetWidth(120)
+    dropdown:SetFrameLevel(max(frame:GetFrameLevel() + 10, frame.NineSlice and frame.NineSlice:GetFrameLevel() + 2 or 0, frame.CloseButton and frame.CloseButton:GetFrameLevel() + 1 or 0))
     frame.dropdown = dropdown
     local viewport = CreateFrame("Frame", nil, frame)
     viewport:SetClipsChildren(true)
     viewport:EnableMouse(true)
     viewport:EnableMouseWheel(true)
-    viewport:SetPoint("TOPLEFT", frame, "TOPLEFT", c.side, -(c.top + c.dropdownH + c.dropdownGap))
+    viewport:SetPoint("TOPLEFT", frame, "TOPLEFT", c.side, -c.top)
     viewport:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -c.side, c.bottom)
     viewport.bg = viewport:CreateTexture(nil, "BACKGROUND")
     viewport.bg:SetAllPoints(viewport)
@@ -633,7 +648,9 @@ function MapWidget:CreateFrame()
         self:UpdatePlayerArrow()
     end))
 
+    frame:HookScript("OnShow", function() self:ApplyBackgroundAlpha() end)
     frame:HookScript("OnHide", function()
+        if self.settingsPopover then self.settingsPopover:Hide() end
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget") end
         if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(self.groupLayer) end
     end)
@@ -683,14 +700,72 @@ function MapWidget:CreateFrame()
     frame.grip = grip
     grip:SetFrameLevel(max(frame:GetFrameLevel() + 10, frame.NineSlice and frame.NineSlice:GetFrameLevel() + 2 or 0))
     frame:SetScript("OnSizeChanged", function()
+        self:FitDropdown()
         self:LayoutArt()
         if frame.levelPanel ~= nil and frame.levelPanel:IsShown() then frame.levelPanel:Layout() end
     end)
 
     self.frame = frame
     self:RestorePosition()
+    self:ApplyBackgroundAlpha()
 
     return frame
+end
+
+function MapWidget:GetBackgroundAlpha()
+    return AzerothCompendium:GetWidgetAlpha("DUNGEONMAPWIDGETALPHA", 1)
+end
+
+function MapWidget:SetBackgroundAlpha(value)
+    AzerothCompendium:SetWidgetAlpha("DUNGEONMAPWIDGETALPHA", value, 1)
+    self:ApplyBackgroundAlpha()
+end
+
+function MapWidget:ApplyBackgroundAlpha()
+    local frame = self.frame
+    if frame == nil then return end
+    AzerothCompendium:ApplyWindowBackgroundAlpha(frame, self:GetBackgroundAlpha(), {frame.viewport and frame.viewport.bg})
+    if frame.titleText then frame.titleText:SetAlpha(0) end
+end
+
+function MapWidget:ToggleSettingsPopover()
+    if self.frame == nil or self.frame.settingsButton == nil then return end
+    if self.settingsPopover == nil then self.settingsPopover = AzerothCompendium:CreateAlphaPopover(function() return MapWidget:GetBackgroundAlpha() end, function(value) MapWidget:SetBackgroundAlpha(value) end, function() return MapWidget.frame and MapWidget.frame.settingsButton end) end
+    self.settingsPopover.Toggle()
+end
+
+function MapWidget:SetDropdownLabel(text)
+    local frame = self.frame
+    if frame == nil or frame.dropdown == nil then return end
+    self.dropdownLabel = text
+    AzerothCompendium:SetDropdownText(frame.dropdown, text)
+    self:FitDropdown()
+end
+
+function MapWidget:FitDropdown()
+    local frame = self.frame
+    local dropdown = frame and frame.dropdown
+    if dropdown == nil then return end
+    if frame.dropdownMeasure == nil then
+        frame.dropdownMeasure = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        frame.dropdownMeasure:Hide()
+    end
+
+    local source = dropdown.Text or (dropdown.GetFontString and dropdown:GetFontString())
+    local fontObject = source and source.GetFontObject and source:GetFontObject()
+    local fontFile, fontSize, fontFlags = nil, nil, nil
+    if source then fontFile, fontSize, fontFlags = source:GetFont() end
+    if fontObject then
+        frame.dropdownMeasure:SetFontObject(fontObject)
+    elseif type(fontFile) == "string" and type(fontSize) == "number" and fontSize > 0 then
+        frame.dropdownMeasure:SetFont(fontFile, fontSize, fontFlags or "")
+    end
+    frame.dropdownMeasure:SetText(self.dropdownLabel or "")
+    local padding = dropdown.Text and 40 or 24
+    local wanted = ceil(frame.dropdownMeasure:GetStringWidth() + padding)
+    local left, limit = dropdown:GetLeft(), frame.settingsButton and frame.settingsButton:GetLeft()
+    local available = (left and limit) and (limit - left - 6) or (frame:GetWidth() - 110)
+    dropdown:SetWidth(max(60, min(wanted, available)))
 end
 
 function MapWidget:Refresh()
@@ -699,7 +774,7 @@ function MapWidget:Refresh()
     local levels = self.levels
     if levels == nil or #levels == 0 then
         if frame.titleText then frame.titleText:SetText(AzerothCompendium:Trans("LID_DUNGEONMAPWIDGET")) end
-        if frame.dropdown then AzerothCompendium:SetDropdownText(frame.dropdown, AzerothCompendium:Trans("LID_QW_SELECTDUNGEON")) end
+        self:SetDropdownLabel(AzerothCompendium:Trans("LID_QW_SELECTDUNGEON"))
         frame.levelPanel:Hide()
         frame.art:Hide()
         if self.pinSet ~= nil then self.pinSet:Hide() end
@@ -715,7 +790,7 @@ function MapWidget:Refresh()
     local info = levels[index]
     local title = self.instanceName or (info.inst and AzerothCompendium:GetInstanceName(info.inst)) or AzerothCompendium:Trans("LID_DUNGEONMAPWIDGET")
     if frame.titleText then frame.titleText:SetText(AzerothCompendium:Trans("LID_DUNGEONMAPWIDGET")) end
-    if frame.dropdown then AzerothCompendium:SetDropdownText(frame.dropdown, title) end
+    self:SetDropdownLabel(title)
     if #levels > 1 then
         frame.levelPanel:Refresh(levels, index)
         frame.levelPanel:Show()
