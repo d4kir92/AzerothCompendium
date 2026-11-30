@@ -181,6 +181,8 @@ AzerothCompendium:AddTrans("enUS", "LID_MAPCENTERMEMBER", "Click: center on map"
 AzerothCompendium:AddTrans("enUS", "LID_MAPFOLLOWMEMBER", "Right-click: keep centered")
 AzerothCompendium:AddTrans("enUS", "LID_MAPICONS", "Map icons")
 AzerothCompendium:AddTrans("enUS", "LID_MAPLEVELS", "Floors")
+AzerothCompendium:AddTrans("enUS", "LID_MAPLEVELSPIN", "Pin floors to the map")
+AzerothCompendium:AddTrans("enUS", "LID_MAPLEVELSTOHEADER", "Move to the header")
 AzerothCompendium:AddTrans("enUS", "LID_MAPNOPOSITION", "No position: this player does not use Azeroth Compendium or MapUtils.")
 AzerothCompendium:AddTrans("enUS", "LID_MAPPINBOSSHINT", "Click: show boss")
 AzerothCompendium:AddTrans("enUS", "LID_MAPPINLEVELHINT", "Click: show this map level")

@@ -181,6 +181,8 @@ AzerothCompendium:AddTrans("ptBR", "LID_MAPCENTERMEMBER", "Clique: centralizar n
 AzerothCompendium:AddTrans("ptBR", "LID_MAPFOLLOWMEMBER", "Clique direito: manter centralizado")
 AzerothCompendium:AddTrans("ptBR", "LID_MAPICONS", "Ícones do mapa")
 AzerothCompendium:AddTrans("ptBR", "LID_MAPLEVELS", "Andares")
+AzerothCompendium:AddTrans("ptBR", "LID_MAPLEVELSPIN", "Fixar andares no mapa")
+AzerothCompendium:AddTrans("ptBR", "LID_MAPLEVELSTOHEADER", "Mover para o cabeçalho")
 AzerothCompendium:AddTrans("ptBR", "LID_MAPNOPOSITION", "Sem posição: este jogador não usa Azeroth Compendium nem MapUtils.")
 AzerothCompendium:AddTrans("ptBR", "LID_MAPPINBOSSHINT", "Clique: mostrar chefe")
 AzerothCompendium:AddTrans("ptBR", "LID_MAPPINLEVELHINT", "Clique: mostrar este nível do mapa")

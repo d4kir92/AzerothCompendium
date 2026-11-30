@@ -527,6 +527,79 @@ function MapWidget:CreateDungeonDropdown(parent)
     return dropdown
 end
 
+function MapWidget:GetLevelLabel(levels, level)
+    if level == nil then return "" end
+    local wm = AzerothCompendium.WorldMap
+
+    return wm and wm.GetLabel and wm.GetLabel(levels, level) or level.name or ""
+end
+
+function MapWidget:IsLevelsPinned()
+    return AzerothCompendium:GetConfig("DUNGEONMAPWIDGETLEVELPINNED", false) == true
+end
+
+function MapWidget:SetLevelsPinned(pinned)
+    AzerothCompendium:SetConfig("DUNGEONMAPWIDGETLEVELPINNED", pinned == true)
+    AzerothCompendium:HideGameTooltip()
+    self:Refresh()
+end
+
+function MapWidget:BuildLevelEntries()
+    local levels = self.levels or {}
+    local entries = {}
+    for index, level in ipairs(levels) do
+        tinsert(entries, {
+            text = self:GetLevelLabel(levels, level),
+            checked = function() return MapWidget.levelIndex == index end,
+            func = function() MapWidget:SelectLevel(index) end,
+        })
+    end
+
+    tinsert(entries, {
+        divider = true,
+    })
+
+    tinsert(entries, {
+        text = AzerothCompendium:Trans("LID_MAPLEVELSPIN"),
+        func = function() MapWidget:SetLevelsPinned(true) end,
+    })
+
+    return entries
+end
+
+function MapWidget:CreateLevelDropdown(parent)
+    local modern = AzerothCompendium:CheckTemplates("WowStyle1DropdownTemplate")
+    local dropdown = CreateFrame(modern and "DropdownButton" or "Button", nil, parent, modern and "WowStyle1DropdownTemplate" or "UIPanelButtonTemplate")
+    dropdown:SetHeight(self.config.dropdownH)
+    if modern and dropdown.SetupMenu then
+        dropdown:SetupMenu(function(_, root)
+            if root.SetScrollMode then root:SetScrollMode(320) end
+            for _, entry in ipairs(MapWidget:BuildLevelEntries()) do
+                if entry.divider then
+                    root:CreateDivider()
+                elseif entry.checked ~= nil then
+                    root:CreateRadio(entry.text, entry.checked, entry.func)
+                else
+                    root:CreateButton(entry.text, entry.func)
+                end
+            end
+        end)
+    else
+        dropdown:SetScript("OnClick", function(sel) AzerothCompendium:ShowContextMenu(sel, MapWidget:BuildLevelEntries()) end)
+    end
+
+    dropdown:HookScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(AzerothCompendium:Trans("LID_MAPLEVELS"), 1, 0.82, 0)
+        if MapWidget.levelLabel then GameTooltip:AddLine(MapWidget.levelLabel, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+
+    dropdown:HookScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+
+    return dropdown
+end
+
 function MapWidget:CreateFrame()
     if self.frame ~= nil then return self.frame end
     local c = self.config
@@ -575,6 +648,12 @@ function MapWidget:CreateFrame()
     dropdown:SetWidth(120)
     dropdown:SetFrameLevel(max(frame:GetFrameLevel() + 10, frame.NineSlice and frame.NineSlice:GetFrameLevel() + 2 or 0, frame.CloseButton and frame.CloseButton:GetFrameLevel() + 1 or 0))
     frame.dropdown = dropdown
+    local levelDropdown = self:CreateLevelDropdown(frame)
+    levelDropdown:SetPoint("RIGHT", frame.settingsButton, "LEFT", -4, 0)
+    levelDropdown:SetWidth(90)
+    levelDropdown:SetFrameLevel(dropdown:GetFrameLevel())
+    levelDropdown:Hide()
+    frame.levelDropdown = levelDropdown
     local viewport = CreateFrame("Frame", nil, frame)
     viewport:SetClipsChildren(true)
     viewport:EnableMouse(true)
@@ -588,12 +667,10 @@ function MapWidget:CreateFrame()
     art:SetPoint("CENTER", viewport, "CENTER", 0, 0)
     frame.levelPanel = AzerothCompendium:CreateInstanceLevelPanel(viewport, {
         ["getTitle"] = function() return AzerothCompendium:Trans("LID_MAPLEVELS") end,
-        ["getLabel"] = function(levels, level)
-            local wm = AzerothCompendium.WorldMap
-
-            return wm and wm.GetLabel and wm.GetLabel(levels, level) or level.name or ""
-        end,
+        ["getLabel"] = function(levels, level) return self:GetLevelLabel(levels, level) end,
         ["onSelect"] = function(index) self:SelectLevel(index) end,
+        ["onSwitchToNav"] = function() self:SetLevelsPinned(false) end,
+        ["getSwitchToNavTooltip"] = function() return AzerothCompendium:Trans("LID_MAPLEVELSTOHEADER") end,
         ["getPos"] = function() return AzerothCompendium:GetConfig("DUNGEONMAPWIDGETLEVELPOS", nil) end,
         ["setPos"] = function(pos) AzerothCompendium:SetConfig("DUNGEONMAPWIDGETLEVELPOS", pos) end,
         ["getCollapsed"] = function() return AzerothCompendium:GetConfig("DUNGEONMAPWIDGETLEVELCOLLAPSED", false) end,
@@ -968,10 +1045,15 @@ function MapWidget:SetDropdownLabel(text)
     if C_Timer and C_Timer.After then C_Timer.After(0, function() MapWidget:FitDropdown() end) end
 end
 
-function MapWidget:FitDropdown()
+function MapWidget:SetLevelDropdownLabel(text)
     local frame = self.frame
-    local dropdown = frame and frame.dropdown
-    if dropdown == nil then return end
+    if frame == nil or frame.levelDropdown == nil then return end
+    self.levelDropdownLabel = text
+    AzerothCompendium:SetDropdownText(frame.levelDropdown, text)
+end
+
+function MapWidget:MeasureDropdownText(dropdown, fallback)
+    local frame = self.frame
     if frame.dropdownMeasure == nil then
         frame.dropdownMeasure = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         frame.dropdownMeasure:Hide()
@@ -987,12 +1069,28 @@ function MapWidget:FitDropdown()
         frame.dropdownMeasure:SetFont(fontFile, fontSize, fontFlags or "")
     end
     local shown = source and source.GetText and source:GetText()
-    if IsSecret(shown) or type(shown) ~= "string" or shown == "" then shown = self.dropdownLabel or "" end
+    if IsSecret(shown) or type(shown) ~= "string" or shown == "" then shown = fallback or "" end
     frame.dropdownMeasure:SetText(shown)
     local textWidth = frame.dropdownMeasure.GetUnboundedStringWidth and frame.dropdownMeasure:GetUnboundedStringWidth() or frame.dropdownMeasure:GetStringWidth()
     local padding = dropdown.Text and 44 or 24
-    local wanted = ceil(textWidth + padding)
-    local left, limit = dropdown:GetLeft(), frame.settingsButton and frame.settingsButton:GetLeft()
+
+    return ceil(textWidth + padding)
+end
+
+function MapWidget:FitDropdown()
+    local frame = self.frame
+    local dropdown = frame and frame.dropdown
+    if dropdown == nil then return end
+    local levelDropdown = frame.levelDropdown
+    local limitFrame = frame.settingsButton
+    if levelDropdown ~= nil and levelDropdown:IsShown() then
+        local cap = max(70, floor((frame:GetWidth() or 0) * 0.4))
+        levelDropdown:SetWidth(max(70, min(self:MeasureDropdownText(levelDropdown, self.levelDropdownLabel), cap)))
+        limitFrame = levelDropdown
+    end
+
+    local wanted = self:MeasureDropdownText(dropdown, self.dropdownLabel)
+    local left, limit = dropdown:GetLeft(), limitFrame and limitFrame:GetLeft()
     local available = (left and limit) and (limit - left - 6) or (frame:GetWidth() - 110)
     dropdown:SetWidth(max(60, min(wanted, available)))
 end
@@ -1003,6 +1101,8 @@ function MapWidget:Refresh()
     local levels = self.levels
     if levels == nil or #levels == 0 then
         if frame.titleText then frame.titleText:SetText(AzerothCompendium:Trans("LID_DUNGEONMAPWIDGET")) end
+        frame.levelDropdown:Hide()
+        self.levelLabel = nil
         self:SetDropdownLabel(AzerothCompendium:Trans("LID_QW_SELECTDUNGEON"))
         frame.levelPanel:Hide()
         frame.art:Hide()
@@ -1019,8 +1119,18 @@ function MapWidget:Refresh()
     local info = levels[index]
     local title = self.instanceName or (info.inst and AzerothCompendium:GetInstanceName(info.inst)) or AzerothCompendium:Trans("LID_DUNGEONMAPWIDGET")
     if frame.titleText then frame.titleText:SetText(AzerothCompendium:Trans("LID_DUNGEONMAPWIDGET")) end
+    local multi = #levels > 1
+    local pinned = multi and self:IsLevelsPinned()
+    self.levelLabel = multi and self:GetLevelLabel(levels, info) or nil
+    if multi and not pinned then
+        self:SetLevelDropdownLabel(info.name or self.levelLabel)
+        frame.levelDropdown:Show()
+    else
+        frame.levelDropdown:Hide()
+    end
+
     self:SetDropdownLabel(title)
-    if #levels > 1 then
+    if pinned then
         frame.levelPanel:Refresh(levels, index)
         frame.levelPanel:Show()
     else

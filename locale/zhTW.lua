@@ -181,6 +181,8 @@ AzerothCompendium:AddTrans("zhTW", "LID_MAPCENTERMEMBER", "點擊：在地圖上
 AzerothCompendium:AddTrans("zhTW", "LID_MAPFOLLOWMEMBER", "右鍵：保持置中")
 AzerothCompendium:AddTrans("zhTW", "LID_MAPICONS", "地圖圖示")
 AzerothCompendium:AddTrans("zhTW", "LID_MAPLEVELS", "樓層")
+AzerothCompendium:AddTrans("zhTW", "LID_MAPLEVELSPIN", "將樓層固定在地圖上")
+AzerothCompendium:AddTrans("zhTW", "LID_MAPLEVELSTOHEADER", "移至標題列")
 AzerothCompendium:AddTrans("zhTW", "LID_MAPNOPOSITION", "無位置：該玩家未使用 Azeroth Compendium 或 MapUtils。")
 AzerothCompendium:AddTrans("zhTW", "LID_MAPPINBOSSHINT", "點擊：顯示首領")
 AzerothCompendium:AddTrans("zhTW", "LID_MAPPINLEVELHINT", "點擊：顯示此地圖層")

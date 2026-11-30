@@ -181,6 +181,8 @@ AzerothCompendium:AddTrans("ruRU", "LID_MAPCENTERMEMBER", "Клик: центр�
 AzerothCompendium:AddTrans("ruRU", "LID_MAPFOLLOWMEMBER", "ПКМ: держать по центру")
 AzerothCompendium:AddTrans("ruRU", "LID_MAPICONS", "Значки на карте")
 AzerothCompendium:AddTrans("ruRU", "LID_MAPLEVELS", "Этажи")
+AzerothCompendium:AddTrans("ruRU", "LID_MAPLEVELSPIN", "Закрепить этажи на карте")
+AzerothCompendium:AddTrans("ruRU", "LID_MAPLEVELSTOHEADER", "Переместить в заголовок")
 AzerothCompendium:AddTrans("ruRU", "LID_MAPNOPOSITION", "Нет позиции: этот игрок не использует Azeroth Compendium или MapUtils.")
 AzerothCompendium:AddTrans("ruRU", "LID_MAPPINBOSSHINT", "Клик: показать босса")
 AzerothCompendium:AddTrans("ruRU", "LID_MAPPINLEVELHINT", "Клик: показать этот уровень карты")

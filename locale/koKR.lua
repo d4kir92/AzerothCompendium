@@ -181,6 +181,8 @@ AzerothCompendium:AddTrans("koKR", "LID_MAPCENTERMEMBER", "클릭: 지도에서 
 AzerothCompendium:AddTrans("koKR", "LID_MAPFOLLOWMEMBER", "우클릭: 중앙에 유지")
 AzerothCompendium:AddTrans("koKR", "LID_MAPICONS", "지도 아이콘")
 AzerothCompendium:AddTrans("koKR", "LID_MAPLEVELS", "층")
+AzerothCompendium:AddTrans("koKR", "LID_MAPLEVELSPIN", "층 목록을 지도에 고정")
+AzerothCompendium:AddTrans("koKR", "LID_MAPLEVELSTOHEADER", "머리글로 이동")
 AzerothCompendium:AddTrans("koKR", "LID_MAPNOPOSITION", "위치 없음: 이 플레이어는 Azeroth Compendium 또는 MapUtils를 사용하지 않습니다.")
 AzerothCompendium:AddTrans("koKR", "LID_MAPPINBOSSHINT", "클릭: 우두머리 보기")
 AzerothCompendium:AddTrans("koKR", "LID_MAPPINLEVELHINT", "클릭: 이 지도 층 보기")

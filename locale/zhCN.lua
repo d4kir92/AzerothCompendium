@@ -181,6 +181,8 @@ AzerothCompendium:AddTrans("zhCN", "LID_MAPCENTERMEMBER", "点击：在地图上
 AzerothCompendium:AddTrans("zhCN", "LID_MAPFOLLOWMEMBER", "右键：保持居中")
 AzerothCompendium:AddTrans("zhCN", "LID_MAPICONS", "地图图标")
 AzerothCompendium:AddTrans("zhCN", "LID_MAPLEVELS", "楼层")
+AzerothCompendium:AddTrans("zhCN", "LID_MAPLEVELSPIN", "将楼层固定在地图上")
+AzerothCompendium:AddTrans("zhCN", "LID_MAPLEVELSTOHEADER", "移至标题栏")
 AzerothCompendium:AddTrans("zhCN", "LID_MAPNOPOSITION", "无位置：该玩家未使用 Azeroth Compendium 或 MapUtils。")
 AzerothCompendium:AddTrans("zhCN", "LID_MAPPINBOSSHINT", "点击：显示首领")
 AzerothCompendium:AddTrans("zhCN", "LID_MAPPINLEVELHINT", "点击：显示此地图层")

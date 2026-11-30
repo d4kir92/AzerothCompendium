@@ -181,6 +181,8 @@ AzerothCompendium:AddTrans("deDE", "LID_MAPCENTERMEMBER", "Klick: auf der Karte 
 AzerothCompendium:AddTrans("deDE", "LID_MAPFOLLOWMEMBER", "Rechtsklick: zentriert halten")
 AzerothCompendium:AddTrans("deDE", "LID_MAPICONS", "Kartensymbole")
 AzerothCompendium:AddTrans("deDE", "LID_MAPLEVELS", "Ebenen")
+AzerothCompendium:AddTrans("deDE", "LID_MAPLEVELSPIN", "Ebenen dauerhaft auf der Karte anzeigen")
+AzerothCompendium:AddTrans("deDE", "LID_MAPLEVELSTOHEADER", "In die Kopfzeile verschieben")
 AzerothCompendium:AddTrans("deDE", "LID_MAPNOPOSITION", "Keine Position: Dieser Spieler nutzt weder Azeroth Compendium noch MapUtils.")
 AzerothCompendium:AddTrans("deDE", "LID_MAPPINBOSSHINT", "Klick: Boss anzeigen")
 AzerothCompendium:AddTrans("deDE", "LID_MAPPINLEVELHINT", "Klick: diese Kartenebene anzeigen")

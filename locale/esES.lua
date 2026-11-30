@@ -181,6 +181,8 @@ AzerothCompendium:AddTrans("esES", "LID_MAPCENTERMEMBER", "Clic: centrar en el m
 AzerothCompendium:AddTrans("esES", "LID_MAPFOLLOWMEMBER", "Clic derecho: mantener centrado")
 AzerothCompendium:AddTrans("esES", "LID_MAPICONS", "Iconos del mapa")
 AzerothCompendium:AddTrans("esES", "LID_MAPLEVELS", "Niveles")
+AzerothCompendium:AddTrans("esES", "LID_MAPLEVELSPIN", "Fijar niveles en el mapa")
+AzerothCompendium:AddTrans("esES", "LID_MAPLEVELSTOHEADER", "Mover a la cabecera")
 AzerothCompendium:AddTrans("esES", "LID_MAPNOPOSITION", "Sin posición: este jugador no usa Azeroth Compendium ni MapUtils.")
 AzerothCompendium:AddTrans("esES", "LID_MAPPINBOSSHINT", "Clic: mostrar jefe")
 AzerothCompendium:AddTrans("esES", "LID_MAPPINLEVELHINT", "Clic: mostrar este nivel del mapa")
