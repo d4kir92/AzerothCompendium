@@ -2025,7 +2025,7 @@ local function GetLootList()
     local class = select(2, UnitClass("player"))
     local loot = AzerothCompendium:GetBossLoot(selectedBoss)
     if selectedBoss.all then loot = GetAllLoot(selectedInstance, nil, selectedBoss.recipes) end
-    local qualityFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and not selectedBoss.recipes
+    local qualityFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor
     local qualities, pending = {}, false
     local professionFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and AzerothCompendium:IsOnlyMyProfessions()
     compendium.loot.professionHidden = 0
@@ -2665,7 +2665,7 @@ function MapPins.Create(view)
     pin.portrait:SetPoint("TOPLEFT", pin, "TOPLEFT", 2, -2)
     pin.portrait:SetPoint("BOTTOMRIGHT", pin, "BOTTOMRIGHT", -2, 2)
     pin.ring = AddIconRing(pin, pin.portrait, MapPins.bossSize - 4)
-    pin.rankBorder = AddRankBorder(pin, pin.portrait, MapPins.bossSize - 4)
+    pin.rankBorder = AddRankBorder(pin, pin.portrait, MapPins.bossSize - 4, true)
     local scale = (MapPins.bossSize - 4) / 64
     local badgeSize = LEVEL_BADGE_SIZE * (MapPins.bossSize - 4) / BOSS_PORTRAIT_SIZE
     pin.bossDragon = pin:CreateTexture(nil, "OVERLAY", nil, 2)
@@ -2731,7 +2731,7 @@ function MapPins.Style(pin)
     pin.portrait:SetDesaturated(false)
     pin.portrait:SetVertexColor(1, 1, 1)
     pin.icon:SetShown(not isBoss and not isItem)
-    pin.portrait:SetTexCoord(0, 1, 0, 1)
+    pcall(pin.portrait.SetTexCoord, pin.portrait, 0, 1, 0, 1)
     pin.ring:SetSize((size - 4) * 1.55, (size - 4) * 1.55)
     pin.rankBorder:SetSize(size - 1, size - 1)
     pin.rankBorder:Hide()
@@ -2774,9 +2774,9 @@ function MapPins.Style(pin)
     if isItem then
         local _, _, _, _, texture = AzerothCompendium:GetItemDisplay(pin.entry[4])
         pin.portrait:SetTexture(texture or 134400)
-        pin.portrait:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        pin.ring:SetVertexColor(1, 1, 1, 1)
-        pin.ring:Show()
+        pcall(pin.portrait.SetTexCoord, pin.portrait, 0.07, 0.93, 0.07, 0.93)
+        pin.rankBorder:SetVertexColor(1, 1, 1, 1)
+        pin.rankBorder:Show()
         pin.highlight:SetTexture(nil)
         return
     end
@@ -3395,7 +3395,7 @@ local function RefreshDetail(keepLootScroll)
         if AzerothCompendium:IsClassFilterOn() then tinsert(lootFilters, AzerothCompendium:Trans("LID_CLASSFILTER")) end
         if AzerothCompendium:IsSpoilerFree() then tinsert(lootFilters, AzerothCompendium:Trans("LID_SPOILERFREE")) end
         local qualityNames = {}
-        if (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil and not selectedBoss.recipes then
+        if (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil then
             for quality = 2, 4 do
                 if not AzerothCompendium:IsLootQualityShown(quality) then
                     local r, g, b = AzerothCompendium.DungeonTracker:GetQualityColor(quality)
@@ -3459,12 +3459,14 @@ local function RefreshDetail(keepLootScroll)
     local title = selectedBoss ~= nil and AzerothCompendium:GetBossName(selectedBoss) or ""
     if showCount then title = strtrim(title .. " (" .. AzerothCompendium:Trans(detailKind == "spells" and "LID_ABILITYCOUNT" or "LID_ITEMCOUNT", nil, count) .. ")") end
     compendium.detailTitle:SetText(title)
-    local qualityShown = compendium.classFilter:IsShown() and detailKind == "loot" and (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil and not selectedBoss.recipes
+    local qualityShown = compendium.classFilter:IsShown() and detailKind == "loot" and (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil
     compendium.lootQuality:SetShown(qualityShown)
     local professionShown = compendium.classFilter:IsShown() and detailKind == "loot" and (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and selectedBoss ~= nil
     local professionFilter = compendium.professionFilter
     professionFilter:ClearAllPoints()
-    professionFilter:SetPoint("RIGHT", qualityShown and compendium.lootQuality or compendium.classFilter, "LEFT", -6, 0)
+    professionFilter:SetPoint("RIGHT", compendium.classFilter, "LEFT", -6, 0)
+    compendium.lootQuality:ClearAllPoints()
+    compendium.lootQuality:SetPoint("RIGHT", professionShown and professionFilter or compendium.classFilter, "LEFT", -8, 0)
     professionFilter:SetChecked(AzerothCompendium:IsOnlyMyProfessions())
     professionFilter:SetShown(professionShown)
     if compendium.classFilter:IsShown() then
@@ -3477,7 +3479,7 @@ local function RefreshDetail(keepLootScroll)
         spoiler.label:SetFontObject(AzerothCompendium:IsSpoilerFree() and GameFontNormalSmall or GameFontDisableSmall)
         compendium.detailTitle:ClearAllPoints()
         local sided = listKind == "pvp" or listKind == "sets"
-        compendium.detailTitle:SetPoint("RIGHT", sided and compendium.factionToggle.factionSeparator or professionShown and professionFilter or qualityShown and compendium.lootQuality or compendium.classFilterLabel, "LEFT", -12, 0)
+        compendium.detailTitle:SetPoint("RIGHT", sided and compendium.factionToggle.factionSeparator or qualityShown and compendium.lootQuality or professionShown and professionFilter or compendium.classFilterLabel, "LEFT", -12, 0)
         compendium.detailTitle:SetJustifyH("RIGHT")
     elseif AzerothCompendium.LayoutEntries[compendium.detailTitle] then
         AzerothCompendium.LayoutEntries[compendium.detailTitle](AzerothCompendium.Theme:IsModern())
@@ -4007,19 +4009,24 @@ local function CreateLootRow(scroller)
         end)
         return sources
     end
+    row.mobLayout = {size = 29, gap = 6, left = 5, right = 16, up = 4, down = 9}
     function row:GetMobLines(sources, width)
+        local layout = self.mobLayout
         local maxWidth = math.max(1, width * 0.45)
         local lines, line = {}, nil
         for index, source in ipairs(sources) do
             local wide = AzerothCompendium:IsDragonShownForRank(source.classification)
-            local cell = wide and 50 or 30
+            local cell = layout.size + layout.gap + (wide and layout.left + layout.right or 0)
             if line == nil or line.width > 0 and line.width + cell > maxWidth then
-                line = {first = index, last = index, width = 0, height = 29}
+                line = {first = index, last = index, width = 0, height = layout.size + layout.gap, up = 0}
                 tinsert(lines, line)
             end
             line.last = index
             line.width = line.width + cell
-            if wide then line.height = 38 end
+            if wide then
+                line.height = layout.size + layout.gap + layout.up + layout.down
+                line.up = layout.up
+            end
         end
         return lines
     end
@@ -4042,12 +4049,13 @@ local function CreateLootRow(scroller)
         for _, line in ipairs(lines) do
             local x = frameWidth - line.width
             for index = line.first, line.last do
-                local cell = AzerothCompendium:IsDragonShownForRank(self.mobSources[index].classification) and 50 or 30
+                local layout = self.mobLayout
+                local wide = AzerothCompendium:IsDragonShownForRank(self.mobSources[index].classification)
                 local mob = self.mobs[index]
                 mob:ClearAllPoints()
-                mob:SetPoint("CENTER", self.mobFrame, "TOPLEFT", x + cell - 15, -top - line.height / 2)
-                mob:SetFrameLevel(self.mobFrame:GetFrameLevel() + (self.mobCount - index + 1) * 2)
-                x = x + cell
+                mob:SetPoint("CENTER", self.mobFrame, "TOPLEFT", x + layout.gap / 2 + (wide and layout.left or 0) + layout.size / 2, -top - layout.gap / 2 - line.up - layout.size / 2)
+                mob:SetFrameLevel(self.mobFrame:GetFrameLevel() + (wide and 1 or (self.mobCount - index + 2) * 2))
+                x = x + layout.size + layout.gap + (wide and layout.left + layout.right or 0)
             end
             top = top + line.height
         end
