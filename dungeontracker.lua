@@ -77,7 +77,7 @@ Tracker.qualities = {
     ["e6cc80"] = 6,
 }
 
-Tracker.qualityOrder = {2, 3, 4, 5}
+Tracker.qualityOrder = {1, 2, 3, 4, 5}
 Tracker.qualityFallbacks = {
     [2] = {0.12, 1, 0},
     [3] = {0, 0.44, 0.87},
@@ -1207,11 +1207,15 @@ function Tracker:SetLootCollapsed(collapsed)
 end
 
 function Tracker:IsQualityEnabled(quality)
-    if quality < self.config.minQuality then return false end
+    if quality < 1 then return false end
     local filter = AzerothCompendium:GetConfig("DUNGEONTRACKERQUALITIES", nil)
     if type(filter) == "table" and filter[quality] ~= nil then return filter[quality] == true end
 
-    return quality >= self.config.defaultQuality
+    return self:IsQualityDefault(quality)
+end
+
+function Tracker:IsQualityDefault(quality)
+    return quality == 1 or quality >= self.config.defaultQuality
 end
 
 function Tracker:SetQualityEnabled(quality, enabled)
@@ -1219,7 +1223,7 @@ function Tracker:SetQualityEnabled(quality, enabled)
     if type(filter) ~= "table" then
         filter = {}
         for _, q in ipairs(self.qualityOrder) do
-            filter[q] = q >= self.config.defaultQuality
+            filter[q] = self:IsQualityDefault(q)
         end
     end
 
@@ -1262,7 +1266,7 @@ function Tracker:GetFilteredLoot(run)
         local quality = self:GetEntryQuality(entry)
         if self:IsAcceptedLoot(quality, entry.link) then
             total = total + 1
-            if quality == nil or quality < self.config.minQuality or self:IsQualityEnabled(min(5, quality)) then tinsert(list, entry) end
+            if quality == nil or self:IsQualityEnabled(min(5, quality)) then tinsert(list, entry) end
         end
     end
 
@@ -1577,7 +1581,7 @@ function Tracker:ShowQualityTooltip(button)
     local enabled = button.options.get(quality)
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
     GameTooltip:ClearLines()
-    GameTooltip:AddLine(self:GetQualityName(quality), r, g, b)
+    GameTooltip:AddLine(button.options.getName and button.options.getName(quality) or self:GetQualityName(quality), r, g, b)
     if enabled then
         GameTooltip:AddLine(AzerothCompendium:Trans("LID_DT_QUALITYSHOWN"), 0.25, 1, 0.25)
     else
@@ -1591,6 +1595,11 @@ function Tracker:GetQualityFilterOptions()
     if self.qualityFilterOptions == nil then
         self.qualityFilterOptions = {
             order = self.qualityOrder,
+            getName = function(quality)
+                if quality == 1 then return ITEM_BIND_QUEST or "Quest Item" end
+
+                return Tracker:GetQualityName(quality)
+            end,
             get = function(quality) return Tracker:IsQualityEnabled(quality) end,
             set = function(quality, enabled) Tracker:SetQualityEnabled(quality, enabled) end
         }
@@ -1812,7 +1821,7 @@ function Tracker:CreateFrame()
 
     frame.bosses = CreateFrame("Frame", nil, frame.content)
     ui.AddContentBorder(frame.bosses)
-    frame.bossHeader = self:CreateSectionHeader(frame.bosses, function() Tracker:SetBossesCollapsed(not Tracker:IsBossesCollapsed()) end)
+    frame.bossHeader = self:CreateSectionHeader(frame.content, function() Tracker:SetBossesCollapsed(not Tracker:IsBossesCollapsed()) end)
     frame.bossLabel = frame.bossHeader.label
     frame.lootHeader = self:CreateSectionHeader(frame.content, function() Tracker:SetLootCollapsed(not Tracker:IsLootCollapsed()) end)
     frame.lootLabel = frame.lootHeader.label
@@ -2301,15 +2310,10 @@ function Tracker:Layout()
         frame.controls[3]:SetText(AzerothCompendium:Trans("LID_DT_END"))
         frame.controls[3]:SetEnabled(unranked)
     end
-    frame.bosses:ClearAllPoints()
-    frame.bosses:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -c.gap)
-    frame.bosses:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -c.gap)
     local bosses, rares = self.bossList or {}, self.rareList or {}
     local bossesCollapsed = self:IsBossesCollapsed()
     local iconWidth = innerWidth - c.panelPad * 2
-    local top = -c.panelPad
     local index = 0
-    local lastCollapsed = false
     local combined = {}
     for _, list in ipairs({bosses, rares}) do
         for _, entry in ipairs(list) do
@@ -2317,50 +2321,50 @@ function Tracker:Layout()
         end
     end
 
-    frame.bossHeader:SetShown(#combined > 0)
-    if #combined > 0 then
+    local hasBosses = #combined > 0
+    local bossBlock = 0
+    local lootAnchor = anchor
+    local lootOffset = 0
+    frame.bossHeader:SetShown(hasBosses)
+    if hasBosses then
         AzerothCompendium.Theme:SetCollapseIcon(frame.bossHeader.icon, bossesCollapsed)
         frame.bossHeader:ClearAllPoints()
-        frame.bossHeader:SetPoint("TOPLEFT", frame.bosses, "TOPLEFT", c.panelPad + 2, top)
-        frame.bossHeader:SetPoint("TOPRIGHT", frame.bosses, "TOPRIGHT", -c.panelPad, top)
-        top = top - c.label
+        frame.bossHeader:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 2, -c.gap - 2)
+        frame.bossHeader:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -c.gap - 2)
         if bossesCollapsed then
-            lastCollapsed = true
+            bossBlock = c.gap + c.label + 2
+            lootOffset = bossBlock
         else
-            top, index = self:PlaceIcons(run, combined, index, top, iconWidth)
-            lastCollapsed = false
+            frame.bosses:ClearAllPoints()
+            frame.bosses:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -c.gap - c.label - 4)
+            frame.bosses:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -c.gap - c.label - 4)
+            local top
+            top, index = self:PlaceIcons(run, combined, index, -2, iconWidth)
+            local boxHeight = -top + 2
+            frame.bosses:SetHeight(boxHeight)
+            bossBlock = c.gap + c.label + 4 + boxHeight
+            lootAnchor = frame.bosses
         end
     end
 
+    frame.bosses:SetShown(hasBosses and not bossesCollapsed)
     for i = index + 1, #self.icons do
         self.icons[i]:Hide()
-    end
-
-    local hasBosses = #bosses > 0 or #rares > 0
-    local bossHeight = 0
-    local lootAnchor = anchor
-    if hasBosses then
-        bossHeight = -top + (lastCollapsed and c.panelPad or 2)
-        frame.bosses:SetHeight(bossHeight)
-        frame.bosses:Show()
-        lootAnchor = frame.bosses
-    else
-        frame.bosses:Hide()
     end
 
     local lootCollapsed = self:IsLootCollapsed()
     AzerothCompendium.Theme:SetCollapseIcon(frame.lootHeader.icon, lootCollapsed)
     frame.lootFilters:ClearAllPoints()
-    frame.lootFilters:SetPoint("TOPRIGHT", lootAnchor, "BOTTOMRIGHT", 0, -c.gap - 2)
+    frame.lootFilters:SetPoint("TOPRIGHT", lootAnchor, "BOTTOMRIGHT", 0, -lootOffset - c.gap - 2)
     frame.lootHeader:ClearAllPoints()
-    frame.lootHeader:SetPoint("TOPLEFT", lootAnchor, "BOTTOMLEFT", 2, -c.gap - 2)
+    frame.lootHeader:SetPoint("TOPLEFT", lootAnchor, "BOTTOMLEFT", 2, -lootOffset - c.gap - 2)
     frame.lootHeader:SetPoint("RIGHT", frame.lootFilters, "LEFT", -6, 0)
     self:UpdateQualityFilters()
     frame.loot:ClearAllPoints()
-    frame.loot:SetPoint("TOPLEFT", lootAnchor, "BOTTOMLEFT", 0, -c.gap - c.label - 4)
+    frame.loot:SetPoint("TOPLEFT", lootAnchor, "BOTTOMLEFT", 0, -lootOffset - c.gap - c.label - 4)
     frame.loot:SetPoint("BOTTOMRIGHT", frame.content, "BOTTOMRIGHT", 0, 0)
     frame.loot:SetShown(not lootCollapsed)
-    local fixed = c.top + c.stats + (controls and frame.controls:GetHeight() + c.gap or 0) + c.gap + (hasBosses and bossHeight + c.gap or 0) + c.label + 4 + c.bottom
+    local fixed = c.top + c.stats + (controls and frame.controls:GetHeight() + c.gap or 0) + bossBlock + c.gap + c.label + 4 + c.bottom
     local minHeight = lootCollapsed and fixed or fixed + c.lootMin
     if frame.SetResizeBounds then
         frame:SetResizeBounds(c.minWidth, minHeight, 0, 0)
