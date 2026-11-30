@@ -238,7 +238,8 @@ function MapWidget:UpdatePlayerArrow()
         local enabled = AzerothCompendium.GetSharedOption == nil or AzerothCompendium:GetSharedOption("INSTANCEPLAYERPOS")
         if enabled then
             if self.posArrow == nil then self.posArrow = AzerothCompendium:CreateInstancePosArrow(frame.viewport, frame.viewport:GetFrameLevel() + 700, 20) end
-            AzerothCompendium:UpdateInstancePosArrow(self.posArrow, frame.art, info.file, "AC_MapWidget", true)
+            local shown = AzerothCompendium:UpdateInstancePosArrow(self.posArrow, frame.art, info.file, "AC_MapWidget", true)
+            if shown then self:FollowPlayer() end
         else
             AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget")
         end
@@ -560,6 +561,8 @@ function MapWidget:CreateFrame()
         frame.settingsButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -30, -4)
     end
 
+    frame.followButton = self:CreateFollowButton(frame)
+
     local dropdown = self:CreateDungeonDropdown(frame)
     dropdown:SetHeight(c.dropdownH)
     if frame.titleText then
@@ -602,7 +605,13 @@ function MapWidget:CreateFrame()
         local view = self.view
         local zoom = min(c.zoomMax, max(1, view.zoom * c.zoomFactor ^ delta))
         if zoom == view.zoom then return end
-        local dx, dy = self:GetCursorOffset()
+        local dx, dy
+        if self:IsFollowing() then
+            dx, dy = self:GetPlayerOffset()
+        else
+            dx, dy = self:GetCursorOffset()
+        end
+
         if dx ~= nil then
             local factor = zoom / view.zoom
             view.x = dx - (dx - view.x) * factor
@@ -635,6 +644,7 @@ function MapWidget:CreateFrame()
             else
                 local dx, dy = self:GetCursorOffset()
                 if dx ~= nil then
+                    if self:IsFollowing() and abs(dx - drag[1]) + abs(dy - drag[2]) > 3 then self:SetFollowing(false) end
                     self.view.x = drag[3] + dx - drag[1]
                     self.view.y = drag[4] + dy - drag[2]
                     self:ApplyView()
@@ -728,6 +738,82 @@ function MapWidget:ApplyBackgroundAlpha()
     if frame.titleText then frame.titleText:SetAlpha(0) end
 end
 
+function MapWidget:IsFollowing()
+    return AzerothCompendium:GetConfig("DUNGEONMAPWIDGETFOLLOW", false) == true
+end
+
+function MapWidget:SetFollowing(enabled)
+    AzerothCompendium:SetConfig("DUNGEONMAPWIDGETFOLLOW", enabled == true)
+    self:UpdateFollowButton()
+    if not enabled then return end
+    if self.view.zoom <= 1 then
+        self.view.zoom = min(self.config.zoomMax, 2)
+        self:ApplyView()
+    else
+        self:UpdatePlayerArrow()
+    end
+end
+
+function MapWidget:UpdateFollowButton()
+    local button = self.frame and self.frame.followButton
+    if button == nil then return end
+    if self:IsFollowing() then
+        button.icon:SetVertexColor(1, 0.82, 0.2)
+    else
+        button.icon:SetVertexColor(0.6, 0.6, 0.62)
+    end
+end
+
+function MapWidget:CreateFollowButton(frame)
+    local button = CreateFrame("Button", nil, frame)
+    button:SetSize(16, 16)
+    button:SetPoint("RIGHT", frame.settingsButton, "LEFT", -4, 0)
+    button:SetFrameLevel(frame.settingsButton:GetFrameLevel())
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetAllPoints()
+    button.icon:SetTexture("Interface\\Minimap\\MinimapArrow")
+    button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    button:SetScript("OnClick", function() MapWidget:SetFollowing(not MapWidget:IsFollowing()) end)
+    button:SetScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:Trans("LID_MAPFOLLOWPLAYER"))
+        GameTooltip:Show()
+    end)
+
+    button:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+    frame.followButton = button
+    self:UpdateFollowButton()
+
+    return button
+end
+
+function MapWidget:GetPlayerOffset()
+    local frame = self.frame
+    local arrow = self.posArrow
+    if frame == nil or frame.art == nil or arrow == nil or not arrow:IsShown() or arrow._d4X == nil then return 0, 0 end
+    local width, height = frame.art:GetWidth() or 0, frame.art:GetHeight() or 0
+
+    return self.view.x - width / 2 + arrow._d4X, self.view.y + height / 2 + arrow._d4Y
+end
+
+function MapWidget:FollowPlayer()
+    local frame = self.frame
+    local arrow = self.posArrow
+    if self.centering or not self:IsFollowing() or frame == nil or frame.art == nil or arrow == nil or arrow._d4X == nil or self.view.drag ~= nil then return end
+    local width, height = frame.art:GetWidth() or 0, frame.art:GetHeight() or 0
+    if width <= 0 or height <= 0 then return end
+    local maxX = max(0, (width - (frame.viewport:GetWidth() or 0)) / 2)
+    local maxY = max(0, (height - (frame.viewport:GetHeight() or 0)) / 2)
+    local x = min(maxX, max(-maxX, width / 2 - arrow._d4X))
+    local y = min(maxY, max(-maxY, -height / 2 - arrow._d4Y))
+    if abs(x - self.view.x) < 0.5 and abs(y - self.view.y) < 0.5 then return end
+    self.view.x = x
+    self.view.y = y
+    self.centering = true
+    self:ApplyView()
+    self.centering = nil
+end
+
 function MapWidget:ToggleSettingsPopover()
     if self.frame == nil or self.frame.settingsButton == nil then return end
     if self.settingsPopover == nil then self.settingsPopover = AzerothCompendium:CreateAlphaPopover(function() return MapWidget:GetBackgroundAlpha() end, function(value) MapWidget:SetBackgroundAlpha(value) end, function() return MapWidget.frame and MapWidget.frame.settingsButton end) end
@@ -763,7 +849,8 @@ function MapWidget:FitDropdown()
     frame.dropdownMeasure:SetText(self.dropdownLabel or "")
     local padding = dropdown.Text and 40 or 24
     local wanted = ceil(frame.dropdownMeasure:GetStringWidth() + padding)
-    local left, limit = dropdown:GetLeft(), frame.settingsButton and frame.settingsButton:GetLeft()
+    local edge = frame.followButton or frame.settingsButton
+    local left, limit = dropdown:GetLeft(), edge and edge:GetLeft()
     local available = (left and limit) and (limit - left - 6) or (frame:GetWidth() - 110)
     dropdown:SetWidth(max(60, min(wanted, available)))
 end

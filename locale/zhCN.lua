@@ -177,6 +177,7 @@ AzerothCompendium:AddTrans("zhCN", "LID_LOADINGITEMS", "正在加载 %d 个物�
 AzerothCompendium:AddTrans("zhCN", "LID_LOOT", "战利品")
 AzerothCompendium:AddTrans("zhCN", "LID_LOOTSETTINGS", "拾取")
 AzerothCompendium:AddTrans("zhCN", "LID_MAP", "地图")
+AzerothCompendium:AddTrans("zhCN", "LID_MAPFOLLOWPLAYER", "保持玩家居中")
 AzerothCompendium:AddTrans("zhCN", "LID_MAPICONS", "地图图标")
 AzerothCompendium:AddTrans("zhCN", "LID_MAPLEVELS", "楼层")
 AzerothCompendium:AddTrans("zhCN", "LID_MAPPINBOSSHINT", "点击：显示首领")

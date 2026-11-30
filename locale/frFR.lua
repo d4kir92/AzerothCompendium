@@ -177,6 +177,7 @@ AzerothCompendium:AddTrans("frFR", "LID_LOADINGITEMS", "Chargement de %d objets"
 AzerothCompendium:AddTrans("frFR", "LID_LOOT", "Butin")
 AzerothCompendium:AddTrans("frFR", "LID_LOOTSETTINGS", "Butin")
 AzerothCompendium:AddTrans("frFR", "LID_MAP", "Carte")
+AzerothCompendium:AddTrans("frFR", "LID_MAPFOLLOWPLAYER", "Garder le joueur au centre")
 AzerothCompendium:AddTrans("frFR", "LID_MAPICONS", "Icônes de la carte")
 AzerothCompendium:AddTrans("frFR", "LID_MAPLEVELS", "Étages")
 AzerothCompendium:AddTrans("frFR", "LID_MAPPINBOSSHINT", "Clic : afficher le boss")

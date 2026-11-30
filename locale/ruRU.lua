@@ -177,6 +177,7 @@ AzerothCompendium:AddTrans("ruRU", "LID_LOADINGITEMS", "Загрузка пре�
 AzerothCompendium:AddTrans("ruRU", "LID_LOOT", "Добыча")
 AzerothCompendium:AddTrans("ruRU", "LID_LOOTSETTINGS", "Добыча")
 AzerothCompendium:AddTrans("ruRU", "LID_MAP", "Карта")
+AzerothCompendium:AddTrans("ruRU", "LID_MAPFOLLOWPLAYER", "Держать игрока по центру")
 AzerothCompendium:AddTrans("ruRU", "LID_MAPICONS", "Значки на карте")
 AzerothCompendium:AddTrans("ruRU", "LID_MAPLEVELS", "Этажи")
 AzerothCompendium:AddTrans("ruRU", "LID_MAPPINBOSSHINT", "Клик: показать босса")

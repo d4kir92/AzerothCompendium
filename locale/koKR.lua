@@ -177,6 +177,7 @@ AzerothCompendium:AddTrans("koKR", "LID_LOADINGITEMS", "아이템 %d개 불러�
 AzerothCompendium:AddTrans("koKR", "LID_LOOT", "전리품")
 AzerothCompendium:AddTrans("koKR", "LID_LOOTSETTINGS", "전리품")
 AzerothCompendium:AddTrans("koKR", "LID_MAP", "지도")
+AzerothCompendium:AddTrans("koKR", "LID_MAPFOLLOWPLAYER", "플레이어를 중앙에 유지")
 AzerothCompendium:AddTrans("koKR", "LID_MAPICONS", "지도 아이콘")
 AzerothCompendium:AddTrans("koKR", "LID_MAPLEVELS", "층")
 AzerothCompendium:AddTrans("koKR", "LID_MAPPINBOSSHINT", "클릭: 우두머리 보기")

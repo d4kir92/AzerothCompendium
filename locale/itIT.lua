@@ -177,6 +177,7 @@ AzerothCompendium:AddTrans("itIT", "LID_LOADINGITEMS", "Caricamento di %d oggett
 AzerothCompendium:AddTrans("itIT", "LID_LOOT", "Bottino")
 AzerothCompendium:AddTrans("itIT", "LID_LOOTSETTINGS", "Bottino")
 AzerothCompendium:AddTrans("itIT", "LID_MAP", "Mappa")
+AzerothCompendium:AddTrans("itIT", "LID_MAPFOLLOWPLAYER", "Mantieni il giocatore al centro")
 AzerothCompendium:AddTrans("itIT", "LID_MAPICONS", "Icone della mappa")
 AzerothCompendium:AddTrans("itIT", "LID_MAPLEVELS", "Piani")
 AzerothCompendium:AddTrans("itIT", "LID_MAPPINBOSSHINT", "Clic: mostra il boss")

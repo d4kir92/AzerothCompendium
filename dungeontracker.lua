@@ -15,7 +15,7 @@ Tracker.config = {
     panelPad = 8,
     portrait = 25,
     iconLayout = {
-        gap = 6,
+        gap = 12,
         left = 4,
         right = 14,
         up = 3,
@@ -1208,22 +1208,26 @@ end
 
 function Tracker:IsQualityEnabled(quality)
     if quality < 1 then return false end
+    if quality == 1 then return AzerothCompendium:GetConfig("DUNGEONTRACKERQUESTITEMS", true) ~= false end
     local filter = AzerothCompendium:GetConfig("DUNGEONTRACKERQUALITIES", nil)
     if type(filter) == "table" and filter[quality] ~= nil then return filter[quality] == true end
 
-    return self:IsQualityDefault(quality)
-end
-
-function Tracker:IsQualityDefault(quality)
-    return quality == 1 or quality >= self.config.defaultQuality
+    return quality >= self.config.defaultQuality
 end
 
 function Tracker:SetQualityEnabled(quality, enabled)
+    if quality == 1 then
+        AzerothCompendium:SetConfig("DUNGEONTRACKERQUESTITEMS", enabled == true)
+        self:Refresh()
+
+        return
+    end
+
     local filter = AzerothCompendium:GetConfig("DUNGEONTRACKERQUALITIES", nil)
     if type(filter) ~= "table" then
         filter = {}
         for _, q in ipairs(self.qualityOrder) do
-            filter[q] = self:IsQualityDefault(q)
+            if q > 1 then filter[q] = q >= self.config.defaultQuality end
         end
     end
 

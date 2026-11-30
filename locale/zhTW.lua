@@ -177,6 +177,7 @@ AzerothCompendium:AddTrans("zhTW", "LID_LOADINGITEMS", "正在載入 %d 個物�
 AzerothCompendium:AddTrans("zhTW", "LID_LOOT", "戰利品")
 AzerothCompendium:AddTrans("zhTW", "LID_LOOTSETTINGS", "拾取")
 AzerothCompendium:AddTrans("zhTW", "LID_MAP", "地圖")
+AzerothCompendium:AddTrans("zhTW", "LID_MAPFOLLOWPLAYER", "保持玩家置中")
 AzerothCompendium:AddTrans("zhTW", "LID_MAPICONS", "地圖圖示")
 AzerothCompendium:AddTrans("zhTW", "LID_MAPLEVELS", "樓層")
 AzerothCompendium:AddTrans("zhTW", "LID_MAPPINBOSSHINT", "點擊：顯示首領")
