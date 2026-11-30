@@ -100,5 +100,6 @@ worldmap.lua
 settings.lua
 dungeontracker.lua
 dungeonmapwidget.lua
+rarealert.lua
 questwidget.lua
 welcome.lua

@@ -2291,10 +2291,9 @@ end
 
 function D4:GetInstanceGroupMembers(out)
 	wipe(out)
-	if grp.GetChannel() == nil then return 0 end
 	local units = {"player"}
 	local isRaid = IsInRaid ~= nil and IsInRaid()
-	local count = isRaid and (GetNumGroupMembers ~= nil and GetNumGroupMembers() or 0) or 4
+	local count = grp.GetChannel() == nil and 0 or (isRaid and (GetNumGroupMembers ~= nil and GetNumGroupMembers() or 0) or 4)
 	if IsSecret(count) or type(count) ~= "number" then count = 0 end
 	local prefix = isRaid and "raid" or "party"
 	for i = 1, count do

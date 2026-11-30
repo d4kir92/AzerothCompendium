@@ -238,8 +238,7 @@ function MapWidget:UpdatePlayerArrow()
         local enabled = AzerothCompendium.GetSharedOption == nil or AzerothCompendium:GetSharedOption("INSTANCEPLAYERPOS")
         if enabled then
             if self.posArrow == nil then self.posArrow = AzerothCompendium:CreateInstancePosArrow(frame.viewport, frame.viewport:GetFrameLevel() + 700, 20) end
-            local shown = AzerothCompendium:UpdateInstancePosArrow(self.posArrow, frame.art, info.file, "AC_MapWidget", true)
-            if shown then self:FollowPlayer() end
+            AzerothCompendium:UpdateInstancePosArrow(self.posArrow, frame.art, info.file, "AC_MapWidget", true)
         else
             AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget")
         end
@@ -256,6 +255,7 @@ function MapWidget:UpdatePlayerArrow()
         end
     end
 
+    self:FollowTarget()
     self:UpdateGroupList()
 end
 
@@ -563,8 +563,6 @@ function MapWidget:CreateFrame()
         frame.settingsButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -30, -4)
     end
 
-    frame.followButton = self:CreateFollowButton(frame)
-
     local dropdown = self:CreateDungeonDropdown(frame)
     dropdown:SetHeight(c.dropdownH)
     if frame.titleText then
@@ -609,7 +607,7 @@ function MapWidget:CreateFrame()
         if zoom == view.zoom then return end
         local dx, dy
         if self:IsFollowing() then
-            dx, dy = self:GetPlayerOffset()
+            dx, dy = self:GetFollowOffset()
         else
             dx, dy = self:GetCursorOffset()
         end
@@ -646,7 +644,7 @@ function MapWidget:CreateFrame()
             else
                 local dx, dy = self:GetCursorOffset()
                 if dx ~= nil then
-                    if self:IsFollowing() and abs(dx - drag[1]) + abs(dy - drag[2]) > 3 then self:SetFollowing(false) end
+                    if self:IsFollowing() and abs(dx - drag[1]) + abs(dy - drag[2]) > 3 then self:SetFollowing(nil) end
                     self.view.x = drag[3] + dx - drag[1]
                     self.view.y = drag[4] + dy - drag[2]
                     self:ApplyView()
@@ -741,13 +739,30 @@ function MapWidget:ApplyBackgroundAlpha()
 end
 
 function MapWidget:IsFollowing()
-    return AzerothCompendium:GetConfig("DUNGEONMAPWIDGETFOLLOW", false) == true
+    return self.followMember ~= nil
 end
 
-function MapWidget:SetFollowing(enabled)
-    AzerothCompendium:SetConfig("DUNGEONMAPWIDGETFOLLOW", enabled == true)
-    self:UpdateFollowButton()
-    if not enabled then return end
+function MapWidget:IsFollowingMember(member)
+    local followed = self.followMember
+    if followed == nil or member == nil then return false end
+    if followed.isPlayer or member.isPlayer then return followed.isPlayer == member.isPlayer end
+
+    return followed.name == member.name
+end
+
+function MapWidget:SetFollowing(member)
+    self.followMember = member and {
+        isPlayer = member.isPlayer,
+        name = member.name
+    } or nil
+
+    self.groupListAt = nil
+    if member == nil then
+        self:UpdateGroupList()
+
+        return
+    end
+
     if self.view.zoom <= 1 then
         self.view.zoom = min(self.config.zoomMax, 2)
         self:ApplyView()
@@ -756,46 +771,14 @@ function MapWidget:SetFollowing(enabled)
     end
 end
 
-function MapWidget:UpdateFollowButton()
-    local button = self.frame and self.frame.followButton
-    if button == nil then return end
-    if self:IsFollowing() then
-        button.icon:SetVertexColor(1, 0.82, 0.2)
-    else
-        button.icon:SetVertexColor(0.6, 0.6, 0.62)
-    end
-end
-
-function MapWidget:CreateFollowButton(frame)
-    local button = CreateFrame("Button", nil, frame)
-    button:SetSize(16, 16)
-    button:SetPoint("RIGHT", frame.settingsButton, "LEFT", -4, 0)
-    button:SetFrameLevel(frame.settingsButton:GetFrameLevel())
-    button.icon = button:CreateTexture(nil, "ARTWORK")
-    button.icon:SetAllPoints()
-    button.icon:SetTexture("Interface\\Minimap\\MinimapArrow")
-    button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-    button:SetScript("OnClick", function() MapWidget:SetFollowing(not MapWidget:IsFollowing()) end)
-    button:SetScript("OnEnter", function(sel)
-        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
-        GameTooltip:SetText(AzerothCompendium:Trans("LID_MAPFOLLOWPLAYER"))
-        GameTooltip:Show()
-    end)
-
-    button:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
-    frame.followButton = button
-    self:UpdateFollowButton()
-
-    return button
-end
-
-function MapWidget:GetPlayerOffset()
+function MapWidget:GetFollowOffset()
     local frame = self.frame
-    local arrow = self.posArrow
-    if frame == nil or frame.art == nil or arrow == nil or not arrow:IsShown() or arrow._d4X == nil then return 0, 0 end
+    local ax, ay = nil, nil
+    if self.followMember then ax, ay = self:FindMemberPoint(self.followMember) end
+    if frame == nil or frame.art == nil or ax == nil then return 0, 0 end
     local width, height = frame.art:GetWidth() or 0, frame.art:GetHeight() or 0
 
-    return self.view.x - width / 2 + arrow._d4X, self.view.y + height / 2 + arrow._d4Y
+    return self.view.x - width / 2 + ax, self.view.y + height / 2 + ay
 end
 
 function MapWidget:CenterOnArtPoint(ax, ay)
@@ -815,10 +798,10 @@ function MapWidget:CenterOnArtPoint(ax, ay)
     self.centering = nil
 end
 
-function MapWidget:FollowPlayer()
-    local arrow = self.posArrow
-    if self.centering or not self:IsFollowing() or arrow == nil or arrow._d4X == nil or self.view.drag ~= nil then return end
-    self:CenterOnArtPoint(arrow._d4X, arrow._d4Y)
+function MapWidget:FollowTarget()
+    if self.centering or self.followMember == nil or self.view.drag ~= nil then return end
+    local ax, ay = self:FindMemberPoint(self.followMember)
+    if ax ~= nil then self:CenterOnArtPoint(ax, ay) end
 end
 
 function MapWidget:FindMemberPoint(member)
@@ -841,7 +824,7 @@ end
 
 function MapWidget:CenterOnMember(member)
     if member == nil then return end
-    if self:IsFollowing() then self:SetFollowing(false) end
+    if self:IsFollowing() then self:SetFollowing(nil) end
     if self:FindMemberPoint(member) == nil then return end
     if self.view.zoom <= 1 then
         self.view.zoom = min(self.config.zoomMax, 2)
@@ -865,7 +848,21 @@ function MapWidget:CreateGroupRow(list)
     row.name:SetPoint("LEFT", row.pin, "RIGHT", 4, 0)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
-    row:SetScript("OnClick", function(sel) MapWidget:CenterOnMember(sel.member) end)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(sel, button)
+        if button == "RightButton" then
+            if MapWidget:IsFollowingMember(sel.member) then
+                MapWidget:SetFollowing(nil)
+            elseif sel.hasPos then
+                MapWidget:SetFollowing(sel.member)
+            end
+        else
+            MapWidget:CenterOnMember(sel.member)
+        end
+
+        if GameTooltip:IsOwned(sel) then sel:GetScript("OnEnter")(sel) end
+    end)
+
     row:SetScript("OnEnter", function(sel)
         local member = sel.member
         if member == nil then return end
@@ -873,6 +870,7 @@ function MapWidget:CreateGroupRow(list)
         GameTooltip:SetText(member.name or "", sel.r or 1, sel.g or 1, sel.b or 1)
         if sel.hasPos then
             GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPCENTERMEMBER"), 0.25, 1, 0.25)
+            GameTooltip:AddLine(AzerothCompendium:Trans(MapWidget:IsFollowingMember(member) and "LID_MAPUNFOLLOWMEMBER" or "LID_MAPFOLLOWMEMBER"), 0.25, 1, 0.25)
         else
             GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPNOPOSITION"), 0.65, 0.65, 0.65, true)
         end
@@ -902,7 +900,7 @@ function MapWidget:UpdateGroupList()
     end
 
     local count = AzerothCompendium:GetInstanceGroupMembers(list.members)
-    if count <= 1 then
+    if count < 1 then
         list:Hide()
 
         return
@@ -933,6 +931,12 @@ function MapWidget:UpdateGroupList()
         end
 
         if row.pin.portrait and row.pin.portrait.SetDesaturated then row.pin.portrait:SetDesaturated(not row.hasPos or member.dead == true) end
+        if self:IsFollowingMember(member) then
+            row.bg:SetColorTexture(0.55, 0.42, 0.05, 0.7)
+        else
+            row.bg:SetColorTexture(0, 0, 0, 0.45)
+        end
+
         width = max(width, ceil(row.name:GetStringWidth()) + 30)
         row:Show()
     end
@@ -961,6 +965,7 @@ function MapWidget:SetDropdownLabel(text)
     self.dropdownLabel = text
     AzerothCompendium:SetDropdownText(frame.dropdown, text)
     self:FitDropdown()
+    if C_Timer and C_Timer.After then C_Timer.After(0, function() MapWidget:FitDropdown() end) end
 end
 
 function MapWidget:FitDropdown()
@@ -981,11 +986,13 @@ function MapWidget:FitDropdown()
     elseif type(fontFile) == "string" and type(fontSize) == "number" and fontSize > 0 then
         frame.dropdownMeasure:SetFont(fontFile, fontSize, fontFlags or "")
     end
-    frame.dropdownMeasure:SetText(self.dropdownLabel or "")
-    local padding = dropdown.Text and 40 or 24
-    local wanted = ceil(frame.dropdownMeasure:GetStringWidth() + padding)
-    local edge = frame.followButton or frame.settingsButton
-    local left, limit = dropdown:GetLeft(), edge and edge:GetLeft()
+    local shown = source and source.GetText and source:GetText()
+    if IsSecret(shown) or type(shown) ~= "string" or shown == "" then shown = self.dropdownLabel or "" end
+    frame.dropdownMeasure:SetText(shown)
+    local textWidth = frame.dropdownMeasure.GetUnboundedStringWidth and frame.dropdownMeasure:GetUnboundedStringWidth() or frame.dropdownMeasure:GetStringWidth()
+    local padding = dropdown.Text and 44 or 24
+    local wanted = ceil(textWidth + padding)
+    local left, limit = dropdown:GetLeft(), frame.settingsButton and frame.settingsButton:GetLeft()
     local available = (left and limit) and (limit - left - 6) or (frame:GetWidth() - 110)
     dropdown:SetWidth(max(60, min(wanted, available)))
 end
