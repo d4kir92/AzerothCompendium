@@ -1965,7 +1965,24 @@ local function LayoutPortraitPin(pin, sz)
 end
 
 local function ScalePortraitPin(pin)
-	if pin ~= nil and pin._d4BaseSize ~= nil then LayoutPortraitPin(pin, pin._d4BaseSize * D4:GetInstancePinScale()) end
+	if pin == nil or pin._d4BaseSize == nil then return end
+	local owner = pin._d4Layer or pin
+	local getter = owner._d4ScaleGetter
+	local scale = getter ~= nil and tonumber(getter()) or nil
+	if scale == nil then scale = D4:GetInstancePinScale() end
+	LayoutPortraitPin(pin, pin._d4BaseSize * math.min(PIN_SCALE_MAX, math.max(PIN_SCALE_MIN, scale)))
+end
+
+function D4:SetInstancePinScaleGetter(target, getter)
+	if type(target) ~= "table" then return end
+	target._d4ScaleGetter = type(getter) == "function" and getter or nil
+	if target.pins ~= nil then
+		for i = 1, #target.pins do
+			ScalePortraitPin(target.pins[i])
+		end
+	else
+		ScalePortraitPin(target)
+	end
 end
 
 local function BuildPortraitPin(parent, level, sz, enableMouse, thinRing)

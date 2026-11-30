@@ -191,6 +191,8 @@ AzerothCompendium:AddTrans("ruRU", "LID_MAPPINQUESTHINT", "Щелчок: пок�
 AzerothCompendium:AddTrans("ruRU", "LID_MAPPINQUESTSTART", "Взять задание")
 AzerothCompendium:AddTrans("ruRU", "LID_MAPSOURCE", "Карта: %s")
 AzerothCompendium:AddTrans("ruRU", "LID_MAPUNFOLLOWMEMBER", "ПКМ: больше не держать по центру")
+AzerothCompendium:AddTrans("ruRU", "LID_MAPWIDGETBOSSPINSIZE", "Размер меток боссов")
+AzerothCompendium:AddTrans("ruRU", "LID_MAPWIDGETPARTYPINSIZE", "Размер меток группы")
 AzerothCompendium:AddTrans("ruRU", "LID_MARKFAVORITE", "Отметить как избранное")
 AzerothCompendium:AddTrans("ruRU", "LID_MAXLEVEL", "Максимальный уровень")
 AzerothCompendium:AddTrans("ruRU", "LID_MEETINGSTONE", "Камень встреч")

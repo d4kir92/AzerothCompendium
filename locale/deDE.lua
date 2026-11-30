@@ -191,6 +191,8 @@ AzerothCompendium:AddTrans("deDE", "LID_MAPPINQUESTHINT", "Klick: in der Questli
 AzerothCompendium:AddTrans("deDE", "LID_MAPPINQUESTSTART", "Quest-Annahme")
 AzerothCompendium:AddTrans("deDE", "LID_MAPSOURCE", "Karte: %s")
 AzerothCompendium:AddTrans("deDE", "LID_MAPUNFOLLOWMEMBER", "Rechtsklick: nicht mehr zentriert halten")
+AzerothCompendium:AddTrans("deDE", "LID_MAPWIDGETBOSSPINSIZE", "Boss-Pin-Größe")
+AzerothCompendium:AddTrans("deDE", "LID_MAPWIDGETPARTYPINSIZE", "Gruppen-Pin-Größe")
 AzerothCompendium:AddTrans("deDE", "LID_MARKFAVORITE", "Als Favorit markieren")
 AzerothCompendium:AddTrans("deDE", "LID_MAXLEVEL", "Maximalstufe")
 AzerothCompendium:AddTrans("deDE", "LID_MEETINGSTONE", "Versammlungsstein")

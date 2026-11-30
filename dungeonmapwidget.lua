@@ -237,7 +237,11 @@ function MapWidget:UpdatePlayerArrow()
     if AzerothCompendium.UpdateInstancePosArrow ~= nil then
         local enabled = AzerothCompendium.GetSharedOption == nil or AzerothCompendium:GetSharedOption("INSTANCEPLAYERPOS")
         if enabled then
-            if self.posArrow == nil then self.posArrow = AzerothCompendium:CreateInstancePosArrow(frame.viewport, frame.viewport:GetFrameLevel() + 700, 20) end
+            if self.posArrow == nil then
+                self.posArrow = AzerothCompendium:CreateInstancePosArrow(frame.viewport, frame.viewport:GetFrameLevel() + 700, 20)
+                if AzerothCompendium.SetInstancePinScaleGetter ~= nil then AzerothCompendium:SetInstancePinScaleGetter(self.posArrow, function() return MapWidget:GetPartyPinScale() end) end
+            end
+
             AzerothCompendium:UpdateInstancePosArrow(self.posArrow, frame.art, info.file, "AC_MapWidget", true)
         else
             AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget")
@@ -247,7 +251,11 @@ function MapWidget:UpdatePlayerArrow()
     if AzerothCompendium.UpdateInstanceGroupPins ~= nil then
         local groupEnabled = AzerothCompendium.GetSharedOption == nil or AzerothCompendium:GetSharedOption("INSTANCEGROUPPOS")
         if groupEnabled then
-            if self.groupLayer == nil then self.groupLayer = AzerothCompendium:CreateInstanceGroupLayer(frame.viewport, frame.viewport:GetFrameLevel() + 699, 20) end
+            if self.groupLayer == nil then
+                self.groupLayer = AzerothCompendium:CreateInstanceGroupLayer(frame.viewport, frame.viewport:GetFrameLevel() + 699, 20)
+                if AzerothCompendium.SetInstancePinScaleGetter ~= nil then AzerothCompendium:SetInstancePinScaleGetter(self.groupLayer, function() return MapWidget:GetPartyPinScale() end) end
+            end
+
             self.groupLayer.level = frame.viewport:GetFrameLevel() + 699
             AzerothCompendium:UpdateInstanceGroupPins(self.groupLayer, frame.art, info.file, true)
         else
@@ -428,7 +436,7 @@ function MapWidget:RefreshPins()
             ["isEnabled"] = function(kind) return AzerothCompendium.MapPins ~= nil and AzerothCompendium.MapPins.IsEnabled(kind) end,
             ["isQuestVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsQuestPinVisible(row) end,
             ["isBossKilled"] = function(row) return AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(row[4]) end,
-            ["getBossScale"] = function() return tonumber(AzerothCompendium:GetConfig("MAPPINS_BOSSSCALE", 1)) or 1 end,
+            ["getBossScale"] = function() return MapWidget:GetBossPinScale() end,
         })
     end
 
@@ -808,6 +816,33 @@ function MapWidget:SetBackgroundAlpha(value)
     self:ApplyBackgroundAlpha()
 end
 
+function MapWidget:GetPartyPinScale()
+    local value = tonumber(AzerothCompendium:GetConfig("DUNGEONMAPWIDGETPARTYPINSCALE", nil))
+    if value == nil then return AzerothCompendium.GetInstancePinScale ~= nil and AzerothCompendium:GetInstancePinScale() or 1 end
+
+    return min(2.5, max(0.5, value))
+end
+
+function MapWidget:SetPartyPinScale(value)
+    AzerothCompendium:SetConfig("DUNGEONMAPWIDGETPARTYPINSCALE", floor(min(2.5, max(0.5, tonumber(value) or 1)) * 100 + 0.5) / 100)
+    if AzerothCompendium.SetInstancePinScaleGetter == nil then return end
+    local getter = function() return MapWidget:GetPartyPinScale() end
+    if self.posArrow ~= nil then AzerothCompendium:SetInstancePinScaleGetter(self.posArrow, getter) end
+    if self.groupLayer ~= nil then AzerothCompendium:SetInstancePinScaleGetter(self.groupLayer, getter) end
+end
+
+function MapWidget:GetBossPinScale()
+    local value = tonumber(AzerothCompendium:GetConfig("DUNGEONMAPWIDGETBOSSPINSCALE", nil))
+    if value == nil then value = tonumber(AzerothCompendium:GetConfig("MAPPINS_BOSSSCALE", 1)) or 1 end
+
+    return min(1.5, max(0.5, value))
+end
+
+function MapWidget:SetBossPinScale(value)
+    AzerothCompendium:SetConfig("DUNGEONMAPWIDGETBOSSPINSCALE", floor(min(1.5, max(0.5, tonumber(value) or 1)) * 100 + 0.5) / 100)
+    if self.frame ~= nil and self.frame:IsShown() then self:RefreshPins() end
+end
+
 function MapWidget:ApplyBackgroundAlpha()
     local frame = self.frame
     if frame == nil then return end
@@ -1032,7 +1067,28 @@ end
 
 function MapWidget:ToggleSettingsPopover()
     if self.frame == nil or self.frame.settingsButton == nil then return end
-    if self.settingsPopover == nil then self.settingsPopover = AzerothCompendium:CreateAlphaPopover(function() return MapWidget:GetBackgroundAlpha() end, function(value) MapWidget:SetBackgroundAlpha(value) end, function() return MapWidget.frame and MapWidget.frame.settingsButton end) end
+    if self.settingsPopover == nil then
+        self.settingsPopover = AzerothCompendium:CreateAlphaPopover(
+            function() return MapWidget:GetBackgroundAlpha() end, function(value) MapWidget:SetBackgroundAlpha(value) end, function() return MapWidget.frame and MapWidget.frame.settingsButton end,
+            {
+                {
+                    ["label"] = "LID_MAPWIDGETPARTYPINSIZE",
+                    ["min"] = 50,
+                    ["max"] = 250,
+                    ["get"] = function() return MapWidget:GetPartyPinScale() * 100 end,
+                    ["set"] = function(value) MapWidget:SetPartyPinScale(value / 100) end,
+                },
+                {
+                    ["label"] = "LID_MAPWIDGETBOSSPINSIZE",
+                    ["min"] = 50,
+                    ["max"] = 150,
+                    ["get"] = function() return MapWidget:GetBossPinScale() * 100 end,
+                    ["set"] = function(value) MapWidget:SetBossPinScale(value / 100) end,
+                },
+            }
+        )
+    end
+
     self.settingsPopover.Toggle()
 end
 

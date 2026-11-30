@@ -191,6 +191,8 @@ AzerothCompendium:AddTrans("esMX", "LID_MAPPINQUESTHINT", "Clic: mostrar en la l
 AzerothCompendium:AddTrans("esMX", "LID_MAPPINQUESTSTART", "Aceptar misión")
 AzerothCompendium:AddTrans("esMX", "LID_MAPSOURCE", "Mapa: %s")
 AzerothCompendium:AddTrans("esMX", "LID_MAPUNFOLLOWMEMBER", "Clic derecho: dejar de mantener centrado")
+AzerothCompendium:AddTrans("esMX", "LID_MAPWIDGETBOSSPINSIZE", "Tamaño de marcadores de jefes")
+AzerothCompendium:AddTrans("esMX", "LID_MAPWIDGETPARTYPINSIZE", "Tamaño de marcadores de grupo")
 AzerothCompendium:AddTrans("esMX", "LID_MARKFAVORITE", "Marcar como favorito")
 AzerothCompendium:AddTrans("esMX", "LID_MAXLEVEL", "Nivel máximo")
 AzerothCompendium:AddTrans("esMX", "LID_MEETINGSTONE", "Piedra de encuentro")

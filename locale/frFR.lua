@@ -191,6 +191,8 @@ AzerothCompendium:AddTrans("frFR", "LID_MAPPINQUESTHINT", "Clic : afficher dans 
 AzerothCompendium:AddTrans("frFR", "LID_MAPPINQUESTSTART", "Prise de quête")
 AzerothCompendium:AddTrans("frFR", "LID_MAPSOURCE", "Carte : %s")
 AzerothCompendium:AddTrans("frFR", "LID_MAPUNFOLLOWMEMBER", "Clic droit : ne plus garder au centre")
+AzerothCompendium:AddTrans("frFR", "LID_MAPWIDGETBOSSPINSIZE", "Taille des repères de boss")
+AzerothCompendium:AddTrans("frFR", "LID_MAPWIDGETPARTYPINSIZE", "Taille des marqueurs de groupe")
 AzerothCompendium:AddTrans("frFR", "LID_MARKFAVORITE", "Marquer comme favori")
 AzerothCompendium:AddTrans("frFR", "LID_MAXLEVEL", "Niveau maximum")
 AzerothCompendium:AddTrans("frFR", "LID_MEETINGSTONE", "Pierre de rencontre")

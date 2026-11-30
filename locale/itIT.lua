@@ -191,6 +191,8 @@ AzerothCompendium:AddTrans("itIT", "LID_MAPPINQUESTHINT", "Clic: mostra nella li
 AzerothCompendium:AddTrans("itIT", "LID_MAPPINQUESTSTART", "Accettazione missione")
 AzerothCompendium:AddTrans("itIT", "LID_MAPSOURCE", "Mappa: %s")
 AzerothCompendium:AddTrans("itIT", "LID_MAPUNFOLLOWMEMBER", "Clic destro: smetti di mantenere al centro")
+AzerothCompendium:AddTrans("itIT", "LID_MAPWIDGETBOSSPINSIZE", "Dimensione segnalini dei boss")
+AzerothCompendium:AddTrans("itIT", "LID_MAPWIDGETPARTYPINSIZE", "Dimensione segnalini del gruppo")
 AzerothCompendium:AddTrans("itIT", "LID_MARKFAVORITE", "Segna come preferito")
 AzerothCompendium:AddTrans("itIT", "LID_MAXLEVEL", "Livello massimo")
 AzerothCompendium:AddTrans("itIT", "LID_MEETINGSTONE", "Pietra dell'incontro")

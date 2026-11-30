@@ -191,6 +191,8 @@ AzerothCompendium:AddTrans("enUS", "LID_MAPPINQUESTHINT", "Click: show in the qu
 AzerothCompendium:AddTrans("enUS", "LID_MAPPINQUESTSTART", "Quest pickup")
 AzerothCompendium:AddTrans("enUS", "LID_MAPSOURCE", "Map: %s")
 AzerothCompendium:AddTrans("enUS", "LID_MAPUNFOLLOWMEMBER", "Right-click: stop keeping centered")
+AzerothCompendium:AddTrans("enUS", "LID_MAPWIDGETBOSSPINSIZE", "Boss pin size")
+AzerothCompendium:AddTrans("enUS", "LID_MAPWIDGETPARTYPINSIZE", "Party pin size")
 AzerothCompendium:AddTrans("enUS", "LID_MARKFAVORITE", "Mark as Favorite")
 AzerothCompendium:AddTrans("enUS", "LID_MAXLEVEL", "Maximum Level")
 AzerothCompendium:AddTrans("enUS", "LID_MEETINGSTONE", "Meeting stone")

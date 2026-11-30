@@ -191,6 +191,8 @@ AzerothCompendium:AddTrans("koKR", "LID_MAPPINQUESTHINT", "클릭: 퀘스트 목
 AzerothCompendium:AddTrans("koKR", "LID_MAPPINQUESTSTART", "퀘스트 수락")
 AzerothCompendium:AddTrans("koKR", "LID_MAPSOURCE", "지도: %s")
 AzerothCompendium:AddTrans("koKR", "LID_MAPUNFOLLOWMEMBER", "우클릭: 중앙 유지 해제")
+AzerothCompendium:AddTrans("koKR", "LID_MAPWIDGETBOSSPINSIZE", "우두머리 핀 크기")
+AzerothCompendium:AddTrans("koKR", "LID_MAPWIDGETPARTYPINSIZE", "파티 핀 크기")
 AzerothCompendium:AddTrans("koKR", "LID_MARKFAVORITE", "즐겨찾기로 표시")
 AzerothCompendium:AddTrans("koKR", "LID_MAXLEVEL", "최대 레벨")
 AzerothCompendium:AddTrans("koKR", "LID_MEETINGSTONE", "만남의 돌")

@@ -191,6 +191,8 @@ AzerothCompendium:AddTrans("zhCN", "LID_MAPPINQUESTHINT", "点击：在任务列
 AzerothCompendium:AddTrans("zhCN", "LID_MAPPINQUESTSTART", "接受任务")
 AzerothCompendium:AddTrans("zhCN", "LID_MAPSOURCE", "地图：%s")
 AzerothCompendium:AddTrans("zhCN", "LID_MAPUNFOLLOWMEMBER", "右键：取消保持居中")
+AzerothCompendium:AddTrans("zhCN", "LID_MAPWIDGETBOSSPINSIZE", "首领图钉大小")
+AzerothCompendium:AddTrans("zhCN", "LID_MAPWIDGETPARTYPINSIZE", "队伍标记大小")
 AzerothCompendium:AddTrans("zhCN", "LID_MARKFAVORITE", "标记为收藏")
 AzerothCompendium:AddTrans("zhCN", "LID_MAXLEVEL", "最高等级")
 AzerothCompendium:AddTrans("zhCN", "LID_MEETINGSTONE", "集合石")

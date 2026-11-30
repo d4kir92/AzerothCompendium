@@ -5379,16 +5379,32 @@ function AzerothCompendium:CreateWidgetSettingsButton(frame, onClick)
     return button
 end
 
-function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor)
+function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor, extraRows)
     local pop = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    pop:SetSize(220, 74)
+    local rowDefs = {
+        {
+            ["label"] = "LID_QW_BGALPHA",
+            ["min"] = 0,
+            ["max"] = 100,
+            ["get"] = function() return getAlpha() * 100 end,
+            ["set"] = function(value) setAlpha(value / 100) end,
+        },
+    }
+
+    if type(extraRows) == "table" then
+        for i = 1, #extraRows do
+            rowDefs[#rowDefs + 1] = extraRows[i]
+        end
+    end
+
+    pop:SetSize(220, 14 + #rowDefs * 60)
     pop:SetFrameStrata("DIALOG")
     pop:SetClampedToScreen(true)
     pop:EnableMouse(true)
     if pop.SetBackdrop then
         pop:SetBackdrop({
-            bgFile = "Interface\\Buttons\\WHITE8X8",
-            edgeFile = "Interface\\Buttons\\WHITE8X8",
+            bgFile = "Interface\Buttons\WHITE8X8",
+            edgeFile = "Interface\Buttons\WHITE8X8",
             edgeSize = 1,
         })
         pop:SetBackdropColor(0.08, 0.09, 0.11, 0.96)
@@ -5399,72 +5415,92 @@ function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor)
         bg:SetColorTexture(0.08, 0.09, 0.11, 0.96)
     end
 
-    pop.label = pop:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    pop.label:SetPoint("TOPLEFT", pop, "TOPLEFT", 12, -12)
-    pop.label:SetJustifyH("LEFT")
-    pop.valueText = pop:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    pop.valueText:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -12, -12)
-    pop.valueText:SetJustifyH("RIGHT")
-    local function UpdateValueText(pct)
-        pop.valueText:SetText(format("%d%%", floor(pct + 0.5)))
-    end
+    local function BuildRow(def, top)
+        local row = {
+            ["def"] = def,
+        }
 
-    local ok, slider = pcall(CreateFrame, "Frame", nil, pop, "MinimalSliderWithSteppersTemplate")
-    if ok and slider and type(slider.Init) == "function" and type(slider.RegisterCallback) == "function" and slider.Slider then
-        slider:SetPoint("TOPLEFT", pop, "TOPLEFT", 10, -34)
-        slider:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -10, -34)
-        slider:SetHeight(24)
-        slider:Init(floor(getAlpha() * 100 + 0.5), 0, 100, 100, {})
-        slider:RegisterCallback("OnValueChanged", function(_, value)
-            if pop.updating then return end
-            UpdateValueText(value)
-            setAlpha(value / 100)
-        end, pop)
+        local minV, maxV = def.min or 0, def.max or 100
+        local wheelStep = def.wheelStep or 5
+        row.label = pop:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        row.label:SetPoint("TOPLEFT", pop, "TOPLEFT", 12, -top)
+        row.label:SetJustifyH("LEFT")
+        row.valueText = pop:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.valueText:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -12, -top)
+        row.valueText:SetJustifyH("RIGHT")
+        local function UpdateValueText(pct)
+            row.valueText:SetText(format("%d%%", floor(pct + 0.5)))
+        end
 
-        slider:EnableMouseWheel(true)
-        slider:SetScript("OnMouseWheel", function(sel, delta)
-            local cur = sel.Slider:GetValue() or 0
-            sel.Slider:SetValue(min(100, max(0, cur + delta * 5)))
-        end)
+        local ok, slider = pcall(CreateFrame, "Frame", nil, pop, "MinimalSliderWithSteppersTemplate")
+        if ok and slider and type(slider.Init) == "function" and type(slider.RegisterCallback) == "function" and slider.Slider then
+            slider:SetPoint("TOPLEFT", pop, "TOPLEFT", 10, -(top + 22))
+            slider:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -10, -(top + 22))
+            slider:SetHeight(24)
+            slider:Init(floor(def.get() + 0.5), minV, maxV, maxV - minV, {})
+            slider:RegisterCallback("OnValueChanged", function(_, value)
+                if pop.updating then return end
+                UpdateValueText(value)
+                def.set(value)
+            end, pop)
 
-        pop.SetSliderPercent = function(pct)
-            pop.updating = true
-            if slider.SetValue then
-                slider:SetValue(pct)
-            elseif slider.Slider then
-                slider.Slider:SetValue(pct)
+            slider:EnableMouseWheel(true)
+            slider:SetScript("OnMouseWheel", function(sel, delta)
+                local cur = sel.Slider:GetValue() or minV
+                sel.Slider:SetValue(min(maxV, max(minV, cur + delta * wheelStep)))
+            end)
+
+            row.SetPercent = function(pct)
+                pop.updating = true
+                if slider.SetValue then
+                    slider:SetValue(pct)
+                elseif slider.Slider then
+                    slider.Slider:SetValue(pct)
+                end
+
+                UpdateValueText(pct)
+                pop.updating = nil
             end
+        else
+            slider = CreateFrame("Slider", nil, pop, self:CheckTemplates("OptionsSliderTemplate") and "OptionsSliderTemplate" or nil)
+            slider:SetPoint("TOPLEFT", pop, "TOPLEFT", 14, -(top + 28))
+            slider:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -14, -(top + 28))
+            slider:SetHeight(18)
+            slider:SetOrientation("HORIZONTAL")
+            slider:SetMinMaxValues(minV, maxV)
+            slider:SetValueStep(1)
+            if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+            if slider.Low then slider.Low:SetText("") end
+            if slider.High then slider.High:SetText("") end
+            if slider.Text then slider.Text:SetText("") end
+            slider:SetScript("OnValueChanged", function(_, value)
+                if pop.updating then return end
+                UpdateValueText(value)
+                def.set(value)
+            end)
 
-            UpdateValueText(pct)
-            pop.updating = nil
+            row.SetPercent = function(pct)
+                pop.updating = true
+                slider:SetValue(pct)
+                UpdateValueText(pct)
+                pop.updating = nil
+            end
         end
-    else
-        slider = CreateFrame("Slider", nil, pop, self:CheckTemplates("OptionsSliderTemplate") and "OptionsSliderTemplate" or nil)
-        slider:SetPoint("TOPLEFT", pop, "TOPLEFT", 14, -40)
-        slider:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -14, -40)
-        slider:SetHeight(18)
-        slider:SetOrientation("HORIZONTAL")
-        slider:SetMinMaxValues(0, 100)
-        slider:SetValueStep(1)
-        if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
-        if slider.Low then slider.Low:SetText("") end
-        if slider.High then slider.High:SetText("") end
-        if slider.Text then slider.Text:SetText("") end
-        slider:SetScript("OnValueChanged", function(_, value)
-            if pop.updating then return end
-            UpdateValueText(value)
-            setAlpha(value / 100)
-        end)
 
-        pop.SetSliderPercent = function(pct)
-            pop.updating = true
-            slider:SetValue(pct)
-            UpdateValueText(pct)
-            pop.updating = nil
-        end
+        row.slider = slider
+
+        return row
     end
 
-    pop.slider = slider
+    pop.rows = {}
+    for i = 1, #rowDefs do
+        pop.rows[i] = BuildRow(rowDefs[i], 12 + (i - 1) * 60)
+    end
+
+    pop.label = pop.rows[1].label
+    pop.valueText = pop.rows[1].valueText
+    pop.slider = pop.rows[1].slider
+    pop.SetSliderPercent = pop.rows[1].SetPercent
     pop:SetScript("OnEvent", function(sel, event, button)
         if event == "GLOBAL_MOUSE_DOWN" and button == "LeftButton" and sel:IsShown() then
             if sel:IsMouseOver() then return end
@@ -5491,8 +5527,12 @@ function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor)
             return
         end
 
-        pop.label:SetText(AzerothCompendium:Trans("LID_QW_BGALPHA"))
-        pop.SetSliderPercent(floor(getAlpha() * 100 + 0.5))
+        for i = 1, #pop.rows do
+            local row = pop.rows[i]
+            row.label:SetText(AzerothCompendium:Trans(row.def.label))
+            row.SetPercent(floor(row.def.get() + 0.5))
+        end
+
         pop:ClearAllPoints()
         pop:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -6)
         pop:Show()

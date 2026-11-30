@@ -191,6 +191,8 @@ AzerothCompendium:AddTrans("zhTW", "LID_MAPPINQUESTHINT", "點擊：在任務列
 AzerothCompendium:AddTrans("zhTW", "LID_MAPPINQUESTSTART", "接受任務")
 AzerothCompendium:AddTrans("zhTW", "LID_MAPSOURCE", "地圖：%s")
 AzerothCompendium:AddTrans("zhTW", "LID_MAPUNFOLLOWMEMBER", "右鍵：取消保持置中")
+AzerothCompendium:AddTrans("zhTW", "LID_MAPWIDGETBOSSPINSIZE", "首領圖釘大小")
+AzerothCompendium:AddTrans("zhTW", "LID_MAPWIDGETPARTYPINSIZE", "隊伍標記大小")
 AzerothCompendium:AddTrans("zhTW", "LID_MARKFAVORITE", "標記為最愛")
 AzerothCompendium:AddTrans("zhTW", "LID_MAXLEVEL", "最高等級")
 AzerothCompendium:AddTrans("zhTW", "LID_MEETINGSTONE", "集合石")
