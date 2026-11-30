@@ -115,6 +115,7 @@ AzerothCompendium:AddTrans("frFR", "LID_INSTANCEENTRANCES", "Entrées de donjons
 AzerothCompendium:AddTrans("frFR", "LID_INSTANCEGROUPPOS", "Membres du groupe")
 AzerothCompendium:AddTrans("frFR", "LID_INSTANCEGROUPPOSDESC", "Affiche les membres du groupe sur les cartes de donjons et de raids et partage votre position avec les membres du groupe qui utilisent aussi MapUtils, AzerothCompendium ou GuildHelper.")
 AzerothCompendium:AddTrans("frFR", "LID_INSTANCEMAPS", "Cartes de donjons et de raids")
+AzerothCompendium:AddTrans("frFR", "LID_INSTANCEPINSCALE", "Taille des marqueurs joueur/groupe : %d%%")
 AzerothCompendium:AddTrans("frFR", "LID_INSTANCEPLAYERPOS", "Position du joueur")
 AzerothCompendium:AddTrans("frFR", "LID_INSTANCEPLAYERPOSDESC", "Estime votre position en direct dans les donjons et raids par triangulation 3D lorsque la carte est ouverte.")
 AzerothCompendium:AddTrans("frFR", "LID_ITEMBROWSERHINT", "Saisissez une recherche ou un filtre pour afficher des objets")

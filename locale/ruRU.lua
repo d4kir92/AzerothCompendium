@@ -115,6 +115,7 @@ AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEENTRANCES", "Входы в по�
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEGROUPPOS", "Участники группы")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEGROUPPOSDESC", "Показывает участников группы на картах подземелий и рейдов и делится вашей позицией с участниками группы, которые также используют MapUtils, AzerothCompendium или GuildHelper.")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEMAPS", "Карты подземелий и рейдов")
+AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEPINSCALE", "Размер меток игрока/группы: %d%%")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEPLAYERPOS", "Позиция игрока")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEPLAYERPOSDESC", "Определяет ваше положение в подземельях и рейдах с помощью 3D-триангуляции, пока открыта карта.")
 AzerothCompendium:AddTrans("ruRU", "LID_ITEMBROWSERHINT", "Введите запрос или фильтр, чтобы показать предметы")

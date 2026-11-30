@@ -115,6 +115,7 @@ AzerothCompendium:AddTrans("koKR", "LID_INSTANCEENTRANCES", "던전 및 공격�
 AzerothCompendium:AddTrans("koKR", "LID_INSTANCEGROUPPOS", "파티원 위치")
 AzerothCompendium:AddTrans("koKR", "LID_INSTANCEGROUPPOSDESC", "던전 및 공격대 지도에 파티원을 표시하고 MapUtils, AzerothCompendium 또는 GuildHelper를 함께 사용하는 파티원과 내 위치를 공유합니다.")
 AzerothCompendium:AddTrans("koKR", "LID_INSTANCEMAPS", "던전 및 공격대 지도")
+AzerothCompendium:AddTrans("koKR", "LID_INSTANCEPINSCALE", "플레이어/파티 핀 크기: %d%%")
 AzerothCompendium:AddTrans("koKR", "LID_INSTANCEPLAYERPOS", "플레이어 위치")
 AzerothCompendium:AddTrans("koKR", "LID_INSTANCEPLAYERPOSDESC", "지도가 열려 있는 동안 3D 삼각측량으로 던전 및 공격대 내 실시간 위치를 추정합니다.")
 AzerothCompendium:AddTrans("koKR", "LID_ITEMBROWSERHINT", "아이템을 표시하려면 검색어나 필터를 입력하세요")

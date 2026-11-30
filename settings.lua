@@ -2,6 +2,7 @@ local _, AzerothCompendium = ...
 local _, _, CreateFrame = AzerothCompendium.TraceEnv("settings")
 local ICON = AzerothCompendium:GetAddonIcon()
 local acoset = nil
+if AzerothCompendium.RegisterInstancePinScale ~= nil then AzerothCompendium:RegisterInstancePinScale(function() return ACOTAB end) end
 function AzerothCompendium:ToggleSettings()
     AzerothCompendium:OpenCompendiumSettings()
 end
@@ -358,6 +359,19 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
     if AzerothCompendium.IsInstancePositionAvailable ~= nil and AzerothCompendium:IsInstancePositionAvailable() then
         AddTooltip(AddSharedCheckbox("INSTANCEPLAYERPOS", "LID_INSTANCEPLAYERPOS", "2026-11-26"), "LID_INSTANCEPLAYERPOS", "LID_INSTANCEPLAYERPOSDESC")
         AddTooltip(AddSharedCheckbox("INSTANCEGROUPPOS", "LID_INSTANCEGROUPPOS", "2026-11-28"), "LID_INSTANCEGROUPPOS", "LID_INSTANCEGROUPPOSDESC")
+    end
+    if AzerothCompendium.GetInstancePinScale ~= nil then
+        acoset:AddSlider({
+            ["label"] = "LID_INSTANCEPINSCALE",
+            ["search"] = "INSTANCEPINSCALE",
+            ["added"] = "2026-11-30",
+            ["value"] = floor(AzerothCompendium:GetInstancePinScale() * 100 + 0.5),
+            ["min"] = 50,
+            ["max"] = 250,
+            ["step"] = 5,
+            ["decimals"] = 0,
+            ["func"] = function(value) AzerothCompendium:SetInstancePinScale(value / 100) end,
+        })
     end
     AddSharedCheckbox("INSTANCEPINS_BOSS", "LID_SHOWBOSSPINS", "2026-10-04")
     AddTooltip(AddSharedCheckbox("BOSSDRAGONS", "LID_BOSSDRAGONS", "2026-11-30"), "LID_BOSSDRAGONS", "LID_BOSSDRAGONSDESC")

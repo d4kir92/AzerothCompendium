@@ -115,6 +115,7 @@ AzerothCompendium:AddTrans("esES", "LID_INSTANCEENTRANCES", "Entradas de mazmorr
 AzerothCompendium:AddTrans("esES", "LID_INSTANCEGROUPPOS", "Miembros del grupo")
 AzerothCompendium:AddTrans("esES", "LID_INSTANCEGROUPPOSDESC", "Muestra a los miembros del grupo en los mapas de mazmorras y bandas y comparte tu posición con los miembros del grupo que también usen MapUtils, AzerothCompendium o GuildHelper.")
 AzerothCompendium:AddTrans("esES", "LID_INSTANCEMAPS", "Mapas de mazmorras y bandas")
+AzerothCompendium:AddTrans("esES", "LID_INSTANCEPINSCALE", "Tamaño de los marcadores de jugador/grupo: %d%%")
 AzerothCompendium:AddTrans("esES", "LID_INSTANCEPLAYERPOS", "Posición del jugador")
 AzerothCompendium:AddTrans("esES", "LID_INSTANCEPLAYERPOSDESC", "Calcula tu posición en tiempo real dentro de mazmorras y bandas mediante triangulación 3D mientras el mapa está abierto.")
 AzerothCompendium:AddTrans("esES", "LID_ITEMBROWSERHINT", "Introduce un término de búsqueda o un filtro para mostrar objetos")

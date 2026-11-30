@@ -115,6 +115,7 @@ AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEENTRANCES", "地城和團隊副�
 AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEGROUPPOS", "隊伍成員位置")
 AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEGROUPPOSDESC", "在地城和團隊副本地圖上顯示隊伍成員，並與同樣使用 MapUtils、AzerothCompendium 或 GuildHelper 的隊友共享你的位置。")
 AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEMAPS", "地城和團隊副本地圖")
+AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEPINSCALE", "玩家/隊伍標記大小：%d%%")
 AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEPLAYERPOS", "玩家位置")
 AzerothCompendium:AddTrans("zhTW", "LID_INSTANCEPLAYERPOSDESC", "開啟地圖時透過 3D 三角定位估算你在地城與團隊副本中的即時位置。")
 AzerothCompendium:AddTrans("zhTW", "LID_ITEMBROWSERHINT", "輸入搜尋字詞或篩選條件以顯示物品")

@@ -115,6 +115,7 @@ AzerothCompendium:AddTrans("deDE", "LID_INSTANCEENTRANCES", "Dungeon- & Raid-Ein
 AzerothCompendium:AddTrans("deDE", "LID_INSTANCEGROUPPOS", "Gruppenmitglieder")
 AzerothCompendium:AddTrans("deDE", "LID_INSTANCEGROUPPOSDESC", "Zeigt Gruppenmitglieder auf Dungeon- und Raid-Karten an und teilt deine Position mit Gruppenmitgliedern, die ebenfalls MapUtils, AzerothCompendium oder GuildHelper nutzen.")
 AzerothCompendium:AddTrans("deDE", "LID_INSTANCEMAPS", "Dungeon- & Raid-Karten")
+AzerothCompendium:AddTrans("deDE", "LID_INSTANCEPINSCALE", "Größe der Spieler-/Gruppen-Pins: %d%%")
 AzerothCompendium:AddTrans("deDE", "LID_INSTANCEPLAYERPOS", "Spielerposition")
 AzerothCompendium:AddTrans("deDE", "LID_INSTANCEPLAYERPOSDESC", "Ermittelt deine Live-Position in Dungeons und Raids per 3D-Triangulation, solange die Karte geöffnet ist.")
 AzerothCompendium:AddTrans("deDE", "LID_ITEMBROWSERHINT", "Gib einen Suchbegriff oder Filter ein, um Gegenstände anzuzeigen")
