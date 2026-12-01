@@ -1725,10 +1725,24 @@ local function UpdateBossLevelBadge(row, boss)
         row.levelText:Hide()
         row.levelSkull:Show()
     else
-        row.levelText:SetText(bossLevel)
+        local levelString = tostring(bossLevel)
+        local shift = levelString:sub(1, 1) == "1" and -1 or 0
+        row.levelText:ClearAllPoints()
+        if row.levelBadgeBase then
+            row.levelText:SetPoint("TOPLEFT", row.levelBadge, "TOPLEFT", -0.25, 1)
+            row.levelText:SetPoint("BOTTOMRIGHT", row.levelBadge, "BOTTOMRIGHT", -0.25, 1)
+        else
+            row.levelText:SetPoint("CENTER", row.levelBadge, "CENTER", shift + 0.5, 0)
+        end
+        row.levelText:SetText(levelString)
         row.levelText:SetTextColor(AzerothCompendium:GetLevelDifficultyColor(bossLevel))
         row.levelText:Show()
         row.levelSkull:Hide()
+    end
+
+    if row.levelBadgeBase then
+        local badgeSize = isSkull and row.levelBadgeBase or math.max(row.levelBadgeBase, math.ceil(row.levelText.GetUnboundedStringWidth and row.levelText:GetUnboundedStringWidth() or row.levelText:GetStringWidth()) + 5)
+        row.levelBadge:SetSize(badgeSize, badgeSize)
     end
 
     row.levelBadge:Show()
@@ -2682,14 +2696,15 @@ function MapPins.Create(view)
     pin.ring = AddIconRing(pin, pin.portrait, MapPins.bossSize - 4)
     pin.rankBorder = AddRankBorder(pin, pin.portrait, MapPins.bossSize - 4, true)
     local scale = (MapPins.bossSize - 4) / 64
-    local badgeSize = LEVEL_BADGE_SIZE * (MapPins.bossSize - 4) / BOSS_PORTRAIT_SIZE
+    local badgeSize = MapPins.bossSize * 0.5
     pin.bossDragon = pin:CreateTexture(nil, "OVERLAY", nil, 2)
     pin.bossDragon:SetSize(256 * scale, 128 * scale)
     pin.bossDragon:SetPoint("CENTER", pin, "CENTER", -54 * scale, -20 * scale)
     pin.bossDragon:Hide()
     pin.levelBadge = CreateFrame("Frame", nil, pin)
     pin.levelBadge:SetSize(badgeSize, badgeSize)
-    pin.levelBadge:SetPoint("CENTER", pin, "CENTER", 19.5 * scale, -22 * scale)
+    pin.levelBadgeBase = badgeSize
+    pin.levelBadge:SetPoint("CENTER", pin, "CENTER", 32 * scale, -30 * scale)
     pin.levelBadge:SetFrameLevel(pin:GetFrameLevel() + 2)
     pin.levelRing = pin.levelBadge:CreateTexture(nil, "BORDER")
     pin.levelRing:SetAllPoints(pin.levelBadge)
@@ -2698,9 +2713,12 @@ function MapPins.Create(view)
     pin.levelFill:SetPoint("BOTTOMRIGHT", pin.levelBadge, "BOTTOMRIGHT", -1.5, 1.5)
     pin.levelFill:SetColorTexture(0.05, 0.04, 0.03, 0.95)
     pin.levelText = pin.levelBadge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    pin.levelText:SetPoint("CENTER", pin.levelBadge, "CENTER", 0.5, 0)
-    local fontFile, _, fontFlags = pin.levelText:GetFont()
-    if fontFile then pin.levelText:SetFont(fontFile, LEVEL_BADGE_FONT_SIZE - 1, fontFlags) end
+    pin.levelText:SetAllPoints(pin.levelBadge)
+    pin.levelText:SetJustifyH("CENTER")
+    pin.levelText:SetJustifyV("MIDDLE")
+    pin.levelText:SetWordWrap(false)
+    local fontFile = pin.levelText:GetFont()
+    if fontFile then pin.levelText:SetFont(fontFile, 10, "OUTLINE") end
     pin.levelSkull = pin.levelBadge:CreateTexture(nil, "OVERLAY")
     pin.levelSkull:SetSize(badgeSize - 5, badgeSize - 5)
     pin.levelSkull:SetPoint("CENTER", pin.levelBadge, "CENTER", 0, 0)
