@@ -1729,8 +1729,8 @@ local function UpdateBossLevelBadge(row, boss)
         local shift = levelString:sub(1, 1) == "1" and -1 or 0
         row.levelText:ClearAllPoints()
         if row.levelBadgeBase then
-            row.levelText:SetPoint("TOPLEFT", row.levelBadge, "TOPLEFT", -0.25, 1)
-            row.levelText:SetPoint("BOTTOMRIGHT", row.levelBadge, "BOTTOMRIGHT", -0.25, 1)
+            row.levelText:SetPoint("TOPLEFT", row.levelBadge, "TOPLEFT", 1, 0)
+            row.levelText:SetPoint("BOTTOMRIGHT", row.levelBadge, "BOTTOMRIGHT", 1, 0)
         else
             row.levelText:SetPoint("CENTER", row.levelBadge, "CENTER", shift + 0.5, 0)
         end
