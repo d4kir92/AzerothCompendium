@@ -144,7 +144,58 @@ function MapWidget:FormatInstanceLabel(inst)
     return name
 end
 
+function AzerothCompendium:GetCurrentWingID(instanceID)
+    local wm = self.WorldMap
+    local ids = instanceID and wm and wm.instanceMaps and wm.instanceMaps[instanceID]
+    if ids == nil or #ids < 2 then return nil end
+    local maps = self.INSTANCEMAPS or {}
+    local uiMapID = C_Map ~= nil and C_Map.GetBestMapForUnit ~= nil and C_Map.GetBestMapForUnit("player") or nil
+    if uiMapID ~= nil and not IsSecret(uiMapID) then
+        for _, id in ipairs(ids) do
+            for _, info in ipairs(maps[id] or {}) do
+                if info.id == uiMapID then return id end
+            end
+        end
+    end
+
+    if self.IsInstancePositionInArt == nil then return nil end
+    for _, id in ipairs(ids) do
+        for _, info in ipairs(maps[id] or {}) do
+            if self:IsInstancePositionInArt(info.file, 0.02) then return id end
+        end
+    end
+
+    return nil
+end
+
+function MapWidget:GetCurrentWing(instanceID)
+    return AzerothCompendium:GetCurrentWingID(instanceID)
+end
+
+function MapWidget:IsShowingInstance(instanceID)
+    if self.activeID == instanceID then return true end
+    local wm = AzerothCompendium.WorldMap
+    for _, id in ipairs(wm and wm.instanceMaps and wm.instanceMaps[instanceID] or {}) do
+        if self.activeID == id then return true end
+    end
+
+    return false
+end
+
+function MapWidget:CheckWing()
+    local now = GetTime()
+    if self.wingCheckAt ~= nil and now - self.wingCheckAt < 1 then return end
+    self.wingCheckAt = now
+    local instanceID = self.instanceID
+    if instanceID == nil or self.forced or not self:IsShowingInstance(instanceID) then return end
+    local wing = self:GetCurrentWing(instanceID)
+    if wing == nil or wing == self.wingID then return end
+    self.wingID = wing
+    self:SelectInstanceByID(instanceID, true, self.zoneName)
+end
+
 function MapWidget:SelectInstanceByID(id, fromZone, fallbackName)
+    if fromZone then id = self:GetCurrentWing(id) or id end
     local levels = fromZone and self:GetLevels(id) or nil
     local inst = self:FindInstanceByID(id)
     if levels == nil and inst ~= nil then levels = self:GetLevelsForInstance(inst) end
@@ -227,6 +278,7 @@ function MapWidget:UpdatePlayerArrow()
         return
     end
 
+    self:CheckWing()
     local info = self.levels and self.levels[self.levelIndex or 1]
     if info == nil then
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget") end
@@ -1124,6 +1176,7 @@ function MapWidget:CheckZone()
     local instanceID, name = self:GetCurrentInstance()
     if instanceID == nil then
         self.instanceID = nil
+        self.wingID = nil
         self.closedFor = nil
         if not self.forced then
             self.levels = nil
@@ -1135,8 +1188,12 @@ function MapWidget:CheckZone()
         return
     end
 
+    self.zoneName = name
+    local wing = self:GetCurrentWing(instanceID)
     local changed = self.instanceID ~= instanceID
+    local wingChanged = wing ~= nil and self.wingID ~= wing
     self.instanceID = instanceID
+    if changed or wing ~= nil then self.wingID = wing end
     if changed then
         self.closedFor = nil
         self.forced = false
@@ -1144,6 +1201,8 @@ function MapWidget:CheckZone()
             self.levels = nil
             self:ResetView()
         end
+    elseif wingChanged and not self.forced then
+        self:SelectInstanceByID(instanceID, true, name)
     end
 
     self:UpdateVisibility()

@@ -443,6 +443,7 @@ function Tracker:CheckZone()
     self.instanceID = instanceID
     self.candidates = self:FindCandidates(instanceID, name)
     self:IndexCandidates()
+    self:NarrowWingByMap(run)
     if GetMoney then self.money = GetMoney() end
     self.repSnapshot = self:SnapshotReputation()
     local inCombat = UnitAffectingCombat("player")
@@ -601,6 +602,21 @@ function Tracker:NarrowWing(npcID)
     local wing = self.npcWing and self.npcWing[npcID]
     if wing == nil or wing == 0 then return end
     run.wing = wing
+end
+
+function Tracker:NarrowWingByMap(run)
+    if run == nil or run.wing ~= nil or self.candidates == nil or #self.candidates < 2 or AzerothCompendium.GetCurrentWingID == nil then return false end
+    local wing = AzerothCompendium:GetCurrentWingID(run.instanceID)
+    if wing == nil then return false end
+    for _, inst in ipairs(self.candidates) do
+        if inst.id == wing then
+            run.wing = wing
+
+            return true
+        end
+    end
+
+    return false
 end
 
 function Tracker:CheckFinished(run)
@@ -1844,6 +1860,7 @@ function Tracker:CreateFrame()
         Tracker.elapsed = Tracker.elapsed + elapsed
         if Tracker.elapsed < 0.5 then return end
         Tracker.elapsed = 0
+        if Tracker:NarrowWingByMap(Tracker:GetRun()) then Tracker:Refresh() end
         Tracker:UpdateStats()
     end))
 
