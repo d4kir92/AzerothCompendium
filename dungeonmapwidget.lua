@@ -816,15 +816,39 @@ function MapWidget:SetBackgroundAlpha(value)
     self:ApplyBackgroundAlpha()
 end
 
-function MapWidget:GetPartyPinScale()
-    local value = tonumber(AzerothCompendium:GetConfig("DUNGEONMAPWIDGETPARTYPINSCALE", nil))
-    if value == nil then return AzerothCompendium.GetInstancePinScale ~= nil and AzerothCompendium:GetInstancePinScale() or 1 end
+MapWidget.pinSize = {
+    ["party"] = {
+        ["key"] = "DUNGEONMAPWIDGETPARTYPINSIZE",
+        ["base"] = 2,
+        ["min"] = 0.5,
+        ["max"] = 2,
+    },
+    ["boss"] = {
+        ["key"] = "DUNGEONMAPWIDGETBOSSPINSIZE",
+        ["base"] = 1.3,
+        ["min"] = 0.5,
+        ["max"] = 2,
+    },
+}
 
-    return min(2.5, max(0.5, value))
+function MapWidget:GetPinSize(kind)
+    local def = self.pinSize[kind]
+    local value = tonumber(AzerothCompendium:GetConfig(def.key, 1)) or 1
+
+    return min(def.max, max(def.min, value))
 end
 
-function MapWidget:SetPartyPinScale(value)
-    AzerothCompendium:SetConfig("DUNGEONMAPWIDGETPARTYPINSCALE", floor(min(2.5, max(0.5, tonumber(value) or 1)) * 100 + 0.5) / 100)
+function MapWidget:SetPinSize(kind, value)
+    local def = self.pinSize[kind]
+    AzerothCompendium:SetConfig(def.key, floor(min(def.max, max(def.min, tonumber(value) or 1)) * 100 + 0.5) / 100)
+end
+
+function MapWidget:GetPartyPinScale()
+    return self:GetPinSize("party") * self.pinSize.party.base
+end
+
+function MapWidget:SetPartyPinSize(value)
+    self:SetPinSize("party", value)
     if AzerothCompendium.SetInstancePinScaleGetter == nil then return end
     local getter = function() return MapWidget:GetPartyPinScale() end
     if self.posArrow ~= nil then AzerothCompendium:SetInstancePinScaleGetter(self.posArrow, getter) end
@@ -832,14 +856,11 @@ function MapWidget:SetPartyPinScale(value)
 end
 
 function MapWidget:GetBossPinScale()
-    local value = tonumber(AzerothCompendium:GetConfig("DUNGEONMAPWIDGETBOSSPINSCALE", nil))
-    if value == nil then value = tonumber(AzerothCompendium:GetConfig("MAPPINS_BOSSSCALE", 1)) or 1 end
-
-    return min(1.5, max(0.5, value))
+    return self:GetPinSize("boss") * self.pinSize.boss.base
 end
 
-function MapWidget:SetBossPinScale(value)
-    AzerothCompendium:SetConfig("DUNGEONMAPWIDGETBOSSPINSCALE", floor(min(1.5, max(0.5, tonumber(value) or 1)) * 100 + 0.5) / 100)
+function MapWidget:SetBossPinSize(value)
+    self:SetPinSize("boss", value)
     if self.frame ~= nil and self.frame:IsShown() then self:RefreshPins() end
 end
 
@@ -917,21 +938,7 @@ function MapWidget:FollowTarget()
 end
 
 function MapWidget:FindMemberPoint(member)
-    if member.isPlayer then
-        local arrow = self.posArrow
-        if arrow ~= nil and arrow:IsShown() and arrow._d4X ~= nil then return arrow._d4X, arrow._d4Y end
-
-        return nil
-    end
-
-    local layer = self.groupLayer
-    if layer == nil then return nil end
-    for i = 1, layer.activeCount or 0 do
-        local pin = layer.pins[i]
-        if pin ~= nil and pin:IsShown() and pin._d4X ~= nil and pin._d4Name == member.name then return pin._d4X, pin._d4Y end
-    end
-
-    return nil
+    return AzerothCompendium:FindInstanceMemberPoint(self.posArrow, self.groupLayer, member)
 end
 
 function MapWidget:CenterOnMember(member)
@@ -946,123 +953,20 @@ function MapWidget:CenterOnMember(member)
     self:CenterOnArtPoint(self:FindMemberPoint(member))
 end
 
-function MapWidget:CreateGroupRow(list)
-    local row = CreateFrame("Button", nil, list)
-    row:SetHeight(20)
-    row.bg = row:CreateTexture(nil, "BACKGROUND")
-    row.bg:SetAllPoints()
-    row.bg:SetColorTexture(0, 0, 0, 0.45)
-    row:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-    row.pin = AzerothCompendium:CreateInstancePortraitPin(row, nil, 16)
-    row.pin:SetPoint("LEFT", row, "LEFT", 3, 0)
-    row.pin:Show()
-    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.name:SetPoint("LEFT", row.pin, "RIGHT", 4, 0)
-    row.name:SetJustifyH("LEFT")
-    row.name:SetWordWrap(false)
-    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    row:SetScript("OnClick", function(sel, button)
-        if button == "RightButton" then
-            if MapWidget:IsFollowingMember(sel.member) then
-                MapWidget:SetFollowing(nil)
-            elseif sel.hasPos then
-                MapWidget:SetFollowing(sel.member)
-            end
-        else
-            MapWidget:CenterOnMember(sel.member)
-        end
-
-        if GameTooltip:IsOwned(sel) then sel:GetScript("OnEnter")(sel) end
-    end)
-
-    row:SetScript("OnEnter", function(sel)
-        local member = sel.member
-        if member == nil then return end
-        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
-        GameTooltip:SetText(member.name or "", sel.r or 1, sel.g or 1, sel.b or 1)
-        if sel.hasPos then
-            GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPCENTERMEMBER"), 0.25, 1, 0.25)
-            GameTooltip:AddLine(AzerothCompendium:Trans(MapWidget:IsFollowingMember(member) and "LID_MAPUNFOLLOWMEMBER" or "LID_MAPFOLLOWMEMBER"), 0.25, 1, 0.25)
-        else
-            GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPNOPOSITION"), 0.65, 0.65, 0.65, true)
-        end
-
-        GameTooltip:Show()
-    end)
-
-    row:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
-
-    return row
-end
-
 function MapWidget:UpdateGroupList()
     local frame = self.frame
-    if frame == nil or frame.viewport == nil or AzerothCompendium.GetInstanceGroupMembers == nil or AzerothCompendium.CreateInstancePortraitPin == nil then return end
-    local now = GetTime()
-    if self.groupListAt and now - self.groupListAt < 0.5 then return end
-    self.groupListAt = now
-    local list = frame.groupList
-    if list == nil then
-        list = CreateFrame("Frame", nil, frame.viewport)
-        list:SetPoint("LEFT", frame.viewport, "LEFT", 6, 0)
-        list:SetFrameLevel(frame.viewport:GetFrameLevel() + 800)
-        list.rows = {}
-        list.members = {}
-        frame.groupList = list
+    if frame == nil or frame.viewport == nil or AzerothCompendium.CreateInstanceGroupList == nil then return end
+    if frame.groupList == nil then
+        frame.groupList = AzerothCompendium:CreateInstanceGroupList(frame.viewport, frame.viewport:GetFrameLevel() + 800, {
+            ["findPoint"] = function(member) return MapWidget:FindMemberPoint(member) end,
+            ["isFollowing"] = function(member) return MapWidget:IsFollowingMember(member) end,
+            ["setFollowing"] = function(member) MapWidget:SetFollowing(member) end,
+            ["centerOn"] = function(member) MapWidget:CenterOnMember(member) end,
+        })
     end
 
-    local count = AzerothCompendium:GetInstanceGroupMembers(list.members)
-    if count < 1 then
-        list:Hide()
-
-        return
-    end
-
-    local width = 0
-    for index, member in ipairs(list.members) do
-        local row = list.rows[index]
-        if row == nil then
-            row = self:CreateGroupRow(list)
-            row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -(index - 1) * 22)
-            list.rows[index] = row
-        end
-
-        row.member = member
-        row.hasPos = self:FindMemberPoint(member) ~= nil
-        local color = member.class and (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(member.class) or RAID_CLASS_COLORS and RAID_CLASS_COLORS[member.class])
-        row.r, row.g, row.b = 1, 1, 1
-        if color then row.r, row.g, row.b = color.r, color.g, color.b end
-        AzerothCompendium:ApplyInstancePortraitPin(row.pin, member)
-        row.name:SetText(member.name or "")
-        if row.hasPos then
-            row.name:SetTextColor(row.r, row.g, row.b)
-            row:SetAlpha(1)
-        else
-            row.name:SetTextColor(0.55, 0.55, 0.55)
-            row:SetAlpha(0.55)
-        end
-
-        if row.pin.portrait and row.pin.portrait.SetDesaturated then row.pin.portrait:SetDesaturated(not row.hasPos or member.dead == true) end
-        if self:IsFollowingMember(member) then
-            row.bg:SetColorTexture(0.55, 0.42, 0.05, 0.7)
-        else
-            row.bg:SetColorTexture(0, 0, 0, 0.45)
-        end
-
-        width = max(width, ceil(row.name:GetStringWidth()) + 30)
-        row:Show()
-    end
-
-    for index = count + 1, #list.rows do
-        list.rows[index]:Hide()
-    end
-
-    for index = 1, count do
-        list.rows[index]:SetWidth(width)
-    end
-
-    list:SetSize(width, count * 22 - 2)
-    list:Show()
+    frame.groupList:Update(self.groupListAt == nil)
+    self.groupListAt = GetTime()
 end
 
 function MapWidget:ToggleSettingsPopover()
@@ -1074,16 +978,16 @@ function MapWidget:ToggleSettingsPopover()
                 {
                     ["label"] = "LID_MAPWIDGETPARTYPINSIZE",
                     ["min"] = 50,
-                    ["max"] = 250,
-                    ["get"] = function() return MapWidget:GetPartyPinScale() * 100 end,
-                    ["set"] = function(value) MapWidget:SetPartyPinScale(value / 100) end,
+                    ["max"] = 200,
+                    ["get"] = function() return MapWidget:GetPinSize("party") * 100 end,
+                    ["set"] = function(value) MapWidget:SetPartyPinSize(value / 100) end,
                 },
                 {
                     ["label"] = "LID_MAPWIDGETBOSSPINSIZE",
                     ["min"] = 50,
-                    ["max"] = 150,
-                    ["get"] = function() return MapWidget:GetBossPinScale() * 100 end,
-                    ["set"] = function(value) MapWidget:SetBossPinScale(value / 100) end,
+                    ["max"] = 200,
+                    ["get"] = function() return MapWidget:GetPinSize("boss") * 100 end,
+                    ["set"] = function(value) MapWidget:SetBossPinSize(value / 100) end,
                 },
             }
         )
