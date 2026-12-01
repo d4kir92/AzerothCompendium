@@ -1754,6 +1754,7 @@ local function UpdateBossPortrait(row, boss)
     row.info:ClearAllPoints()
     if not UsesBossPortraits() then
         row.portraitFrame:Hide()
+        if row.levelLabel then row.levelLabel:Hide() end
         row.info:SetPoint("RIGHT", row, "RIGHT", -6, 0)
         row.text:SetPoint("LEFT", row, "LEFT", 6, 0)
         row.text:SetPoint("RIGHT", row.info, "LEFT", -4, 0)
@@ -1785,8 +1786,34 @@ local function UpdateBossPortrait(row, boss)
 
     row.portrait:SetSize(size, size)
     UpdateBossLevelBadge(row, boss)
+    row.levelBadge:Hide()
     row.portraitFrame:Show()
-    row.text:SetPoint("LEFT", row.portraitFrame, "RIGHT", dragons and BOSS_TEXT_GAP or 6, -offsetY)
+    if row.levelLabel == nil then
+        row.levelLabel = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        row.levelLabel:SetJustifyH("LEFT")
+        row.levelLabel:SetTextColor(0.6, 0.6, 0.6)
+    end
+
+    local bossLevel = not (boss.all or boss.trash) and AzerothCompendium:GetBossLevel(boss) or nil
+    local labelText = nil
+    if bossLevel ~= nil and bossLevel >= LEVEL_SKULL_MIN then
+        labelText = AzerothCompendium:Trans("LID_LEVELFILTER") .. " ??"
+    elseif bossLevel ~= nil then
+        labelText = AzerothCompendium:Trans("LID_LEVEL", nil, bossLevel)
+    end
+
+    local textY = -offsetY
+    row.levelLabel:ClearAllPoints()
+    if labelText then
+        textY = textY + 6
+        row.levelLabel:SetText(labelText)
+        row.levelLabel:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -1)
+        row.levelLabel:Show()
+    else
+        row.levelLabel:Hide()
+    end
+
+    row.text:SetPoint("LEFT", row.portraitFrame, "RIGHT", dragons and BOSS_TEXT_GAP or 6, textY)
     row.text:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 end
 
