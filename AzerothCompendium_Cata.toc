@@ -2,17 +2,17 @@
 
 ## Version: 1.3.27
 ## Title: AzerothCompendium by |cff55d2ffD4KiR |T132115:16:16:0:0|t
-## Notes: Browse dungeon, raid, PvP, and reputation rewards
-## Notes-deDE: Durchsucht Beute aus Dungeons, Schlachtzügen, PvP und Ruf
-## Notes-esES: Consulta recompensas de mazmorras, bandas, JcJ y reputación
-## Notes-esMX: Consulta recompensas de calabozos, bandas, JcJ y reputación
-## Notes-frFR: Consulte le butin des donjons, raids, JcJ et réputations
-## Notes-itIT: Consulta ricompense di dungeon, incursioni, PvP e reputazione
-## Notes-koKR: 던전, 공격대, PvP 및 평판 보상을 살펴봅니다
-## Notes-ptBR: Consulte recompensas de masmorras, raides, JxJ e reputação
-## Notes-ruRU: Просматривайте награды подземелий, рейдов, PvP и репутации
-## Notes-zhCN: 浏览地下城、团队副本、PvP和声望奖励
-## Notes-zhTW: 瀏覽地城、團隊副本、PvP與聲望獎勵
+## Notes: Dungeon and raid journal with loot, quests, maps and a dungeon tracker, plus PvP and reputation rewards
+## Notes-deDE: Dungeon- und Schlachtzugsjournal mit Beute, Quests, Karten und Dungeon-Tracker sowie PvP- und Rufbelohnungen
+## Notes-esES: Diario de mazmorras y bandas con botín, misiones, mapas y seguimiento de mazmorras, además de recompensas JcJ y de reputación
+## Notes-esMX: Diario de calabozos y bandas con botín, misiones, mapas y seguimiento de calabozos, además de recompensas JcJ y de reputación
+## Notes-frFR: Journal des donjons et raids avec butin, quêtes, cartes et suivi de donjon, ainsi que les récompenses JcJ et de réputation
+## Notes-itIT: Diario di dungeon e incursioni con bottino, missioni, mappe e tracciamento dungeon, più ricompense PvP e di reputazione
+## Notes-koKR: 전리품, 퀘스트, 지도, 던전 추적기를 갖춘 던전 및 공격대 일지와 PvP 및 평판 보상
+## Notes-ptBR: Diário de masmorras e raides com saque, missões, mapas e rastreador de masmorras, além de recompensas JxJ e de reputação
+## Notes-ruRU: Журнал подземелий и рейдов с добычей, заданиями, картами и трекером подземелий, а также награды PvP и репутации
+## Notes-zhCN: 地下城与团队副本日志，含战利品、任务、地图和地下城追踪器，以及PvP和声望奖励
+## Notes-zhTW: 地城與團隊副本日誌，含戰利品、任務、地圖與地城追蹤器，以及PvP與聲望獎勵
 ## Author: D4KiR |T133737:16:16:0:0|t
 ## Category: Loot
 ## Category-deDE: Beute
