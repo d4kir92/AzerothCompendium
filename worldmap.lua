@@ -64,6 +64,9 @@ local WorldMap = {
         ["LIBRARYBOOKWORLDMAPPINS"] = "LIBRARYBOOKWORLDMAPPINS",
         ["BOSSDRAGONS"] = "BOSSDRAGONS",
         ["BOSSRAREDRAGONS"] = "BOSSRAREDRAGONS",
+        ["RAREALERT_DUNGEON"] = "RAREALERT_DUNGEON",
+        ["RAREALERT_WORLD"] = "RAREALERT_WORLD",
+        ["DESIGN"] = "DESIGN",
     },
     checkboxes = {},
     instances = {},
@@ -80,8 +83,9 @@ local WorldMap = {
 }
 AzerothCompendium.WorldMap = WorldMap
 function AzerothCompendium:GetSharedOption(key)
+    if key == "DESIGN" then return AzerothCompendium:GetDesign() end
     local own = WorldMap.sharedKeys[key]
-    local default = key ~= "BOSSDRAGONS" and key ~= "BOSSRAREDRAGONS"
+    local default = key ~= "BOSSDRAGONS" and key ~= "BOSSRAREDRAGONS" and key ~= "RAREALERT_WORLD"
     if strfind(own, "^MAPPINS_") then default = AzerothCompendium:GetConfig("MAPPINS", true) end
     return AzerothCompendium:GetConfig(own, default) ~= false
 end
@@ -91,7 +95,14 @@ function AzerothCompendium:IsBossDragonShown(rank)
 end
 
 function AzerothCompendium:OnSharedOptionChanged(key, value)
+    if key == "DESIGN" then
+        if AzerothCompendium.SetDesign ~= nil then AzerothCompendium:SetDesign(value, true) end
+        if AzerothCompendium.SyncSettingsControls ~= nil then AzerothCompendium:SyncSettingsControls() end
+        return
+    end
+
     if WorldMap.checkboxes[key] ~= nil then WorldMap.checkboxes[key]:SetChecked(value) end
+    if key == "RAREALERT_DUNGEON" or key == "RAREALERT_WORLD" then return end
     if key == "INSTANCEGROUPPOS" and AzerothCompendium.SetInstanceGroupPosEnabled ~= nil then
         AzerothCompendium:SetInstanceGroupPosEnabled(value ~= false)
     end
@@ -118,7 +129,8 @@ function AzerothCompendium:SetSharedOption(key, value)
 end
 
 AzerothCompendium:RegisterSharedSettings({
-    ["keys"] = {"DUNGEONWORLDMAPPINS", "MEETINGSTONEWORLDMAPPINS", "DUNGEONMINIMAPPINS", "MEETINGSTONEMINIMAPPINS", "INSTANCEPINS_BOSS", "INSTANCEPINS_ITEM", "INSTANCEPINS_QUEST", "INSTANCEPINS_ENTRANCE", "INSTANCEPINS_LEVEL", "INSTANCEPLAYERPOS", "INSTANCEGROUPPOS", "LIBRARYBOOKWORLDMAPPINS", "BOSSDRAGONS", "BOSSRAREDRAGONS"},
+    ["keys"] = {"DUNGEONWORLDMAPPINS", "MEETINGSTONEWORLDMAPPINS", "DUNGEONMINIMAPPINS", "MEETINGSTONEMINIMAPPINS", "INSTANCEPINS_BOSS", "INSTANCEPINS_ITEM", "INSTANCEPINS_QUEST", "INSTANCEPINS_ENTRANCE", "INSTANCEPINS_LEVEL", "INSTANCEPLAYERPOS", "INSTANCEGROUPPOS", "LIBRARYBOOKWORLDMAPPINS", "BOSSDRAGONS", "BOSSRAREDRAGONS", "RAREALERT_DUNGEON", "RAREALERT_WORLD"},
+    ["rawKeys"] = {"DESIGN"},
     ["getDB"] = function() return ACOTAB end,
     ["get"] = function(key) return AzerothCompendium:GetSharedOption(key) end,
     ["set"] = function(key, value) AzerothCompendium:SetConfig(WorldMap.sharedKeys[key], value) end,

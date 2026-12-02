@@ -90,13 +90,14 @@ function AzerothCompendium:GetDesign()
     return value
 end
 
-function AzerothCompendium:SetDesign(value)
+function AzerothCompendium:SetDesign(value, fromShared)
     if value ~= "forever" and not Theme.PALETTES[value] then value = "modern" end
     self:SetConfig("DESIGN", value)
     Theme.rawDesign = value
     Theme.design = value
     Theme:Refresh()
     Theme.PageText:RefreshAll()
+    if not fromShared and self.SetSharedSetting ~= nil then self:SetSharedSetting("DESIGN", value) end
 end
 
 function Theme:IsModern()

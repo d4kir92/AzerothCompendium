@@ -2,6 +2,10 @@ local _, AzerothCompendium = ...
 local _, _, CreateFrame = AzerothCompendium.TraceEnv("rarealert")
 local RareAlert = {}
 AzerothCompendium.RareAlert = RareAlert
+_G["D4RareAlertOwner"] = "AzerothCompendium"
+_G["D4RareAlertTest"] = function()
+    RareAlert:Show(nil, "Witherfang", nil, nil, "test")
+end
 RareAlert.config = {
     width = 250,
     height = 100,
