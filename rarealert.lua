@@ -20,6 +20,12 @@ RareAlert.rareClassifications = {
 }
 
 RareAlert.seen = {}
+RareAlert.pending = {}
+RareAlert.scanUnits = {"target", "mouseover", "focus"}
+for index = 1, 40 do
+    tinsert(RareAlert.scanUnits, "nameplate" .. index)
+end
+
 local function IsSecret(value)
     return issecretvalue ~= nil and issecretvalue(value)
 end
@@ -65,11 +71,13 @@ function RareAlert:RebuildWatch()
 end
 
 function RareAlert:CheckUnit(unit)
-    if unit == nil or self:InCombat() then return end
+    if unit == nil then return end
     local exists = UnitExists(unit)
     if IsSecret(exists) or not exists then return end
     local guid = UnitGUID(unit)
     if IsSecret(guid) or type(guid) ~= "string" or self.seen[guid] then return end
+    local combat = self:InCombat()
+    if combat and self.pending[guid] then return end
     local npcID = self:GetNpcID(guid)
     if npcID == nil then return end
     if self.watch == nil then self:RebuildWatch() end
@@ -84,8 +92,39 @@ function RareAlert:CheckUnit(unit)
     if IsSecret(dead) or dead then return end
     local name = UnitName(unit)
     if IsSecret(name) or type(name) ~= "string" or name == "" then return end
+    if combat then
+        self.pending[guid] = {
+            name = name,
+            boss = info.boss
+        }
+
+        self:Announce(name)
+
+        return
+    end
+
     self.seen[guid] = true
+    self.pending[guid] = nil
     self:Show(unit, name, info.boss)
+end
+
+function RareAlert:Announce(name)
+    if RaidNotice_AddMessage ~= nil and RaidWarningFrame ~= nil then pcall(RaidNotice_AddMessage, RaidWarningFrame, AzerothCompendium:Trans("LID_RAREALERT") .. " " .. name, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"]) end
+    if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING, "Master") end
+end
+
+function RareAlert:Rescan()
+    for _, unit in ipairs(self.scanUnits) do
+        self:CheckUnit(unit)
+    end
+
+    for guid, entry in pairs(self.pending) do
+        self.pending[guid] = nil
+        if not self.seen[guid] then
+            self.seen[guid] = true
+            self:Show(nil, entry.name, entry.boss)
+        end
+    end
 end
 
 function RareAlert:SavePosition()
@@ -229,11 +268,14 @@ function RareAlert:OnEvent(event, ...)
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
         self.watch = nil
         wipe(self.seen)
+        wipe(self.pending)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if self.hideAfterCombat then
             self.hideAfterCombat = nil
             self:Hide()
         end
+
+        self:Rescan()
     end
 end
 
