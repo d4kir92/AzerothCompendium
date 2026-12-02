@@ -3425,7 +3425,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         compendium.detailCount:ClearAllPoints()
-        compendium.detailCount:SetPoint("RIGHT", compendium.factionToggle.completedFilter, "LEFT", -12, 0)
+        compendium.detailCount:SetPoint("RIGHT", compendium.questTree.viewMode == "flow" and compendium.factionToggle.lockedFilter or compendium.factionToggle.completedFilter, "LEFT", -12, 0)
         local countText = AzerothCompendium:Trans("LID_QUESTCOUNT", nil, CountInstanceQuests(compendium.questTree.graph))
         local masked = AzerothCompendium:CountMaskedQuests(compendium.questTree.graph)
         if masked > 0 then countText = countText .. " · " .. AzerothCompendium:Trans("LID_QUESTSPOILERCOUNT", nil, masked) end
@@ -3595,6 +3595,7 @@ local function RefreshBosses()
     compendium.factionToggle.spoilerFilter.label:SetFontObject(AzerothCompendium:IsSpoilerFree() and GameFontNormalSmall or GameFontHighlightSmall)
     compendium.factionToggle.classHeader:SetShown(not compendium.overviewActive and not lootToggle)
     compendium.factionToggle:LayoutButtons(not compendium.overviewActive and not lootToggle)
+    compendium.factionToggle:UpdateLockedFilter()
     AzerothCompendium:SyncCompendiumClassFilter()
     if compendium.filterDropdown and compendium.filterDropdown.Refresh then compendium.filterDropdown:Refresh() end
     for side, button in ipairs(compendium.factionToggle.buttons) do
@@ -7451,6 +7452,10 @@ local function CreateJournal()
         SaveNavigationState()
     end
 
+    questTree.onViewModeChanged = function()
+        if compendium.factionToggle and compendium.factionToggle.UpdateLockedFilter then compendium.factionToggle:UpdateLockedFilter() end
+    end
+
     compendium.questTree = questTree
     AzerothCompendium.ProfileLap("CreateJournal.MapView")
     local mapView = CreateFrame("Frame", nil, compendium)
@@ -8186,12 +8191,30 @@ local function CreateJournal()
     end)
 
     compendium.factionToggle.spoilerFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    compendium.factionToggle.lockedFilter = CreateFrame("CheckButton", nil, compendium.factionToggle, "UICheckButtonTemplate")
+    compendium.factionToggle.lockedFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.QUESTHIDELOCKED == true)
+    compendium.factionToggle.lockedFilter:SetScript("OnClick", function(owner)
+        ACOTABPC = ACOTABPC or {}
+        ACOTABPC.QUESTHIDELOCKED = owner:GetChecked() == true
+        compendium.questTree:Layout()
+    end)
+
+    compendium.factionToggle.lockedFilter:SetScript("OnEnter", function(owner)
+        GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_HIDELOCKEDQUESTS")))
+        GameTooltip:AddLine(AzerothCompendium:Trans("LID_HIDELOCKEDQUESTSHINT"), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+
+    compendium.factionToggle.lockedFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    compendium.factionToggle.lockedFilter:Hide()
     do
         local toggle = compendium.factionToggle
         local _, playerClass = UnitClass("player")
         local classCoords = CLASS_ICON_TCOORDS and playerClass and CLASS_ICON_TCOORDS[playerClass]
         AzerothCompendium:MakeIconToggle(toggle.classHeader, classCoords and "Interface\\TargetingFrame\\UI-Classes-Circles" or "Interface\\Icons\\INV_Misc_QuestionMark", classCoords)        AzerothCompendium:MakeIconToggle(toggle.completedFilter, "Interface\\RaidFrame\\ReadyCheck-Ready")
         AzerothCompendium:MakeIconToggle(toggle.spoilerFilter, "Interface\\Icons\\Ability_Stealth")
+        AzerothCompendium:MakeIconToggle(toggle.lockedFilter, "Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
         toggle.separator = toggle:CreateTexture(nil, "ARTWORK")
         toggle.separator:SetSize(1, 20)
         toggle.separator:SetColorTexture(1, 1, 1, 0.2)
@@ -8223,6 +8246,18 @@ local function CreateJournal()
             self.spoilerFilter:SetPoint("RIGHT", self.classHeader, "LEFT", -6, 0)
             self.separator:Hide()
             self.completedFilter:SetPoint("RIGHT", self.spoilerFilter:IsShown() and self.spoilerFilter or self.classHeader, "LEFT", -6, 0)
+            self.lockedFilter:ClearAllPoints()
+            self.lockedFilter:SetPoint("RIGHT", self.completedFilter, "LEFT", -6, 0)
+        end
+
+        function toggle:UpdateLockedFilter()
+            local flow = compendium.questTree.viewMode == "flow"
+            self.lockedFilter:SetShown(flow and self:IsShown() and self.completedFilter:IsShown())
+            self.lockedFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.QUESTHIDELOCKED == true)
+            if middleKind == "quests" and (listKind == "dungeon" or listKind == "raid") and not compendium.overviewActive then
+                compendium.detailCount:ClearAllPoints()
+                compendium.detailCount:SetPoint("RIGHT", self.lockedFilter:IsShown() and self.lockedFilter or self.completedFilter, "LEFT", -12, 0)
+            end
         end
 
         toggle:LayoutButtons(false)

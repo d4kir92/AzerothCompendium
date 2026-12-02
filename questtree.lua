@@ -1792,7 +1792,7 @@ function ListBox.FlattenChains(items, expanded, out)
     end
 end
 
-ListBox.flow = {cardH = 42, lineH = 12, gap = 6, arrowH = 16, padTop = 2, columns = 3, minCardW = 150, boxGap = 14}
+ListBox.flow = {cardH = 42, lineH = 12, gap = 6, arrowH = 16, padTop = 2, columns = 3, minCardW = 150, boxGap = 14, lockedH = 32}
 
 function ListBox.PassClicks(frame)
     if frame.SetMouseClickEnabled then
@@ -1884,7 +1884,23 @@ function ListBox.GetCurrentStage(stages)
     return #stages
 end
 
-function ListBox.FlattenFlow(items, expanded, out, compact)
+function ListBox.GetLastUnlockedStage(stages)
+    for index = 2, #stages do
+        local locked = true
+        for _, child in ipairs(stages[index]) do
+            if GetQuestStatus(child.node.id, child.node) ~= "locked" then
+                locked = false
+                break
+            end
+        end
+
+        if locked then return index - 1 end
+    end
+
+    return #stages
+end
+
+function ListBox.FlattenFlow(items, expanded, out, compact, hideLocked)
     for _, item in ipairs(items) do
         local open = ListBox.IsFlowOpen(item, expanded)
         local group = {state = ListBox.GetState(item)}
@@ -1910,6 +1926,8 @@ function ListBox.FlattenFlow(items, expanded, out, compact)
                 if compact then
                     first = ListBox.GetCurrentStage(stages)
                     last = first
+                elseif hideLocked then
+                    last = ListBox.GetLastUnlockedStage(stages)
                 end
 
                 for index = first, last do
@@ -1927,6 +1945,13 @@ function ListBox.FlattenFlow(items, expanded, out, compact)
                             tinsert(out, {kind = "flow", cards = cards, depth = 0, box = group, connector = true, height = ListBox.GetFlowHeight(cards, true)})
                         end
                     end
+                elseif hideLocked and last < #stages then
+                    local hidden = 0
+                    for index = last + 1, #stages do
+                        hidden = hidden + #stages[index]
+                    end
+
+                    tinsert(out, {kind = "flowlocked", depth = 0, box = group, count = hidden, height = ListBox.flow.lockedH})
                 end
             end
         end
@@ -2053,12 +2078,7 @@ function ListBox.UpdateCard(card, child, selected)
     card:Show()
 end
 
-function ListBox.UpdateFlow(row, entry, selectedKey)
-    local flow = ListBox.flow
-    local cards = entry.cards
-    row.cards = row.cards or {}
-    row.flowKeys = {}
-    local top = entry.connector and flow.arrowH or flow.padTop
+function ListBox.ShowFlowArrow(row, shown)
     if row.arrow == nil then
         row.arrow = row:CreateTexture(nil, "ARTWORK")
         row.arrow:SetTexture(AzerothCompendium.Theme.MEDIA .. "chevron")
@@ -2068,7 +2088,25 @@ function ListBox.UpdateFlow(row, entry, selectedKey)
 
     row.arrow:ClearAllPoints()
     row.arrow:SetPoint("TOP", row, "TOP", 0, -1)
-    row.arrow:SetShown(top == flow.arrowH)
+    row.arrow:SetShown(shown)
+end
+
+function ListBox.UpdateFlowLocked(row, entry)
+    ListBox.ShowFlowArrow(row, true)
+    row.text:ClearAllPoints()
+    row.text:SetPoint("TOP", row.arrow, "BOTTOM", 0, -2)
+    row.text:SetFontObject("GameFontDisableSmall")
+    row.text:SetText(entry.count == 1 and AzerothCompendium:Trans("LID_QUESTFOLLOWUPONE") or format(AzerothCompendium:Trans("LID_QUESTFOLLOWUPCOUNT"), entry.count))
+    row.text:Show()
+end
+
+function ListBox.UpdateFlow(row, entry, selectedKey)
+    local flow = ListBox.flow
+    local cards = entry.cards
+    row.cards = row.cards or {}
+    row.flowKeys = {}
+    local top = entry.connector and flow.arrowH or flow.padTop
+    ListBox.ShowFlowArrow(row, top == flow.arrowH)
     local width = row:GetWidth() or 0
     local lineHeights = ListBox.GetFlowLineHeights(cards)
     local lineTops = {}
@@ -2298,7 +2336,7 @@ local function UpdateListRow(row, entry, index, expanded, selectedKey)
     row.node = entry.item and entry.item.node or nil
     row.attunement = entry.attunement
     row.flowKeys = nil
-    local flow = entry.kind == "flow"
+    local flow = entry.kind == "flow" or entry.kind == "flowlocked"
     row:EnableMouse(not flow)
     if row.arrow then row.arrow:SetShown(false) end
     for _, card in ipairs(row.cards or {}) do
@@ -2312,7 +2350,12 @@ local function UpdateListRow(row, entry, index, expanded, selectedKey)
 
         row.background:SetColorTexture(0, 0, 0, 0)
         row:SetHeight(entry.height)
-        ListBox.UpdateFlow(row, entry, selectedKey)
+        if entry.kind == "flowlocked" then
+            ListBox.UpdateFlowLocked(row, entry)
+        else
+            ListBox.UpdateFlow(row, entry, selectedKey)
+        end
+
         row:Show()
 
         return
@@ -3447,7 +3490,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         local expanded = self:GetListExpanded()
         if self.viewMode == "flow" then
             ListBox.SetFlowWidth(max(1, listW) - 2 * (ListBox.marginX + ListBox.padX))
-            ListBox.FlattenFlow(items, expanded, entries, self.compact)
+            ListBox.FlattenFlow(items, expanded, entries, self.compact, not self.compact and type(ACOTABPC) == "table" and ACOTABPC.QUESTHIDELOCKED == true)
         elseif chains then
             ListBox.FlattenChains(items, expanded, entries)
         elseif #items > 0 or attunement ~= nil then
@@ -3609,6 +3652,8 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             SetHScroll(0)
             scroll:SetVerticalScroll(0)
         end
+
+        if self.onViewModeChanged then self.onViewModeChanged(mode) end
     end
 
     function tree:Layout()
