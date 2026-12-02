@@ -2352,6 +2352,7 @@ function Widget:CreateFrame()
     frame.zoneLabel:SetJustifyH("LEFT")
     frame.zoneLabel:SetWordWrap(false)
     frame.list = ui.CreateScroller(frame.content, c.rowH, function(parent) return Widget:CreateQuestRow(parent, true) end, 0, 0)
+    frame.list.protectedInCombat = true
     frame.list.acoTheme = {}
     frame.list.acoKeepLight = true
     if frame.list.bar and frame.list.bar.SetHideIfUnscrollable then frame.list.bar:SetHideIfUnscrollable(true) end

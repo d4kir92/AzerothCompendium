@@ -513,6 +513,33 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
     end
 
     scroller.content = content
+    local function IsProtectedInCombat(sel)
+        if not (InCombatLockdown and InCombatLockdown()) then return false end
+        if sel.protectedInCombat then return true end
+        if sel.content and sel.content.IsProtected and sel.content:IsProtected() then return true end
+        if sel.IsProtected and sel:IsProtected() then return true end
+        return false
+    end
+
+    local function DeferCombatRefresh(sel)
+        local watcher = AzerothCompendium.scrollerCombatWatcher
+        if watcher == nil then
+            watcher = CreateFrame("Frame")
+            watcher.pending = {}
+            watcher:SetScript("OnEvent", function(w)
+                w:UnregisterEvent("PLAYER_REGEN_ENABLED")
+                local pending = w.pending
+                w.pending = {}
+                for target in pairs(pending) do
+                    target:QueueRefresh()
+                end
+            end)
+            AzerothCompendium.scrollerCombatWatcher = watcher
+        end
+        watcher.pending[sel] = true
+        watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+    end
+
     function scroller:GetViewport()
         if type(self.box) == "table" then return self.box end
         if type(self.scroll) == "table" then return self.scroll end
@@ -520,6 +547,10 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
     end
 
     function scroller:UpdateScroll()
+        if IsProtectedInCombat(self) then
+            DeferCombatRefresh(self)
+            return
+        end
         local height = max(1, (self.contentHeight or #self.data * (self.rowHeight + self.rowGap)) - self.rowGap)
         self.content:SetHeight(height)
         if type(self.scroll) == "table" then
@@ -592,6 +623,11 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
     end
 
     function scroller:SetData(data, keepScroll)
+        if IsProtectedInCombat(self) then
+            self.data = data or {}
+            DeferCombatRefresh(self)
+            return
+        end
         if virtual and not keepScroll then
             self.layingOutRows = true
             self:ScrollToTop()
@@ -606,11 +642,19 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
         sel:SetScript("OnUpdate", nil)
         if not sel.refreshPending then return end
         sel.refreshPending = nil
+        if IsProtectedInCombat(sel) then
+            DeferCombatRefresh(sel)
+            return
+        end
         sel:Refresh()
         AzerothCompendium.Theme.PageText:Refresh(sel)
     end
 
     function scroller:QueueRefresh()
+        if IsProtectedInCombat(self) then
+            DeferCombatRefresh(self)
+            return
+        end
         self.refreshPending = true
         self:SetScript("OnUpdate", self.OnRefreshUpdate)
     end
@@ -629,7 +673,7 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
     end
 
     function scroller:RenderVisibleRows(force)
-        if self.rowOffsets == nil or self.layingOutRows then return end
+        if self.rowOffsets == nil or self.layingOutRows or IsProtectedInCombat(self) then return end
         local top = self.scroll:GetVerticalScroll()
         local bottom = top + self.scroll:GetHeight()
         local low, high = 1, #self.data + 1
@@ -665,6 +709,12 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
     end
 
     function scroller:Refresh()
+        if IsProtectedInCombat(self) then
+            DeferCombatRefresh(self)
+            return
+        end
+        local watcher = AzerothCompendium.scrollerCombatWatcher
+        if watcher and watcher.pending then watcher.pending[self] = nil end
         local viewport = self:GetViewport()
         local width = viewport and viewport:GetWidth() or 0
         if width <= 0 then
@@ -725,7 +775,7 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
 
     scroller.bannerHeight = 0
     function scroller:SetBannerOffset(offset)
-        if self.bannerHeight == offset then return end
+        if self.bannerHeight == offset or IsProtectedInCombat(self) then return end
         self.bannerHeight = offset
         local viewport = self:GetViewport()
         if viewport then viewport:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -inset - offset) end
