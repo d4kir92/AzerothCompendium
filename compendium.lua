@@ -215,6 +215,8 @@ local validListKinds = {
     raid = true,
     pvp = true,
     faction = true,
+    currencies = true,
+    sets = true,
     allitems = true,
     worldquestitems = true,
     wishlist = true
@@ -229,7 +231,8 @@ local validMiddleKinds = {
 local validDetailKinds = {
     loot = true,
     spells = true,
-    model = true
+    model = true,
+    quests = true
 }
 
 local listKind = "dashboard"
@@ -356,6 +359,7 @@ local function GetAllLoot(inst, countOnly, recipesOnly)
 end
 
 local function IsInstanceVisible(inst)
+    if AzerothCompendium:IsForeverHiddenInstance(inst) then return false end
     if not IsClassicEra() then return true end
     if inst.forever then return false end
     if not AzerothCompendium:IsInstanceInFlavor(inst) then return false end
@@ -420,6 +424,7 @@ local function InstanceMatches(inst)
     if searchText == "" then return true end
     if Matches(AzerothCompendium:GetInstanceName(inst)) then return true end
     if Matches(inst.name) then return true end
+    if inst.currencyID and Matches(AzerothCompendium:GetCostCurrencyName(inst.currencyID)) then return true end
     for _, boss in ipairs(inst.bosses or {}) do
         if BossMatches(boss) then return true end
     end
@@ -1040,7 +1045,7 @@ function VENDOR_MAP.Update(row)
 end
 
 function VENDOR_MAP.Show(row, inst)
-    local location = listKind == "faction" and inst.factionID and AzerothCompendium.VENDORLOCATIONS and AzerothCompendium.VENDORLOCATIONS[inst.id]
+    local location = (listKind == "faction" and inst.factionID or listKind == "currencies" and inst.vendor) and AzerothCompendium.VENDORLOCATIONS and AzerothCompendium.VENDORLOCATIONS[inst.id]
     local art = location and VENDOR_MAP.GetArt(location[1])
     if not art then
         VENDOR_MAP.Hide(row)
@@ -1608,6 +1613,11 @@ local function UpdateInstanceRow(row, inst)
         row.subText:Show()
     else
         row.text:SetText(AzerothCompendium:GetInstanceName(inst))
+        local currencySub = inst.currencyID and row.subText and UsesLoadingScreens() and AzerothCompendium:GetCurrencySubText(inst.currencyID)
+        if currencySub then
+            row.subText:SetText(currencySub)
+            row.subText:Show()
+        end
     end
 
     if inst.minLevel and inst.maxLevel and inst.minLevel == inst.maxLevel then
@@ -2348,7 +2358,7 @@ end
 local function FindWishlistSource(itemID, source)
     if type(source) == "table" and source.kind == "worldquestitems" then return nil, nil, nil end
     if not IsItemVisible(itemID) then return nil, nil, nil end
-    local kinds = {"dungeon", "raid", "pvp", "faction", "sets"}
+    local kinds = {"dungeon", "raid", "pvp", "faction", "currencies", "sets"}
     if type(source) == "table" and source.kind ~= nil then
         for _, inst in ipairs(AzerothCompendium:GetInstances(source.kind)) do
             if IsInstanceVisible(inst) and GetInstanceKey(inst) == source.instance then
@@ -2585,10 +2595,18 @@ local function UpdateModel()
     return applied
 end
 
-AzerothCompendium.KindTabOrder = {"dashboard", "dungeon", "raid", "pvp", "faction", "sets", "worldquestitems", "allitems", "wishlist", "settings"}
+AzerothCompendium.KindTabOrder = {"dashboard", "dungeon", "raid", "pvp", "faction", "currencies", "sets", "worldquestitems", "allitems", "wishlist", "settings"}
+function AzerothCompendium:HasVisibleKindInstances(kind)
+    for _, inst in ipairs(self:GetInstances(kind)) do
+        if IsInstanceVisible(inst) then return true end
+    end
+    return false
+end
+
 function AzerothCompendium:IsKindTabShown(kind)
     if kind == "settings" then return true end
     if kind == "wishlist" then return self:IsWishlistEnabled() end
+    if kind == "currencies" and not self:HasVisibleKindInstances(kind) then return false end
     return self:GetConfig("SHOWTAB_" .. strupper(kind), true) ~= false
 end
 
@@ -3442,6 +3460,7 @@ local function RefreshDetail(keepLootScroll)
     if middleKind == "map" and (listKind == "dungeon" or listKind == "raid") then
         compendium.loot:Hide()
         compendium.spells:Hide()
+        if compendium.detailQuestTree then compendium.detailQuestTree:Hide() end
         if compendium.model then compendium.model:Hide() end
         for _, button in pairs(compendium.detailTabs) do
             button:Hide()
@@ -3462,6 +3481,7 @@ local function RefreshDetail(keepLootScroll)
     if middleKind == "quests" and (listKind == "dungeon" or listKind == "raid") then
         compendium.loot:Hide()
         compendium.spells:Hide()
+        if compendium.detailQuestTree then compendium.detailQuestTree:Hide() end
         if compendium.model then compendium.model:Hide() end
         for _, button in pairs(compendium.detailTabs) do
             button:Hide()
@@ -3491,13 +3511,50 @@ local function RefreshDetail(keepLootScroll)
     local showCount = false
     local empty = false
     local lootOnly = selectedInstance ~= nil and (selectedInstance.vendor == true or selectedBoss ~= nil and (selectedBoss.trash == true or selectedBoss.all == true))
-    if lootOnly and detailKind ~= "loot" then detailKind = "loot" end
+    local hasSetQuests = listKind == "sets" and selectedInstance ~= nil and AzerothCompendium:HasSetQuests(selectedInstance, selectedBoss)
+    if lootOnly and detailKind ~= "loot" and not (detailKind == "quests" and hasSetQuests) then detailKind = "loot" end
+    if not hasSetQuests and detailKind == "quests" then detailKind = "loot" end
     for kind, button in pairs(compendium.detailTabs) do
-        if kind ~= "loot" and lootOnly then
+        if kind == "quests" then
+            button:SetShown(hasSetQuests)
+        elseif kind ~= "loot" and lootOnly then
             button:Hide()
         else
             button:Show()
         end
+    end
+
+    if compendium.detailQuestTree then compendium.detailQuestTree:Hide() end
+    if detailKind == "quests" and hasSetQuests then
+        compendium.loot:Hide()
+        compendium.spells:Hide()
+        if compendium.model then compendium.model:Hide() end
+        compendium.classFilter:Hide()
+        compendium.classFilterLabel:Hide()
+        compendium.lootQuality:Hide()
+        compendium.professionFilter:Hide()
+        compendium.lowChanceFilter:Hide()
+        compendium.empty:Hide()
+        compendium.detailTitle:SetText("")
+        local hideCompleted = type(ACOTABPC) == "table" and ACOTABPC.HIDECOMPLETEDQUESTS == true
+        local graph = AzerothCompendium:GetSetQuestGraph(selectedInstance, selectedBoss, searchText ~= "" and QuestNodeMatches or nil, hideCompleted)
+        compendium.detailQuestTree.instance = selectedInstance
+        compendium.detailQuestTree:SetGraph(graph)
+        compendium.detailQuestTree:Show()
+        compendium.factionToggle:ClearAllPoints()
+        compendium.factionToggle:SetPoint("BOTTOMRIGHT", compendium.detailQuestTree, "TOPRIGHT", -2, 4)
+        compendium.factionToggle:Show()
+        compendium.factionToggle.completedFilter:Show()
+        compendium.factionToggle.classHeader:Hide()
+        compendium.factionToggle:LayoutButtons(true)
+        compendium.factionToggle:UpdateLockedFilter()
+        compendium.detailCount:ClearAllPoints()
+        compendium.detailCount:SetPoint("RIGHT", compendium.factionToggle.lockedFilter:IsShown() and compendium.factionToggle.lockedFilter or compendium.factionToggle.completedFilter, "LEFT", -12, 0)
+        compendium.detailCount:SetText(AzerothCompendium:Trans("LID_QUESTCOUNT", nil, CountInstanceQuests(graph)))
+        compendium.detailCount:Show()
+        UpdateTabs(compendium.detailTabs, detailKind)
+        SaveNavigationState()
+        return
     end
 
     if detailKind == "loot" then
@@ -3545,6 +3602,15 @@ local function RefreshDetail(keepLootScroll)
         compendium.detailCount:SetText("")
         compendium.classFilter:Show()
         compendium.classFilterLabel:Show()
+        if listKind == "sets" and not compendium.overviewActive then
+            compendium.factionToggle:ClearAllPoints()
+            compendium.factionToggle:SetPoint("RIGHT", compendium.classFilterLabel, "LEFT", -12, 0)
+            compendium.factionToggle:Show()
+            compendium.factionToggle.completedFilter:Hide()
+            compendium.factionToggle.classHeader:Hide()
+            compendium.factionToggle:LayoutButtons(false)
+            compendium.factionToggle:UpdateLockedFilter()
+        end
         empty = count == 0
     elseif detailKind == "spells" then
         compendium.spells:SetData(GetSpellList())
@@ -3657,7 +3723,7 @@ local function RefreshBosses()
         button.icon:SetAlpha(enabled and 1 or 0.45)
     end
     if compendium.overviewActive and AzerothCompendium:IsGroupedKind(listKind) then
-        for _, frame in ipairs({compendium.bosses, compendium.bossTitle, compendium.questTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.empty}) do frame:Hide() end
+        for _, frame in ipairs({compendium.bosses, compendium.bossTitle, compendium.questTree, compendium.detailQuestTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.empty}) do frame:Hide() end
         if compendium.model then compendium.model:Hide() end
         for _, tab in pairs(compendium.middleTabs) do tab:Hide() end
         compendium.lfgTab:Hide()
@@ -4006,12 +4072,19 @@ local function ShowItemTooltip(row)
 
     if row.boss ~= nil then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format(AzerothCompendium:Trans("LID_DROPPEDBY"), AzerothCompendium:GetBossName(row.boss))), 1, 0.82, 0) end
     if not row.isWishlist and selectedInstance and selectedInstance.vendor then AzerothCompendium:AddItemCostToTooltip(GameTooltip, row.itemID) end
+    if not row.isWishlist and row.setQuestID ~= nil and row.setSourceText ~= nil then
+        GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTS") .. ": " .. row.setSourceText), 1, 0.82, 0)
+    elseif not row.isWishlist and row.setSourceText ~= nil then
+        GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format(AzerothCompendium:Trans("LID_SOURCE"), row.setSourceText)), 1, 1, 1)
+    end
     if row.worldQuestItem ~= nil then
         GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format(AzerothCompendium:Trans("LID_STARTSQUEST"), row.worldQuestItem.questName)), 1, 0.82, 0)
         GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format(AzerothCompendium:Trans("LID_SOURCE"), row.worldQuestItem.sourceText)), 1, 1, 1)
     end
 
-    if not row.isWishlist and row.boss ~= nil and MapPins.GetBossLevel(row.boss) ~= nil then
+    if not row.isWishlist and row.setQuestID ~= nil then
+        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_GOTOSOURCE"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    elseif not row.isWishlist and row.boss ~= nil and MapPins.GetBossLevel(row.boss) ~= nil then
         GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_SHOWBOSSONMAP"), 0.9, 0.9, 0.9, 1, 0.82, 0)
     elseif row.isWishlist then
         GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_GOTOSOURCE"), 0.9, 0.9, 0.9, 1, 0.82, 0)
@@ -4104,6 +4177,14 @@ local function CreateLootRow(scroller)
 
         if button == "RightButton" then
             ShowWishlistMenu(sel, sel.itemID, sel.wishlistSource)
+            return
+        end
+
+        if button == "LeftButton" and sel.setQuestID ~= nil and not (IsModifiedClick and IsModifiedClick()) then
+            detailKind = "quests"
+            SaveNavigationState()
+            RefreshDetail()
+            if compendium.detailQuestTree and compendium.detailQuestTree.FocusQuest then compendium.detailQuestTree:FocusQuest(sel.setQuestID) end
             return
         end
 
@@ -4287,6 +4368,8 @@ local function CreateLootRow(scroller)
             self.boss = nil
             self.jumpBoss = nil
             self.wishlistSource = nil
+            self.setQuestID = nil
+            self.setSourceText = nil
             AzerothCompendium:UpdateWishlistStar(self, self.icon, nil)
             self.name:SetText(entry.name .. " (" .. entry.count .. ")")
             self.name:SetTextColor(1, 0.82, 0)
@@ -4301,6 +4384,8 @@ local function CreateLootRow(scroller)
         end
         self:UpdateMobs(entry)
         self.itemID = itemID
+        self.setQuestID = nil
+        self.setSourceText = nil
         AzerothCompendium:UpdateWishlistStar(self, self.icon, itemID)
         self.jumpBoss = entry.source
         self.boss = entry.source or selectedInstance and not selectedInstance.vendor and selectedBoss or nil
@@ -4320,9 +4405,20 @@ local function CreateLootRow(scroller)
 
         self.slot:SetText(AzerothCompendium:GetItemSlotText(itemID))
         local cost = selectedInstance and selectedInstance.vendor and not entry.source and AzerothCompendium:GetItemCostText(itemID)
+        local setSource, setQuestID, setSourcePlain = nil, nil, nil
+        if not cost and listKind == "sets" then setSource, setQuestID, setSourcePlain = AzerothCompendium:GetSetItemSourceText(itemID, selectedBoss) end
         if cost then
             self.chance:SetText(cost)
             self.chance:SetTextColor(1, 1, 1)
+        elseif setSource then
+            self.setQuestID = setQuestID
+            self.setSourceText = setSourcePlain
+            self.chance:SetText(setSource)
+            if setQuestID then
+                self.chance:SetTextColor(1, 0.82, 0)
+            else
+                self.chance:SetTextColor(0.78, 0.84, 0.9)
+            end
         elseif chance ~= nil and AzerothCompendium:GetConfig("SHOWCHANCE", true) then
             self.chance:SetText(format("%.2f%%", chance))
             if chance >= 50 then
@@ -5674,7 +5770,7 @@ local function SetSpecialMode(mode)
     if compendium.overview then compendium.overview:Hide() end
     if enabled then compendium.overviewActive = false end
     if compendium.instancePopup then compendium.instancePopup:Hide() end
-    local regular = {compendium.instanceControl, compendium.factionToggle, compendium.bossTitle, compendium.bosses, compendium.questTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.empty}
+    local regular = {compendium.instanceControl, compendium.factionToggle, compendium.bossTitle, compendium.bosses, compendium.questTree, compendium.detailQuestTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.empty}
     if compendium.model then tinsert(regular, compendium.model) end
     for _, tab in pairs(compendium.detailTabs or {}) do
         tinsert(regular, tab)
@@ -5718,8 +5814,8 @@ local function SetSpecialMode(mode)
     if AzerothCompendium.ItemBrowser.panel then AzerothCompendium.ItemBrowser.panel:SetShown(mode == "allitems") end
     if compendium.dashboard then compendium.dashboard:SetShown(mode == "dashboard") end
     if compendium.settingsPanel then compendium.settingsPanel:SetShown(mode == "settings") end
-    for _, tab in pairs(compendium.wishlistTabs or {}) do
-        tab:SetShown(mode == "wishlist")
+    for kind, tab in pairs(compendium.wishlistTabs or {}) do
+        tab:SetShown(mode == "wishlist" and (kind ~= "currencies" or AzerothCompendium:HasVisibleKindInstances(kind)))
     end
 
     if compendium.wishlist then
@@ -5835,6 +5931,7 @@ end
 
 local function RefreshWishlistView()
     if compendium == nil or compendium.wishlist == nil then return end
+    if type(ACOTABPC) == "table" and ACOTABPC.WISHLISTCATEGORY == "currencies" and not AzerothCompendium:HasVisibleKindInstances("currencies") then ACOTABPC.WISHLISTCATEGORY = "dungeon" end
     SetSpecialMode("wishlist")
     local list = GetWishlistList()
     compendium.wishlist.fullList = list
@@ -5858,7 +5955,7 @@ function AzerothCompendium:CreateWishlistTabs()
     ACOTABPC = ACOTABPC or {}
     local pvpIcon = "Interface\\Icons\\INV_BannerPVP_02"
     if UnitFactionGroup and UnitFactionGroup("player") == "Horde" then pvpIcon = "Interface\\Icons\\INV_BannerPVP_01" end
-    local categories = {{"dungeon", "LID_DUNGEONS", "Interface\\AddOns\\AzerothCompendium\\media\\ui\\dungeons"}, {"raid", "LID_RAIDS", "Interface\\Icons\\INV_Misc_Head_Dragon_01"}, {"pvp", "LID_PVP", pvpIcon}, {"faction", "LID_REPUTATION", "Interface\\Icons\\INV_Shirt_GuildTabard_01"}, {"sets", "LID_SETS", "Interface\\Icons\\INV_Chest_Plate03"},{"worldquestitems", "LID_WORLDQUESTITEMS", "Interface\\Icons\\INV_Misc_Book_09"}}
+    local categories = {{"dungeon", "LID_DUNGEONS", "Interface\\AddOns\\AzerothCompendium\\media\\ui\\dungeons"}, {"raid", "LID_RAIDS", "Interface\\Icons\\INV_Misc_Head_Dragon_01"}, {"pvp", "LID_PVP", pvpIcon}, {"faction", "LID_REPUTATION", "Interface\\Icons\\INV_Shirt_GuildTabard_01"}, {"sets", "LID_SETS", "Interface\\Icons\\INV_Chest_Plate03"}, {"worldquestitems", "LID_WORLDQUESTITEMS", "Interface\\Icons\\INV_Misc_Book_09"}, {"currencies", "LID_CURRENCIES", "Interface\\Icons\\INV_Misc_Coin_16"}}
     compendium.wishlistTabs = {}
     local previous = nil
     for _, info in ipairs(categories) do
@@ -6037,8 +6134,8 @@ function AzerothCompendium:RefreshDashboard()
     SetSpecialMode("dashboard")
     local panel = compendium.dashboard
     local entries = {}
-    local keys = {dungeon = "LID_DUNGEONS", raid = "LID_RAIDS", pvp = "LID_PVP", faction = "LID_REPUTATION", sets = "LID_SETS", worldquestitems = "LID_WORLDQUESTITEMS", allitems = "LID_ALLITEMS", wishlist = "LID_WISHLIST", settings = "LID_SETTINGS"}
-    for _, kind in ipairs({"dungeon", "raid", "pvp", "faction", "sets", "worldquestitems", "allitems", "wishlist", "settings"}) do
+    local keys = {dungeon = "LID_DUNGEONS", raid = "LID_RAIDS", pvp = "LID_PVP", faction = "LID_REPUTATION", currencies = "LID_CURRENCIES", sets = "LID_SETS", worldquestitems = "LID_WORLDQUESTITEMS", allitems = "LID_ALLITEMS", wishlist = "LID_WISHLIST", settings = "LID_SETTINGS"}
+    for _, kind in ipairs({"dungeon", "raid", "pvp", "faction", "currencies", "sets", "worldquestitems", "allitems", "wishlist", "settings"}) do
         local tab = compendium.kindTabs[kind]
         if self:IsKindTabShown(kind) then
             local entry = {tab = tab, label = self:Trans(keys[kind]), icon = tab.Icon:GetTexture()}
@@ -6068,7 +6165,7 @@ function AzerothCompendium:RefreshDashboard()
     end
     local tabOrder = {}
     local position = 0
-    for _, kind in ipairs({"dungeon", "raid", "pvp", "faction", "sets", "worldquestitems", "allitems", "wishlist", "settings"}) do
+    for _, kind in ipairs({"dungeon", "raid", "pvp", "faction", "currencies", "sets", "worldquestitems", "allitems", "wishlist", "settings"}) do
         if kind == "allitems" then
             for _, module in ipairs(self.ModuleTabs) do
                 if module.insertBefore == "wishlist" then
@@ -6128,10 +6225,8 @@ end
 
 local function RefreshCurrentView()
     if compendium ~= nil then compendium.viewDirty = false end
-    if listKind == "wishlist" and not AzerothCompendium:IsWishlistEnabled() then
-        listKind = "dungeon"
-        selectedInstance = nil
-        selectedBoss = nil
+    if compendium ~= nil and compendium.kindTabs[listKind] and not AzerothCompendium:IsKindTabShown(listKind) then
+        ApplyKindNavigation(AzerothCompendium:GetFirstShownKindTab())
         SaveNavigationState()
     end
     UpdateKindTabs()
@@ -7173,7 +7268,7 @@ function AzerothCompendium:CreateInstanceControls()
             available = available - 169 - filterWidth
             dropdownWidth = max(110, min(300, floor(available / 4) * 2))
             searchWidth = dropdownWidth
-        elseif listKind == "pvp" or listKind == "faction" or listKind == "sets" then
+        elseif listKind == "pvp" or listKind == "faction" or listKind == "currencies" or listKind == "sets" then
             searchWidth = max(110, min(300, floor((available - 169 - dropdownWidth) / 2) * 2))
         end
         self:SetWidth(dropdownWidth)
@@ -7403,7 +7498,7 @@ local function CreateJournal()
     local pvpIcon = "Interface\\Icons\\INV_BannerPVP_02"
     if UnitFactionGroup and UnitFactionGroup("player") == "Horde" then pvpIcon = "Interface\\Icons\\INV_BannerPVP_01" end
     local previousTab = nil
-    for _, info in ipairs({{"dashboard", "LID_OVERVIEW", "Interface\\Icons\\INV_Misc_Map_01"}, {"dungeon", "LID_DUNGEONS", "Interface\\AddOns\\AzerothCompendium\\media\\ui\\dungeons"}, {"raid", "LID_RAIDS", "Interface\\Icons\\INV_Misc_Head_Dragon_01"}, {"pvp", "LID_PVP", pvpIcon}, {"faction", "LID_REPUTATION", "Interface\\Icons\\INV_Shirt_GuildTabard_01"}, {"sets", "LID_SETS", "Interface\\Icons\\INV_Chest_Plate03"},{"worldquestitems", "LID_WORLDQUESTITEMS", "Interface\\Icons\\INV_Misc_Book_09"}, {"allitems", "LID_ALLITEMS", 134442}, {"wishlist", "LID_WISHLIST", "Interface\\Icons\\INV_Misc_Note_01"}, {"settings", "LID_SETTINGS", "Interface\\Icons\\INV_Misc_Gear_01"},}) do
+    for _, info in ipairs({{"dashboard", "LID_OVERVIEW", "Interface\\Icons\\INV_Misc_Map_01"}, {"dungeon", "LID_DUNGEONS", "Interface\\AddOns\\AzerothCompendium\\media\\ui\\dungeons"}, {"raid", "LID_RAIDS", "Interface\\Icons\\INV_Misc_Head_Dragon_01"}, {"pvp", "LID_PVP", pvpIcon}, {"faction", "LID_REPUTATION", "Interface\\Icons\\INV_Shirt_GuildTabard_01"}, {"currencies", "LID_CURRENCIES", "Interface\\Icons\\INV_Misc_Coin_16"}, {"sets", "LID_SETS", "Interface\\Icons\\INV_Chest_Plate03"}, {"worldquestitems", "LID_WORLDQUESTITEMS", "Interface\\Icons\\INV_Misc_Book_09"}, {"allitems", "LID_ALLITEMS", 134442}, {"wishlist", "LID_WISHLIST", "Interface\\Icons\\INV_Misc_Note_01"}, {"settings", "LID_SETTINGS", "Interface\\Icons\\INV_Misc_Gear_01"},}) do
         local kind = info[1]
         local tab = CreateSideTab(compendium, info[2], info[3], function()
             if kind == "wishlist" and not AzerothCompendium:IsWishlistEnabled() then return end
@@ -8247,6 +8342,7 @@ local function CreateJournal()
         ACOTABPC = ACOTABPC or {}
         ACOTABPC.QUESTHIDELOCKED = owner:GetChecked() == true
         compendium.questTree:Layout()
+        if compendium.detailQuestTree and compendium.detailQuestTree:IsShown() then compendium.detailQuestTree:Layout() end
     end)
 
     compendium.factionToggle.lockedFilter:SetScript("OnEnter", function(owner)
@@ -8301,10 +8397,11 @@ local function CreateJournal()
         end
 
         function toggle:UpdateLockedFilter()
-            local flow = compendium.questTree.viewMode == "flow"
+            local activeTree = compendium.detailQuestTree and compendium.detailQuestTree:IsShown() and compendium.detailQuestTree or compendium.questTree
+            local flow = activeTree.viewMode == "flow"
             self.lockedFilter:SetShown(flow and self:IsShown() and self.completedFilter:IsShown())
             self.lockedFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.QUESTHIDELOCKED == true)
-            if middleKind == "quests" and (listKind == "dungeon" or listKind == "raid") and not compendium.overviewActive then
+            if (middleKind == "quests" and (listKind == "dungeon" or listKind == "raid") or listKind == "sets" and detailKind == "quests") and not compendium.overviewActive then
                 compendium.detailCount:ClearAllPoints()
                 compendium.detailCount:SetPoint("RIGHT", self.lockedFilter:IsShown() and self.lockedFilter or self.completedFilter, "LEFT", -12, 0)
             end
@@ -8373,6 +8470,13 @@ local function CreateJournal()
     spells:SetAllPoints(loot)
     spells:Hide()
     compendium.spells = spells
+    local detailQuestTree = AzerothCompendium:CreateQuestTree(compendium)
+    AddContentBorder(detailQuestTree)
+    detailQuestTree:SetAllPoints(loot)
+    detailQuestTree:Hide()
+    detailQuestTree.OpenInstance = questTree.OpenInstance
+    detailQuestTree.onViewModeChanged = questTree.onViewModeChanged
+    compendium.detailQuestTree = detailQuestTree
     compendium.detailTabs = {}
     local spellTab = CreateTabButton(compendium, "LID_ABILITIES", TAB_ICONS["spells"], function()
         detailKind = "spells"
@@ -8386,10 +8490,18 @@ local function CreateJournal()
         RefreshDetail()
     end)
 
+    local detailQuestTab = CreateTabButton(compendium, "LID_QUESTS", TAB_ICONS["quests"], function()
+        detailKind = "quests"
+        SaveNavigationState()
+        RefreshDetail()
+    end)
+
     compendium.detailTabs["loot"] = lootTab
     compendium.detailTabs["spells"] = spellTab
+    compendium.detailTabs["quests"] = detailQuestTab
     AzerothCompendium:AnchorContentTab(lootTab, loot)
     AzerothCompendium:AnchorContentTab(spellTab, loot, lootTab)
+    AzerothCompendium:AnchorContentTab(detailQuestTab, loot, lootTab)
     local lastDetailTab = spellTab
     AzerothCompendium.ProfileLap("CreateJournal.Detail")
     local model = CreateModelFrame(compendium)
@@ -8601,6 +8713,10 @@ function AzerothCompendium:RefreshCompendium()
     AzerothCompendium:SyncCompendiumFlavor()
     if AzerothCompendium.QuestWidget and AzerothCompendium.QuestWidget.Refresh then AzerothCompendium.QuestWidget:Refresh() end
     if compendium == nil then return end
+    if compendium.kindTabs[listKind] and not AzerothCompendium:IsKindTabShown(listKind) then
+        ApplyKindNavigation(AzerothCompendium:GetFirstShownKindTab())
+        SaveNavigationState()
+    end
     UpdateKindTabs()
     if not compendium:IsShown() then
         compendium.viewDirty = true
@@ -9563,6 +9679,7 @@ AzerothCompendium:RegisterEvent(loader, "PLAYER_TARGET_CHANGED")
 AzerothCompendium:RegisterEvent(loader, "UPDATE_MOUSEOVER_UNIT")
 AzerothCompendium:RegisterEvent(loader, "NAME_PLATE_UNIT_ADDED")
 AzerothCompendium:RegisterEvent(loader, "UPDATE_FACTION")
+AzerothCompendium:RegisterEvent(loader, "CURRENCY_DISPLAY_UPDATE")
 AzerothCompendium:RegisterEvent(loader, "QUEST_ACCEPTED")
 AzerothCompendium:RegisterEvent(loader, "QUEST_DETAIL")
 AzerothCompendium:RegisterEvent(loader, "QUEST_PROGRESS")
@@ -9616,7 +9733,7 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
             if classChanged and AzerothCompendium:IsClassFilterOn() or junkPending and AzerothCompendium:IsJunkItem(itemID) then sel.lootFilterRefreshPending = true end
         elseif listKind == "dashboard" or listKind == "allitems" or listKind == "wishlist" or listKind == "worldquestitems" then
             sel.viewItemDirty = true
-        elseif compendium.questTree and compendium.questTree:IsShown() then
+        elseif (compendium.questTree and compendium.questTree:IsShown()) or (compendium.detailQuestTree and compendium.detailQuestTree:IsShown()) then
             sel.questItemDirty = true
         elseif compendium.mapView and compendium.mapView:IsShown() then
             sel.mapItemDirty = true
@@ -9661,6 +9778,22 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         return
     end
 
+    if event == "CURRENCY_DISPLAY_UPDATE" then
+        if compendium ~= nil and not compendium:IsShown() then
+            compendium.viewDirty = true
+            return
+        end
+        if sel.currencyRefreshPending or compendium == nil or listKind ~= "currencies" then return end
+        sel.currencyRefreshPending = true
+        AzerothCompendium:After(0.25, function()
+            sel.currencyRefreshPending = false
+            if compendium == nil or not compendium:IsShown() or listKind ~= "currencies" then return end
+            RefreshInstances()
+            if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
+        end, "AzerothCompendium:Currencies")
+        return
+    end
+
     if event == "UPDATE_FACTION" then
         AzerothCompendium:InvalidateReputation()
         if compendium ~= nil and not compendium:IsShown() then
@@ -9694,6 +9827,7 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
             end
             if listKind == "dungeon" then RefreshInstances() end
             if middleKind == "quests" then compendium.questTree:Refresh() end
+            if compendium.detailQuestTree and compendium.detailQuestTree:IsShown() then compendium.detailQuestTree:Refresh() end
             AzerothCompendium:RefreshMapPins()
             if listKind == "worldquestitems" then RefreshWorldQuestItemsView() end
         end, "AzerothCompendium:CompletedDungeons")
@@ -9742,6 +9876,7 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
                     compendium.loot:Refresh()
                 end
                 if compendium.questTree:IsShown() and (questItemDirty or questDataDirty) then compendium.questTree:Refresh() end
+                if compendium.detailQuestTree and compendium.detailQuestTree:IsShown() and (questItemDirty or questDataDirty) then compendium.detailQuestTree:Refresh() end
                 if compendium.mapView:IsShown() and (mapItemDirty or questDataDirty) then MapPins.Update(compendium.mapView) end
             end
         end

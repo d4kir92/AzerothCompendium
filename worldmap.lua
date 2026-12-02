@@ -320,6 +320,7 @@ function WorldMap.AddLocation(groups, kind, id, location)
     if #insts == 0 then insts = WorldMap.GetInstances(location[4] or id) end
     if #insts == 0 then return end
     if insts[1].forever and AzerothCompendium:IsFixedFlavorClient() then return end
+    if AzerothCompendium:IsForeverHiddenInstance(insts[1]) then return end
     if not AzerothCompendium:IsInstanceInFlavor(insts[1]) then return end
     local mapID = location[1]
     groups[mapID] = groups[mapID] or {}

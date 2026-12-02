@@ -312,17 +312,20 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
     tinsert(labels, {spoilerSetting.Label, spoilerSetting.uiElement, "LID_SPOILERFREE"})
 
     AddCategory("SIDETABS", nil, "2026-10-27")
-    for _, info in ipairs({{"dashboard", "LID_OVERVIEW"}, {"dungeon", "LID_DUNGEONS"}, {"raid", "LID_RAIDS"}, {"pvp", "LID_PVP"}, {"faction", "LID_REPUTATION"}, {"sets", "LID_SETS"}, {"worldquestitems", "LID_WORLDQUESTITEMS"}, {"allitems", "LID_ALLITEMS"}, {"wishlist", "LID_WISHLIST"}}) do
+    for _, info in ipairs({{"dashboard", "LID_OVERVIEW"}, {"dungeon", "LID_DUNGEONS"}, {"raid", "LID_RAIDS"}, {"pvp", "LID_PVP"}, {"faction", "LID_REPUTATION"}, {"currencies", "LID_CURRENCIES", "2026-12-02"}, {"sets", "LID_SETS"}, {"worldquestitems", "LID_WORLDQUESTITEMS"}, {"allitems", "LID_ALLITEMS"}, {"wishlist", "LID_WISHLIST"}}) do
         if info[1] == "wishlist" and AzerothCompendium.Library then AddCheckbox("LIBRARYBOOKS_TAB", true, function() if AzerothCompendium.Library then AzerothCompendium.Library:SyncTab() end end, nil, "2026-11-04") end
-        AddCheckbox("SHOWTAB_" .. strupper(info[1]), AzerothCompendium:IsKindTabShown(info[1]), function()
-            if info[1] == "wishlist" and AzerothCompendium.WishlistStars then
-                AzerothCompendium.WishlistStars.discover = true
-                AzerothCompendium.WishlistStars:Refresh()
-                AzerothCompendium.WishlistStars:RefreshBaganator()
-            end
+        if info[1] ~= "currencies" or #AzerothCompendium:GetInstances("currencies") > 0 then
+            local checked = info[1] == "currencies" and AzerothCompendium:GetConfig("SHOWTAB_CURRENCIES", true) ~= false or AzerothCompendium:IsKindTabShown(info[1])
+            AddCheckbox("SHOWTAB_" .. strupper(info[1]), checked, function()
+                if info[1] == "wishlist" and AzerothCompendium.WishlistStars then
+                    AzerothCompendium.WishlistStars.discover = true
+                    AzerothCompendium.WishlistStars:Refresh()
+                    AzerothCompendium.WishlistStars:RefreshBaganator()
+                end
 
-            AzerothCompendium:RefreshCompendium()
-        end, info[2], "2026-10-27")
+                AzerothCompendium:RefreshCompendium()
+            end, info[2], info[3] or "2026-10-27")
+        end
     end
 
     AddCategory("TRAINERSPELLS", 2, "2026-10-07")

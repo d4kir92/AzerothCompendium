@@ -36,6 +36,8 @@ AzerothCompendium:AddTrans("koKR", "LID_CONTINENT_MAELSTROM", "혼돈의 소용�
 AzerothCompendium:AddTrans("koKR", "LID_CONTINENT_NORTHREND", "노스렌드")
 AzerothCompendium:AddTrans("koKR", "LID_CONTINENT_OUTLAND", "아웃랜드")
 AzerothCompendium:AddTrans("koKR", "LID_CONTINENT_PANDARIA", "판다리아")
+AzerothCompendium:AddTrans("koKR", "LID_CURRENCIES", "화폐 및 휘장")
+AzerothCompendium:AddTrans("koKR", "LID_CURRENCY_WAIST", "허리띠")
 AzerothCompendium:AddTrans("koKR", "LID_DESIGN", "디자인")
 AzerothCompendium:AddTrans("koKR", "LID_DESIGNFOREVER", "Forever")
 AzerothCompendium:AddTrans("koKR", "LID_DESIGNMATERIALDARK", "머티리얼 다크")

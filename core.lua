@@ -616,6 +616,21 @@ AzerothCompendium.RAIDSIZES = {
     [580] = 25,
 }
 
+AzerothCompendium.FOREVER_HIDDEN_INSTANCES = {
+    [309] = true,
+    [409] = true,
+    [469] = true,
+    [509] = true,
+    [531] = true,
+    [533] = true,
+}
+
+function AzerothCompendium:IsForeverHiddenInstance(inst)
+    if inst == nil or AzerothCompendium:GetFlavor() ~= FLAVOR_FOREVER then return false end
+    local id = inst.parentID or inst.id
+    return AzerothCompendium.FOREVER_HIDDEN_INSTANCES[id] == true
+end
+
 function AzerothCompendium:GetRaidSize(inst)
     if inst == nil or inst.type ~= "raid" then return nil end
     local id = inst.parentID or inst.id
@@ -1890,11 +1905,155 @@ function AzerothCompendium:IsAttuned(inst)
     return attunement.key == nil
 end
 
-function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, playerOnly)
+function AzerothCompendium:GetSetItemQuestID(itemID, boss)
+    local raw = AzerothCompendium.SETITEMQUESTS and AzerothCompendium.SETITEMQUESTS[itemID]
+    if raw == nil then return nil end
+    local list = type(raw) == "table" and raw or {raw}
+    local mask = boss and boss.classMask or nil
+    local fallback = nil
+    for _, qid in ipairs(list) do
+        if AzerothCompendium:IsQuestForFlavor(qid) and not AzerothCompendium:IsQuestUnavailable(qid) then
+            local side = AzerothCompendium.QUESTSIDES and AzerothCompendium.QUESTSIDES[qid]
+            if AzerothCompendium:IsQuestSideVisible(side) then
+                local qClass = AzerothCompendium.QUESTCLASSES and AzerothCompendium.QUESTCLASSES[qid]
+                local classOK = true
+                if qClass and mask and bit then
+                    classOK = bit.band(mask, qClass) ~= 0
+                elseif qClass then
+                    classOK = AzerothCompendium:IsQuestForPlayerClass(qid)
+                end
+
+                if classOK then return qid end
+                if fallback == nil then fallback = qid end
+            end
+        end
+    end
+
+    return fallback
+end
+
+function AzerothCompendium:GetSetItemDropSource(itemID)
+    local flavor = AzerothCompendium:GetFlavor()
+    local c = AzerothCompendium.PerfCache
+    if c.setItemDrops == nil or c.setItemDropsFlavor ~= flavor then
+        local map = {}
+        for _, inst in ipairs(AzerothCompendium.INSTANCES or {}) do
+            local ok = not AzerothCompendium:IsForeverHiddenInstance(inst) and AzerothCompendium:IsInstanceInFlavor(inst) and (flavor == FLAVOR_FOREVER or not inst.forever)
+            if ok and not inst.vendor then
+                local instName = AzerothCompendium:GetInstanceName(inst)
+                for _, boss in ipairs(inst.bosses or {}) do
+                    local bossName = AzerothCompendium:GetBossName(boss)
+                    for _, entry in ipairs(boss.loot or {}) do
+                        local id = entry[1]
+                        if id and (map[id] == nil or map[id].trash and not boss.trash) then
+                            map[id] = {
+                                text = bossName .. " · " .. instName,
+                                trash = boss.trash == true,
+                            }
+                        end
+                    end
+                end
+            end
+        end
+
+        c.setItemDrops = map
+        c.setItemDropsFlavor = flavor
+    end
+
+    local hit = c.setItemDrops[itemID]
+    return hit and hit.text or nil
+end
+
+function AzerothCompendium:GetSetItemSourceText(itemID, boss)
+    local questID = AzerothCompendium:GetSetItemQuestID(itemID, boss)
+    if questID ~= nil then
+        local name = AzerothCompendium:GetQuestNameByID(questID)
+        return format("|TInterface\\GossipFrame\\ActiveQuestIcon:13:13:0:0|t %s", name), questID, name
+    end
+
+    local drop = AzerothCompendium:GetSetItemDropSource(itemID)
+    if drop ~= nil then return drop, nil, drop end
+    return nil, nil, nil
+end
+
+function AzerothCompendium:GetSetQuests(inst, boss)
+    if inst == nil or inst.type ~= "sets" then return {} end
+    local ids, seen = {}, {}
+    local function Add(qid)
+        if type(qid) ~= "number" or seen[qid] then return end
+        seen[qid] = true
+        tinsert(ids, qid)
+    end
+
+    if boss and boss.loot then
+        for _, entry in ipairs(boss.loot) do
+            local raw = AzerothCompendium.SETITEMQUESTS and AzerothCompendium.SETITEMQUESTS[entry[1]]
+            if type(raw) == "table" then
+                for _, qid in ipairs(raw) do Add(qid) end
+            elseif type(raw) == "number" then
+                Add(raw)
+            end
+        end
+    end
+
+    if #ids == 0 then
+        for _, qid in ipairs(AzerothCompendium.SETQUESTS and AzerothCompendium.SETQUESTS[inst.id] or {}) do
+            Add(qid)
+        end
+
+        for _, entryBoss in ipairs(inst.bosses or {}) do
+            for _, entry in ipairs(entryBoss.loot or {}) do
+                local raw = AzerothCompendium.SETITEMQUESTS and AzerothCompendium.SETITEMQUESTS[entry[1]]
+                if type(raw) == "table" then
+                    for _, qid in ipairs(raw) do Add(qid) end
+                elseif type(raw) == "number" then
+                    Add(raw)
+                end
+            end
+        end
+    end
+
+    local mask = boss and boss.classMask or nil
+    local onlyOwnClass = mask == nil and AzerothCompendium:IsClassFilterOn() == true
+    local available = {}
+    for _, qid in ipairs(ids) do
+        local side = AzerothCompendium.QUESTSIDES and AzerothCompendium.QUESTSIDES[qid] or 3
+        local qClass = AzerothCompendium.QUESTCLASSES and AzerothCompendium.QUESTCLASSES[qid]
+        local classOK = true
+        if qClass and mask and bit then
+            classOK = bit.band(mask, qClass) ~= 0
+        elseif onlyOwnClass then
+            classOK = AzerothCompendium:IsQuestForPlayerClass(qid)
+        end
+
+        if AzerothCompendium:IsQuestForFlavor(qid) and not AzerothCompendium:IsQuestUnavailable(qid) and AzerothCompendium:IsQuestSideVisible(side) and classOK then
+            local data = AzerothCompendium:GetQuestDataByID(qid) or {
+                qid,
+                AzerothCompendium.QUESTRECOMMENDEDLEVELS and AzerothCompendium.QUESTRECOMMENDEDLEVELS[qid] or 60,
+                side,
+                AzerothCompendium:GetQuestNameByID(qid),
+                AzerothCompendium.QUESTREQUIREDLEVELS and AzerothCompendium.QUESTREQUIREDLEVELS[qid] or 58
+            }
+            tinsert(available, data)
+        end
+    end
+
+    return available
+end
+
+function AzerothCompendium:HasSetQuests(inst, boss)
+    return inst ~= nil and inst.type == "sets" and #AzerothCompendium:GetSetQuests(inst, boss) > 0
+end
+
+function AzerothCompendium:GetSetQuestGraph(inst, boss, filter, hideCompleted)
+    return AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, false, AzerothCompendium:GetSetQuests(inst, boss))
+end
+
+function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, playerOnly, customQuests)
     local nodes = {}
     local list = {}
     local inInstance = {}
-    local onlyOwnClass = playerOnly == true or AzerothCompendium:IsClassFilterOn() == true
+    local onlyOwnClass = customQuests == nil and (playerOnly == true or AzerothCompendium:IsClassFilterOn() == true)
     local hiddenCache = {}
     local function IsHidden(questID)
         local cached = hiddenCache[questID]
@@ -1915,7 +2074,7 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         return cached
     end
 
-    for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(inst, playerOnly)) do
+    for _, quest in ipairs(customQuests or AzerothCompendium:GetInstanceQuests(inst, playerOnly)) do
         inInstance[quest[1]] = quest
     end
 
@@ -1993,14 +2152,15 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     local attuneSet = {}
     for _, quest in ipairs(attunement and attunement.quests or {}) do
         local sideVisible = playerOnly and not IsOpposingQuestSide(quest[2]) or not playerOnly and AzerothCompendium:IsQuestSideVisible(quest[2])
-        if AzerothCompendium:IsQuestForFlavor(quest[1]) and sideVisible and (not onlyOwnClass or AzerothCompendium:IsQuestForPlayerClass(quest[1])) then
-            attuneSet[quest[1]] = true
+        if (not quest[3] or AzerothCompendium:GetFlavor() == FLAVOR_FOREVER) and AzerothCompendium:IsQuestForFlavor(quest[1]) and sideVisible and (not onlyOwnClass or AzerothCompendium:IsQuestForPlayerClass(quest[1])) then
+            attuneSet[Canonical(quest[1])] = true
             Visit(quest[1])
         end
     end
 
     for _, link in ipairs(attunement and attunement.links or {}) do
-        if (attuneSet[link[1]] or nodes[link[1]] ~= nil) and (attuneSet[link[2]] or nodes[link[2]] ~= nil) then Link(link[1], link[2]) end
+        local parentID, childID = Canonical(link[1]), Canonical(link[2])
+        if (attuneSet[parentID] or nodes[parentID] ~= nil) and (attuneSet[childID] or nodes[childID] ~= nil) then Link(parentID, childID) end
     end
 
     local followUps = GetQuestFollowUps()
@@ -2075,7 +2235,7 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         end
 
         for _, node in ipairs(list) do
-            if node.instance and AncestorMatches(node, {}) then Keep(node) end
+            if (node.instance or attuneSet[node.id]) and AncestorMatches(node, {}) then Keep(node) end
         end
 
         Prune(keep)
@@ -2827,6 +2987,7 @@ function AzerothCompendium:GetInstances(kind)
             ["raid"] = {},
             ["pvp"] = {},
             ["faction"] = {},
+            ["currencies"] = {},
             ["sets"] = {}
         }
 
@@ -2863,6 +3024,7 @@ function AzerothCompendium:GetInstances(kind)
         end
 
         table.sort(byType["faction"], ByName)
+        table.sort(byType["currencies"], ByName)
         table.sort(byType["pvp"], ByName)
         local setOrder = {}
         for index, inst in ipairs(byType["sets"]) do
@@ -2987,6 +3149,19 @@ function AzerothCompendium:AddItemCostToTooltip(tooltip, itemID)
     if (cost[1] or 0) > 0 and GetCoinTextureString then tooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(_G.MONEY or "Money"), GetCoinTextureString(cost[1]), 0.9, 0.9, 0.9, 1, 1, 1) end
 end
 
+function AzerothCompendium:GetCurrencySubText(currencyID)
+    if currencyID == nil then return nil end
+    local name = AzerothCompendium:GetCostCurrencyName(currencyID)
+    if name == "" then return nil end
+    local icon = AzerothCompendium:GetCostCurrencyIcon(currencyID)
+    local info = AzerothCompendium:GetGameCurrencyInfo(currencyID)
+    if info and type(info.quantity) == "number" then
+        local count = BreakUpLargeNumbers and BreakUpLargeNumbers(info.quantity) or tostring(info.quantity)
+        return format("|T%s:14:14:0:0|t %s (%s)", icon, name, count)
+    end
+    return format("|T%s:14:14:0:0|t %s", icon, name)
+end
+
 function AzerothCompendium:IsBossForPlayer(boss)
     if boss.side and not AzerothCompendium:IsQuestSideVisible(boss.side) then return false end
     if boss.classMask and bit and AzerothCompendium:IsClassFilterOn() == true then
@@ -2997,7 +3172,7 @@ function AzerothCompendium:IsBossForPlayer(boss)
 end
 
 function AzerothCompendium:IsGroupedKind(kind)
-    return kind == "dungeon" or kind == "raid" or kind == "pvp" or kind == "faction" or kind == "sets"
+    return kind == "dungeon" or kind == "raid" or kind == "pvp" or kind == "faction" or kind == "currencies" or kind == "sets"
 end
 
 function AzerothCompendium:GetCategoryGroups(list, order, getName)

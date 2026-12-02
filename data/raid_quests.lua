@@ -1,6 +1,6 @@
 local _, AzerothCompendium = ...
 
-AzerothCompendium.QUESTS[249] = {}
+AzerothCompendium.QUESTS[249] = {{7490,60,2,"Victory for the Horde",60},{7495,60,1,"Victory for the Alliance",60}}
 AzerothCompendium.QUESTS[309] = {
     {8041,60,3,"Strength of Mount Mugamba",60},{8044,60,3,"The Rage of Mugamba",60},{8045,60,1,"The Heathen's Brand",60},{8048,60,1,"The Hero's Brand",60},{8049,60,3,"The Eye of Zuldazar",60},{8052,60,3,"The All-Seeing Eye of Zuldazar",60},
     {8053,60,1,"Paragons of Power: The Freethinker's Armguards",60},{8054,60,1,"Paragons of Power: The Freethinker's Belt",60},{8055,60,1,"Paragons of Power: The Freethinker's Breastplate",60},{8056,60,2,"Paragons of Power: The Augur's Bracers",60},{8057,60,3,"Paragons of Power: The Haruspex's Bracers",60},{8058,60,3,"Paragons of Power: The Vindicator's Armguards",60},{8059,60,3,"Paragons of Power: The Demoniac's Wraps",60},{8060,60,3,"Paragons of Power: The Illusionist's Wraps",60},{8061,60,3,"Paragons of Power: The Confessor's Wraps",60},{8062,60,3,"Paragons of Power: The Predator's Bracers",60},{8063,60,3,"Paragons of Power: The Madcap's Bracers",60},

@@ -36,6 +36,8 @@ AzerothCompendium:AddTrans("ruRU", "LID_CONTINENT_MAELSTROM", "Водоворо�
 AzerothCompendium:AddTrans("ruRU", "LID_CONTINENT_NORTHREND", "Нордскол")
 AzerothCompendium:AddTrans("ruRU", "LID_CONTINENT_OUTLAND", "Запределье")
 AzerothCompendium:AddTrans("ruRU", "LID_CONTINENT_PANDARIA", "Пандария")
+AzerothCompendium:AddTrans("ruRU", "LID_CURRENCIES", "Валюта и знаки")
+AzerothCompendium:AddTrans("ruRU", "LID_CURRENCY_WAIST", "Пояса")
 AzerothCompendium:AddTrans("ruRU", "LID_DESIGN", "Оформление")
 AzerothCompendium:AddTrans("ruRU", "LID_DESIGNFOREVER", "Forever")
 AzerothCompendium:AddTrans("ruRU", "LID_DESIGNMATERIALDARK", "Material тёмное")
