@@ -631,6 +631,7 @@ AzerothCompendium.FOREVER_HIDDEN_INSTANCES = {
     [901006] = true,
     [901007] = true,
     [901008] = true,
+    [901009] = true,
     [901010] = true,
     [901011] = true,
     [901012] = true,
@@ -1299,7 +1300,12 @@ function AzerothCompendium:GetBossName(boss)
     end
 
     if boss.rank ~= nil then return AzerothCompendium:Trans("LID_RANK", nil, boss.rank) end
-    if boss.setID ~= nil then return AzerothCompendium:GetItemSetName(boss.setID) or boss.name end
+    if boss.setID ~= nil then
+        local name = AzerothCompendium:GetItemSetName(boss.setID) or boss.name
+        local variant = boss.variantKey and AzerothCompendium:Trans(boss.variantKey) or boss.variant
+        if variant ~= nil and variant ~= "" then return name .. " (" .. variant .. ")" end
+        return name
+    end
     if boss.labelKey or boss.labelInstance then return AzerothCompendium:GetLabelText(boss) end
     if boss.npcs and boss.npcs[1] and AzerothCompendium:GetLanguage() == GetLocale() then
         local live = AzerothCompendium:GetBossCreatureName(boss)

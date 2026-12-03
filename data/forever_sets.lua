@@ -7,6 +7,83 @@ AzerothCompendium.QUESTCLASSES = AzerothCompendium.QUESTCLASSES or {}
 
 for _, inst in ipairs({
 	{
+		["id"] = 950000,
+		["name"] = "Tier 0",
+		["type"] = "sets",
+		["vendor"] = true,
+		["forever"] = true,
+		["category"] = "dungeon",
+		["order"] = 1,
+		["maxLevel"] = 60,
+		["labelKey"] = "LID_SETTAG_TIER",
+		["labelArg"] = "0",
+		["bosses"] = {
+			{
+				["name"] = "Battlegear of Valor",
+				["setID"] = 189,
+				["classMask"] = 1,
+				["itemLevel"] = 60,
+				["loot"] = {{16731}, {16733}, {16730}, {16735}, {16737}, {16736}, {16732}, {16734}},
+			},
+			{
+				["name"] = "Lightforge Armor",
+				["setID"] = 188,
+				["classMask"] = 2,
+				["itemLevel"] = 60,
+				["loot"] = {{16727}, {16729}, {16726}, {16722}, {16724}, {16723}, {16728}, {16725}},
+			},
+			{
+				["name"] = "Beaststalker Armor",
+				["setID"] = 186,
+				["classMask"] = 4,
+				["itemLevel"] = 60,
+				["loot"] = {{16677}, {16679}, {16674}, {16681}, {16676}, {16680}, {16678}, {16675}},
+			},
+			{
+				["name"] = "Shadowcraft Armor",
+				["setID"] = 184,
+				["classMask"] = 8,
+				["itemLevel"] = 60,
+				["loot"] = {{16707}, {16708}, {16721}, {16710}, {16712}, {16713}, {16709}, {16711}},
+			},
+			{
+				["name"] = "Vestments of the Devout",
+				["setID"] = 182,
+				["classMask"] = 16,
+				["itemLevel"] = 60,
+				["loot"] = {{16693}, {16695}, {16690}, {16697}, {16692}, {16696}, {16694}, {16691}},
+			},
+			{
+				["name"] = "The Elements",
+				["setID"] = 187,
+				["classMask"] = 64,
+				["itemLevel"] = 60,
+				["loot"] = {{16667}, {16669}, {16666}, {16671}, {16672}, {16673}, {16668}, {16670}},
+			},
+			{
+				["name"] = "Magister's Regalia",
+				["setID"] = 181,
+				["classMask"] = 128,
+				["itemLevel"] = 60,
+				["loot"] = {{16686}, {16689}, {16688}, {16683}, {16684}, {16685}, {16687}, {16682}},
+			},
+			{
+				["name"] = "Dreadmist Raiment",
+				["setID"] = 183,
+				["classMask"] = 256,
+				["itemLevel"] = 60,
+				["loot"] = {{16698}, {16701}, {16700}, {16703}, {16705}, {16702}, {16699}, {16704}},
+			},
+			{
+				["name"] = "Wildheart Raiment",
+				["setID"] = 185,
+				["classMask"] = 1024,
+				["itemLevel"] = 60,
+				["loot"] = {{16720}, {16718}, {16706}, {16714}, {16717}, {16716}, {16719}, {16715}},
+			},
+		},
+	},
+	{
 		["id"] = 950001,
 		["name"] = "Tier 0.5",
 		["type"] = "sets",
@@ -19,67 +96,144 @@ for _, inst in ipairs({
 		["labelArg"] = "0.5",
 		["bosses"] = {
 			{
-				["name"] = "Battlegear of Heroism",
+				["name"] = "Battlegear of Heroism (Melee)",
 				["setID"] = 1778,
+				["variantKey"] = "LID_SETVARIANT_MELEE",
 				["classMask"] = 1,
 				["itemLevel"] = 66,
-				["loot"] = {{226879}, {226880}, {226878}, {226877}, {226876}, {226875}, {226874}, {226873}},
+				["loot"] = {{226860}, {226858}, {226862}, {226863}, {226861}, {226864}, {226859}, {226857}},
 			},
 			{
-				["name"] = "Soulforge Armor",
+				["name"] = "Battlegear of Heroism (Tank)",
+				["setID"] = 1778,
+				["variantKey"] = "LID_SETVARIANT_TANK",
+				["classMask"] = 1,
+				["itemLevel"] = 66,
+				["loot"] = {{226869}, {226867}, {226872}, {226865}, {226870}, {226866}, {226868}, {226871}},
+			},
+			{
+				["name"] = "Soulforge Armor (Melee)",
 				["setID"] = 1673,
+				["variantKey"] = "LID_SETVARIANT_MELEE",
 				["classMask"] = 2,
 				["itemLevel"] = 66,
-				["loot"] = {{226999}, {227000}, {226998}, {226997}, {226996}, {226995}, {226994}, {226993}},
+				["loot"] = {{226976}, {226969}, {226973}, {226970}, {226975}, {226971}, {226972}, {226974}},
+			},
+			{
+				["name"] = "Soulforge Armor (Healer)",
+				["setID"] = 1673,
+				["variantKey"] = "LID_SETVARIANT_HEALER",
+				["classMask"] = 2,
+				["itemLevel"] = 66,
+				["loot"] = {{226981}, {226979}, {226984}, {226977}, {226982}, {226978}, {226980}, {226983}},
+			},
+			{
+				["name"] = "Soulforge Armor (Tank)",
+				["setID"] = 1673,
+				["variantKey"] = "LID_SETVARIANT_TANK",
+				["classMask"] = 2,
+				["itemLevel"] = 66,
+				["loot"] = {{226989}, {226987}, {226992}, {226985}, {226990}, {226986}, {226988}, {226991}},
 			},
 			{
 				["name"] = "Beastmaster Armor",
 				["setID"] = 1669,
 				["classMask"] = 4,
 				["itemLevel"] = 66,
-				["loot"] = {{226903}, {226904}, {226902}, {226901}, {226900}, {226899}, {226898}, {226897}},
+				["loot"] = {{226887}, {226884}, {226886}, {226885}, {226883}, {226888}, {226882}, {226881}},
 			},
 			{
 				["name"] = "Darkmantle Armor",
 				["setID"] = 1676,
 				["classMask"] = 8,
 				["itemLevel"] = 66,
-				["loot"] = {{226851}, {226852}, {226850}, {226849}, {226848}, {226847}, {226846}, {226845}},
+				["loot"] = {{226829}, {226826}, {226825}, {226830}, {226828}, {226832}, {226827}, {226831}},
 			},
 			{
-				["name"] = "Vestments of the Virtuous",
+				["name"] = "Vestments of the Virtuous (Healer)",
 				["setID"] = 1675,
+				["variantKey"] = "LID_SETVARIANT_HEALER",
 				["classMask"] = 16,
 				["itemLevel"] = 66,
-				["loot"] = {{226967}, {226968}, {226966}, {226965}, {226964}, {226963}, {226961}, {226962}},
+				["loot"] = {{226947}, {226951}, {226945}, {226949}, {226950}, {226948}, {226946}, {226952}},
 			},
 			{
-				["name"] = "The Five Thunders",
+				["name"] = "Vestments of the Virtuous (Caster)",
+				["setID"] = 1675,
+				["variantKey"] = "LID_SETVARIANT_CASTER",
+				["classMask"] = 16,
+				["itemLevel"] = 66,
+				["loot"] = {{226957}, {226955}, {226960}, {226953}, {226958}, {226954}, {226956}, {226959}},
+			},
+			{
+				["name"] = "The Five Thunders (Caster)",
 				["setID"] = 1679,
+				["variantKey"] = "LID_SETVARIANT_CASTER",
 				["classMask"] = 64,
 				["itemLevel"] = 66,
-				["loot"] = {{227039}, {227040}, {227038}, {227037}, {227036}, {227035}, {227034}, {227033}},
+				["loot"] = {{227002}, {227003}, {227004}, {227001}, {227006}, {227008}, {227005}, {227007}},
+			},
+			{
+				["name"] = "The Five Thunders (Healer)",
+				["setID"] = 1679,
+				["variantKey"] = "LID_SETVARIANT_HEALER",
+				["classMask"] = 64,
+				["itemLevel"] = 66,
+				["loot"] = {{227013}, {227011}, {227016}, {227009}, {227014}, {227010}, {227012}, {227015}},
+			},
+			{
+				["name"] = "The Five Thunders (Melee)",
+				["setID"] = 1679,
+				["variantKey"] = "LID_SETVARIANT_MELEE",
+				["classMask"] = 64,
+				["itemLevel"] = 66,
+				["loot"] = {{227021}, {227019}, {227024}, {227017}, {227022}, {227018}, {227020}, {227023}},
 			},
 			{
 				["name"] = "Sorcerer's Regalia",
 				["setID"] = 1671,
 				["classMask"] = 128,
 				["itemLevel"] = 66,
-				["loot"] = {{226943}, {226944}, {226942}, {226941}, {226940}, {226939}, {226938}, {226937}},
+				["loot"] = {{226935}, {226936}, {226932}, {226929}, {226930}, {226934}, {226933}, {226931}},
 			},
 			{
 				["name"] = "Deathmist Raiment",
 				["setID"] = 1681,
 				["classMask"] = 256,
 				["itemLevel"] = 66,
-				["loot"] = {{226927}, {226928}, {226926}, {226925}, {226924}, {226923}, {226922}, {226921}},
+				["loot"] = {{226909}, {226912}, {226906}, {226907}, {226911}, {226905}, {226910}, {226908}},
 			},
 			{
-				["name"] = "Feralheart Raiment",
+				["name"] = "Feralheart Raiment (Caster)",
 				["setID"] = 1667,
+				["variantKey"] = "LID_SETVARIANT_CASTER",
 				["classMask"] = 1024,
 				["itemLevel"] = 66,
-				["loot"] = {{226821}, {226822}, {226820}, {226819}, {226818}, {226817}, {226816}, {226815}},
+				["loot"] = {{226773}, {226778}, {226776}, {226775}, {226777}, {226772}, {226779}, {226774}},
+			},
+			{
+				["name"] = "Feralheart Raiment (Healer)",
+				["setID"] = 1667,
+				["variantKey"] = "LID_SETVARIANT_HEALER",
+				["classMask"] = 1024,
+				["itemLevel"] = 66,
+				["loot"] = {{226786}, {226785}, {226783}, {226782}, {226784}, {226780}, {226787}, {226781}},
+			},
+			{
+				["name"] = "Feralheart Raiment (Melee)",
+				["setID"] = 1667,
+				["variantKey"] = "LID_SETVARIANT_MELEE",
+				["classMask"] = 1024,
+				["itemLevel"] = 66,
+				["loot"] = {{226792}, {226790}, {226795}, {226788}, {226793}, {226789}, {226791}, {226794}},
+			},
+			{
+				["name"] = "Feralheart Raiment (Tank)",
+				["setID"] = 1667,
+				["variantKey"] = "LID_SETVARIANT_TANK",
+				["classMask"] = 1024,
+				["itemLevel"] = 66,
+				["loot"] = {{226801}, {226798}, {226804}, {226796}, {226802}, {226797}, {226799}, {226803}},
 			},
 		},
 	},
@@ -680,78 +834,150 @@ end
 AzerothCompendium.SETQUESTS[950001] = {8905, 8906, 8907, 8908, 8909, 8910, 8911, 8912, 8913, 8914, 8915, 8916, 8917, 8918, 8919, 8920, 8926, 8927, 8931, 8932, 8933, 8934, 8935, 8936, 8937, 8938, 8939, 8940, 8941, 8942, 8943, 8944, 8951, 8952, 8953, 8954, 8955, 8956, 8957, 8958, 8959, 8999, 9000, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012, 9013, 9014, 9016, 9017, 9018, 9019, 9020, 9021, 9022}
 
 AzerothCompendium.SETITEMQUESTS[21326] = {8481}
-AzerothCompendium.SETITEMQUESTS[226815] = {8905, 8913}
-AzerothCompendium.SETITEMQUESTS[226816] = {8926, 8927}
-AzerothCompendium.SETITEMQUESTS[226817] = {8951, 9016}
-AzerothCompendium.SETITEMQUESTS[226818] = {8951, 9016}
-AzerothCompendium.SETITEMQUESTS[226819] = {8999, 9007}
-AzerothCompendium.SETITEMQUESTS[226820] = {8926, 8927}
-AzerothCompendium.SETITEMQUESTS[226821] = {8951, 9016}
-AzerothCompendium.SETITEMQUESTS[226822] = {8999, 9007}
-AzerothCompendium.SETITEMQUESTS[226845] = {8910, 8917}
-AzerothCompendium.SETITEMQUESTS[226846] = {8935, 8941}
-AzerothCompendium.SETITEMQUESTS[226847] = {8956, 9020}
-AzerothCompendium.SETITEMQUESTS[226848] = {8956, 9020}
-AzerothCompendium.SETITEMQUESTS[226849] = {9004, 9010}
-AzerothCompendium.SETITEMQUESTS[226850] = {8935, 8941}
-AzerothCompendium.SETITEMQUESTS[226851] = {8956, 9020}
-AzerothCompendium.SETITEMQUESTS[226852] = {9004, 9010}
-AzerothCompendium.SETITEMQUESTS[226873] = {8912, 8920}
-AzerothCompendium.SETITEMQUESTS[226874] = {8937, 8944}
-AzerothCompendium.SETITEMQUESTS[226875] = {8959, 9022}
-AzerothCompendium.SETITEMQUESTS[226876] = {8959, 9022}
-AzerothCompendium.SETITEMQUESTS[226877] = {9006, 9013}
-AzerothCompendium.SETITEMQUESTS[226878] = {8937, 8944}
-AzerothCompendium.SETITEMQUESTS[226879] = {8959, 9022}
-AzerothCompendium.SETITEMQUESTS[226880] = {9006, 9013}
-AzerothCompendium.SETITEMQUESTS[226897] = {8906, 8914}
-AzerothCompendium.SETITEMQUESTS[226898] = {8931, 8938}
-AzerothCompendium.SETITEMQUESTS[226899] = {8952, 9017}
-AzerothCompendium.SETITEMQUESTS[226900] = {8952, 9017}
-AzerothCompendium.SETITEMQUESTS[226901] = {9000, 9008}
-AzerothCompendium.SETITEMQUESTS[226902] = {8931, 8938}
-AzerothCompendium.SETITEMQUESTS[226903] = {8952, 9017}
-AzerothCompendium.SETITEMQUESTS[226904] = {9000, 9008}
-AzerothCompendium.SETITEMQUESTS[226921] = {8911, 8919}
-AzerothCompendium.SETITEMQUESTS[226922] = {8936, 8943}
-AzerothCompendium.SETITEMQUESTS[226923] = {8958, 9021}
-AzerothCompendium.SETITEMQUESTS[226924] = {8958, 9021}
-AzerothCompendium.SETITEMQUESTS[226925] = {9005, 9012}
-AzerothCompendium.SETITEMQUESTS[226926] = {8936, 8943}
-AzerothCompendium.SETITEMQUESTS[226927] = {8958, 9021}
-AzerothCompendium.SETITEMQUESTS[226928] = {9005, 9012}
-AzerothCompendium.SETITEMQUESTS[226937] = {8907, 8915}
-AzerothCompendium.SETITEMQUESTS[226938] = {8932, 8939}
-AzerothCompendium.SETITEMQUESTS[226939] = {8953, 9018}
-AzerothCompendium.SETITEMQUESTS[226940] = {8953, 9018}
-AzerothCompendium.SETITEMQUESTS[226941] = {9001, 9014}
-AzerothCompendium.SETITEMQUESTS[226942] = {8932, 8939}
-AzerothCompendium.SETITEMQUESTS[226943] = {8953, 9018}
-AzerothCompendium.SETITEMQUESTS[226944] = {9001, 9014}
-AzerothCompendium.SETITEMQUESTS[226961] = {8909, 8916}
-AzerothCompendium.SETITEMQUESTS[226962] = {8934, 8940}
-AzerothCompendium.SETITEMQUESTS[226963] = {8955, 9019}
-AzerothCompendium.SETITEMQUESTS[226964] = {8955, 9019}
-AzerothCompendium.SETITEMQUESTS[226965] = {9003, 9009}
-AzerothCompendium.SETITEMQUESTS[226966] = {8934, 8940}
-AzerothCompendium.SETITEMQUESTS[226967] = {8955, 9019}
-AzerothCompendium.SETITEMQUESTS[226968] = {9003, 9009}
-AzerothCompendium.SETITEMQUESTS[226993] = {8908}
-AzerothCompendium.SETITEMQUESTS[226994] = {8933}
-AzerothCompendium.SETITEMQUESTS[226995] = {8954}
-AzerothCompendium.SETITEMQUESTS[226996] = {8954}
-AzerothCompendium.SETITEMQUESTS[226997] = {9002}
-AzerothCompendium.SETITEMQUESTS[226998] = {8933}
-AzerothCompendium.SETITEMQUESTS[226999] = {8954}
-AzerothCompendium.SETITEMQUESTS[227000] = {9002}
-AzerothCompendium.SETITEMQUESTS[227033] = {8918}
-AzerothCompendium.SETITEMQUESTS[227034] = {8942}
-AzerothCompendium.SETITEMQUESTS[227035] = {8957}
-AzerothCompendium.SETITEMQUESTS[227036] = {8957}
-AzerothCompendium.SETITEMQUESTS[227037] = {9011}
-AzerothCompendium.SETITEMQUESTS[227038] = {8942}
-AzerothCompendium.SETITEMQUESTS[227039] = {8957}
-AzerothCompendium.SETITEMQUESTS[227040] = {9011}
+AzerothCompendium.SETITEMQUESTS[226772] = {8926, 8927}
+AzerothCompendium.SETITEMQUESTS[226773] = {8999, 9007}
+AzerothCompendium.SETITEMQUESTS[226774] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226775] = {8905, 8913}
+AzerothCompendium.SETITEMQUESTS[226776] = {8999, 9007}
+AzerothCompendium.SETITEMQUESTS[226777] = {8926, 8927}
+AzerothCompendium.SETITEMQUESTS[226778] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226779] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226780] = {8926, 8927}
+AzerothCompendium.SETITEMQUESTS[226781] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226782] = {8905, 8913}
+AzerothCompendium.SETITEMQUESTS[226783] = {8999, 9007}
+AzerothCompendium.SETITEMQUESTS[226784] = {8926, 8927}
+AzerothCompendium.SETITEMQUESTS[226785] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226786] = {8999, 9007}
+AzerothCompendium.SETITEMQUESTS[226787] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226788] = {8905, 8913}
+AzerothCompendium.SETITEMQUESTS[226789] = {8926, 8927}
+AzerothCompendium.SETITEMQUESTS[226790] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226791] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226792] = {8999, 9007}
+AzerothCompendium.SETITEMQUESTS[226793] = {8926, 8927}
+AzerothCompendium.SETITEMQUESTS[226794] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226795] = {8999, 9007}
+AzerothCompendium.SETITEMQUESTS[226796] = {8905, 8913}
+AzerothCompendium.SETITEMQUESTS[226797] = {8926, 8927}
+AzerothCompendium.SETITEMQUESTS[226798] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226799] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226801] = {8999, 9007}
+AzerothCompendium.SETITEMQUESTS[226802] = {8926, 8927}
+AzerothCompendium.SETITEMQUESTS[226803] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226804] = {8999, 9007}
+AzerothCompendium.SETITEMQUESTS[226825] = {9004, 9010}
+AzerothCompendium.SETITEMQUESTS[226826] = {8956, 9020}
+AzerothCompendium.SETITEMQUESTS[226827] = {8956, 9020}
+AzerothCompendium.SETITEMQUESTS[226828] = {8935, 8941}
+AzerothCompendium.SETITEMQUESTS[226829] = {9004, 9010}
+AzerothCompendium.SETITEMQUESTS[226830] = {8910, 8917}
+AzerothCompendium.SETITEMQUESTS[226831] = {8956, 9020}
+AzerothCompendium.SETITEMQUESTS[226832] = {8935, 8941}
+AzerothCompendium.SETITEMQUESTS[226857] = {8959, 9022}
+AzerothCompendium.SETITEMQUESTS[226858] = {8959, 9022}
+AzerothCompendium.SETITEMQUESTS[226859] = {8959, 9022}
+AzerothCompendium.SETITEMQUESTS[226860] = {9006, 9013}
+AzerothCompendium.SETITEMQUESTS[226861] = {8937, 8944}
+AzerothCompendium.SETITEMQUESTS[226862] = {9006, 9013}
+AzerothCompendium.SETITEMQUESTS[226863] = {8912, 8920}
+AzerothCompendium.SETITEMQUESTS[226864] = {8937, 8944}
+AzerothCompendium.SETITEMQUESTS[226865] = {8912, 8920}
+AzerothCompendium.SETITEMQUESTS[226866] = {8937, 8944}
+AzerothCompendium.SETITEMQUESTS[226867] = {8959, 9022}
+AzerothCompendium.SETITEMQUESTS[226868] = {8959, 9022}
+AzerothCompendium.SETITEMQUESTS[226869] = {9006, 9013}
+AzerothCompendium.SETITEMQUESTS[226870] = {8937, 8944}
+AzerothCompendium.SETITEMQUESTS[226871] = {8959, 9022}
+AzerothCompendium.SETITEMQUESTS[226872] = {9006, 9013}
+AzerothCompendium.SETITEMQUESTS[226881] = {8952, 9017}
+AzerothCompendium.SETITEMQUESTS[226882] = {8952, 9017}
+AzerothCompendium.SETITEMQUESTS[226883] = {8931, 8938}
+AzerothCompendium.SETITEMQUESTS[226884] = {8952, 9017}
+AzerothCompendium.SETITEMQUESTS[226885] = {8906, 8914}
+AzerothCompendium.SETITEMQUESTS[226886] = {9000, 9008}
+AzerothCompendium.SETITEMQUESTS[226887] = {9000, 9008}
+AzerothCompendium.SETITEMQUESTS[226888] = {8931, 8938}
+AzerothCompendium.SETITEMQUESTS[226905] = {8936, 8943}
+AzerothCompendium.SETITEMQUESTS[226906] = {9005, 9012}
+AzerothCompendium.SETITEMQUESTS[226907] = {8911, 8919}
+AzerothCompendium.SETITEMQUESTS[226908] = {8958, 9021}
+AzerothCompendium.SETITEMQUESTS[226909] = {9005, 9012}
+AzerothCompendium.SETITEMQUESTS[226910] = {8958, 9021}
+AzerothCompendium.SETITEMQUESTS[226911] = {8936, 8943}
+AzerothCompendium.SETITEMQUESTS[226912] = {8958, 9021}
+AzerothCompendium.SETITEMQUESTS[226929] = {8907, 8915}
+AzerothCompendium.SETITEMQUESTS[226930] = {8932, 8939}
+AzerothCompendium.SETITEMQUESTS[226931] = {8953, 9018}
+AzerothCompendium.SETITEMQUESTS[226932] = {9001, 9014}
+AzerothCompendium.SETITEMQUESTS[226933] = {8953, 9018}
+AzerothCompendium.SETITEMQUESTS[226934] = {8932, 8939}
+AzerothCompendium.SETITEMQUESTS[226935] = {9001, 9014}
+AzerothCompendium.SETITEMQUESTS[226936] = {8953, 9018}
+AzerothCompendium.SETITEMQUESTS[226945] = {9003, 9009}
+AzerothCompendium.SETITEMQUESTS[226946] = {8955, 9019}
+AzerothCompendium.SETITEMQUESTS[226947] = {9003, 9009}
+AzerothCompendium.SETITEMQUESTS[226948] = {8934, 8940}
+AzerothCompendium.SETITEMQUESTS[226949] = {8909, 8916}
+AzerothCompendium.SETITEMQUESTS[226950] = {8934, 8940}
+AzerothCompendium.SETITEMQUESTS[226951] = {8955, 9019}
+AzerothCompendium.SETITEMQUESTS[226952] = {8955, 9019}
+AzerothCompendium.SETITEMQUESTS[226953] = {8909, 8916}
+AzerothCompendium.SETITEMQUESTS[226954] = {8934, 8940}
+AzerothCompendium.SETITEMQUESTS[226955] = {8955, 9019}
+AzerothCompendium.SETITEMQUESTS[226956] = {8955, 9019}
+AzerothCompendium.SETITEMQUESTS[226957] = {9003, 9009}
+AzerothCompendium.SETITEMQUESTS[226958] = {8934, 8940}
+AzerothCompendium.SETITEMQUESTS[226959] = {8955, 9019}
+AzerothCompendium.SETITEMQUESTS[226960] = {9003, 9009}
+AzerothCompendium.SETITEMQUESTS[226969] = {8954}
+AzerothCompendium.SETITEMQUESTS[226970] = {8908}
+AzerothCompendium.SETITEMQUESTS[226971] = {8933}
+AzerothCompendium.SETITEMQUESTS[226972] = {8954}
+AzerothCompendium.SETITEMQUESTS[226973] = {9002}
+AzerothCompendium.SETITEMQUESTS[226974] = {8954}
+AzerothCompendium.SETITEMQUESTS[226975] = {8933}
+AzerothCompendium.SETITEMQUESTS[226976] = {9002}
+AzerothCompendium.SETITEMQUESTS[226977] = {8908}
+AzerothCompendium.SETITEMQUESTS[226978] = {8933}
+AzerothCompendium.SETITEMQUESTS[226979] = {8954}
+AzerothCompendium.SETITEMQUESTS[226980] = {8954}
+AzerothCompendium.SETITEMQUESTS[226981] = {9002}
+AzerothCompendium.SETITEMQUESTS[226982] = {8933}
+AzerothCompendium.SETITEMQUESTS[226983] = {8954}
+AzerothCompendium.SETITEMQUESTS[226984] = {9002}
+AzerothCompendium.SETITEMQUESTS[226985] = {8908}
+AzerothCompendium.SETITEMQUESTS[226986] = {8933}
+AzerothCompendium.SETITEMQUESTS[226987] = {8954}
+AzerothCompendium.SETITEMQUESTS[226988] = {8954}
+AzerothCompendium.SETITEMQUESTS[226989] = {9002}
+AzerothCompendium.SETITEMQUESTS[226990] = {8933}
+AzerothCompendium.SETITEMQUESTS[226991] = {8954}
+AzerothCompendium.SETITEMQUESTS[226992] = {9002}
+AzerothCompendium.SETITEMQUESTS[227001] = {8918}
+AzerothCompendium.SETITEMQUESTS[227002] = {9011}
+AzerothCompendium.SETITEMQUESTS[227003] = {8957}
+AzerothCompendium.SETITEMQUESTS[227004] = {9011}
+AzerothCompendium.SETITEMQUESTS[227005] = {8957}
+AzerothCompendium.SETITEMQUESTS[227006] = {8942}
+AzerothCompendium.SETITEMQUESTS[227007] = {8957}
+AzerothCompendium.SETITEMQUESTS[227008] = {8942}
+AzerothCompendium.SETITEMQUESTS[227009] = {8918}
+AzerothCompendium.SETITEMQUESTS[227010] = {8942}
+AzerothCompendium.SETITEMQUESTS[227011] = {8957}
+AzerothCompendium.SETITEMQUESTS[227012] = {8957}
+AzerothCompendium.SETITEMQUESTS[227013] = {9011}
+AzerothCompendium.SETITEMQUESTS[227014] = {8942}
+AzerothCompendium.SETITEMQUESTS[227015] = {8957}
+AzerothCompendium.SETITEMQUESTS[227016] = {9011}
+AzerothCompendium.SETITEMQUESTS[227017] = {8918}
+AzerothCompendium.SETITEMQUESTS[227018] = {8942}
+AzerothCompendium.SETITEMQUESTS[227019] = {8957}
+AzerothCompendium.SETITEMQUESTS[227020] = {8957}
+AzerothCompendium.SETITEMQUESTS[227021] = {9011}
+AzerothCompendium.SETITEMQUESTS[227022] = {8942}
+AzerothCompendium.SETITEMQUESTS[227023] = {8957}
+AzerothCompendium.SETITEMQUESTS[227024] = {9011}
 
 AzerothCompendium.QUESTCLASSES[8905] = AzerothCompendium.QUESTCLASSES[8905] or 1024
 AzerothCompendium.QUESTCLASSES[8906] = AzerothCompendium.QUESTCLASSES[8906] or 4
