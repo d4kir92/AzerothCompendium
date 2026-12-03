@@ -156,6 +156,24 @@ local core = {
 }
 local impl = {}
 
+-- a calibration is kept in the account settings, so bring it back after a reload
+-- (defined here because GetArtBounds below is the first caller)
+local CALIB_LOADED = false
+local function LoadCalibration()
+	if CALIB_LOADED then return end
+	CALIB_LOADED = true
+	local calib = reg.calib
+	if type(calib) ~= "table" then return end
+	if type(calib.art) ~= "table" then calib.art = {} end
+	local store = _G["ACOTAB"]
+	if type(store) ~= "table" or type(store.INSTCALIB) ~= "table" then return end
+	for key, saved in pairs(store.INSTCALIB) do
+		if type(saved) == "table" and type(saved.bounds) == "table" and #saved.bounds >= 5 and calib.art[key] == nil then
+			calib.art[key] = saved.bounds
+		end
+	end
+end
+
 local function IsSecret(v)
 	return issecretvalue ~= nil and issecretvalue(v) == true
 end
@@ -1143,6 +1161,7 @@ function impl.GetArtBounds(artKey)
 	if artKey == nil then return nil end
 	local key = ExtractArtKey(artKey)
 	if key == nil then return nil end
+	LoadCalibration()
 	local calibrated = reg.calib ~= nil and reg.calib.art[key] or nil
 	if calibrated ~= nil then return calibrated end
 	local store = reg.data
@@ -1524,6 +1543,13 @@ function grp.NotifyWatch(instID)
 	local curInst = GetCurrentInstanceID()
 	if curInst == nil or curInst ~= instID then return end
 	local now = GetTime()
+	local ttl = grp.IsRaidSize() and 22 or 15
+	-- opening our own map also keeps our own position going out, so the others see us even when none of them shares
+	if GROUP.shareEnabled ~= false and (now + ttl) > (GROUP.watchUntil or 0) then
+		GROUP.watchUntil = now + ttl
+		local ticker = grp.EnsureTicker()
+		if ticker ~= nil and not ticker:IsShown() then ticker:Show() end
+	end
 	local watchGap = grp.IsRaidSize() and 12 or 8
 	if (GROUP.lastWatchInst ~= instID or (now - (GROUP.lastWatchSent or 0)) >= watchGap) and grp.Send("W:" .. tostring(instID), now) then
 		GROUP.lastWatchSent = now
@@ -1885,6 +1911,19 @@ if reg.version < VERSION then
 	end
 	grp.EnsureEventFrame()
 	if reg.groupTicker ~= nil then grp.EnsureTicker() end
+	-- another addon may hand in an older copy of this data after us and replace it:
+	-- put our entries back once every addon is loaded
+	if CreateFrame ~= nil and reg.resyncFrame == nil then
+		local resync = CreateFrame("Frame")
+		pcall(resync.RegisterEvent, resync, "ADDON_LOADED")
+		pcall(resync.RegisterEvent, resync, "PLAYER_LOGIN")
+		resync:SetScript("OnEvent", function()
+			if reg.own ~= nil and reg.data ~= reg.own then
+				D4:RegisterInstancePosData(reg.own)
+			end
+		end)
+		reg.resyncFrame = resync
+	end
 end
 
 function D4:SetInstanceGroupPosEnabled(enabled)
@@ -1892,7 +1931,26 @@ function D4:SetInstanceGroupPosEnabled(enabled)
 end
 
 function D4:RegisterInstancePosData(data)
-	if type(data) == "table" then reg.data = data end
+	if type(data) ~= "table" then return end
+	if reg.own == nil then reg.own = data end
+	local cur = reg.data
+	if type(cur) ~= "table" or cur == data then
+		reg.data = data
+		return
+	end
+	-- another copy of this library (e.g. MapUtils) may hand in its own table:
+	-- fill the gaps instead of dropping what the first registration brought
+	local function MergeMap(target, source)
+		if type(source) ~= "table" then return target end
+		for k, v in pairs(source) do
+			if target[k] == nil then target[k] = v end
+		end
+		return target
+	end
+	cur.nodes = MergeMap(type(cur.nodes) == "table" and cur.nodes or {}, data.nodes)
+	cur.art = MergeMap(type(cur.art) == "table" and cur.art or {}, data.art)
+	cur.anchors = MergeMap(type(cur.anchors) == "table" and cur.anchors or {}, data.anchors)
+	if cur.fallback == nil then cur.fallback = data.fallback end
 end
 
 function D4:IsInstancePositionAvailable()

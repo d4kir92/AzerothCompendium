@@ -319,6 +319,31 @@ function MapWidget:UpdatePlayerArrow()
     self:UpdateGroupList()
 end
 
+function MapWidget:AddCalibrationClick()
+    local frame = self.frame
+    if frame == nil or frame.art == nil then return false end
+
+    local info = self.levels and self.levels[self.levelIndex or 1]
+    if info == nil then return false end
+
+    local art = frame.art
+    local left, top = art:GetLeft(), art:GetTop()
+    local width, height = art:GetWidth(), art:GetHeight()
+    local scale = art:GetEffectiveScale()
+    if left == nil or top == nil or width == nil or width <= 0 or height == nil or height <= 0 or scale == nil or scale <= 0 then return false end
+
+    local cx, cy = GetCursorPosition()
+    local u = (cx / scale - left) / width
+    local v = (top - cy / scale) / height
+    if u < 0 or u > 1 or v < 0 or v > 1 then
+        AzerothCompendium:INFO("InstanceCalib: click on the map picture")
+        return true
+    end
+
+    AzerothCompendium:AddInstanceCalibrationPoint(info.file, u, v)
+    return true
+end
+
 function MapWidget:LayoutArt()
     local frame = self.frame
     local info = self.levels and self.levels[self.levelIndex or 1]
@@ -760,6 +785,10 @@ function MapWidget:CreateFrame()
     end)
 
     viewport:SetScript("OnMouseDown", function(_, button)
+        if button == "LeftButton" and IsShiftKeyDown() and AzerothCompendium.IsInstanceCalibrating ~= nil and AzerothCompendium:IsInstanceCalibrating() then
+            if self:AddCalibrationClick() then return end
+        end
+
         if button == "RightButton" then
             self:ResetView()
             self:ApplyView()
