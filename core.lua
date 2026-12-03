@@ -623,6 +623,17 @@ AzerothCompendium.FOREVER_HIDDEN_INSTANCES = {
     [509] = true,
     [531] = true,
     [533] = true,
+    [901001] = true,
+    [901002] = true,
+    [901003] = true,
+    [901004] = true,
+    [901005] = true,
+    [901006] = true,
+    [901007] = true,
+    [901008] = true,
+    [901010] = true,
+    [901011] = true,
+    [901012] = true,
 }
 
 function AzerothCompendium:IsForeverHiddenInstance(inst)
@@ -1985,8 +1996,8 @@ function AzerothCompendium:GetSetQuests(inst, boss)
         tinsert(ids, qid)
     end
 
-    if boss and boss.loot then
-        for _, entry in ipairs(boss.loot) do
+    if boss then
+        for _, entry in ipairs(boss.loot or {}) do
             local raw = AzerothCompendium.SETITEMQUESTS and AzerothCompendium.SETITEMQUESTS[entry[1]]
             if type(raw) == "table" then
                 for _, qid in ipairs(raw) do Add(qid) end
@@ -1994,9 +2005,7 @@ function AzerothCompendium:GetSetQuests(inst, boss)
                 Add(raw)
             end
         end
-    end
-
-    if #ids == 0 then
+    else
         for _, qid in ipairs(AzerothCompendium.SETQUESTS and AzerothCompendium.SETQUESTS[inst.id] or {}) do
             Add(qid)
         end
@@ -2046,10 +2055,22 @@ function AzerothCompendium:HasSetQuests(inst, boss)
 end
 
 function AzerothCompendium:GetSetQuestGraph(inst, boss, filter, hideCompleted)
-    return AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, false, AzerothCompendium:GetSetQuests(inst, boss))
+    local quests = AzerothCompendium:GetSetQuests(inst, boss)
+    local mask = boss and boss.classMask or nil
+    if mask == nil and bit then
+        local derived = 0
+        for _, quest in ipairs(quests) do
+            local qClass = AzerothCompendium.QUESTCLASSES and AzerothCompendium.QUESTCLASSES[quest[1]]
+            if qClass then derived = bit.bor(derived, qClass) end
+        end
+
+        if derived > 0 then mask = derived end
+    end
+
+    return AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, false, quests, mask)
 end
 
-function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, playerOnly, customQuests)
+function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, playerOnly, customQuests, classMask)
     local nodes = {}
     local list = {}
     local inInstance = {}
@@ -2058,7 +2079,15 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     local function IsHidden(questID)
         local cached = hiddenCache[questID]
         if cached ~= nil then return cached end
-        local hidden = IsQuestHidden(questID, playerOnly) or (onlyOwnClass and not AzerothCompendium:IsQuestForPlayerClass(questID))
+        local classHidden = false
+        if classMask and bit then
+            local qClass = AzerothCompendium.QUESTCLASSES and AzerothCompendium.QUESTCLASSES[questID]
+            if qClass and bit.band(classMask, qClass) == 0 then classHidden = true end
+        elseif onlyOwnClass then
+            classHidden = not AzerothCompendium:IsQuestForPlayerClass(questID)
+        end
+
+        local hidden = IsQuestHidden(questID, playerOnly) or classHidden
         hiddenCache[questID] = hidden
         return hidden
     end
@@ -2318,10 +2347,13 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         return groups
     end
 
+    local isSet = inst ~= nil and inst.type == "sets"
     for _, node in ipairs(list) do
         IsBottom(node, {})
         node.outside = nil
-        if attuneSet[node.id] and not node.instance then
+        if isSet then
+            node.section = 2
+        elseif attuneSet[node.id] and not node.instance then
             node.section = 1
         elseif node.instance and afterInstance[node.id] then
             node.section = 4

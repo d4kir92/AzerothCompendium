@@ -2,6 +2,8 @@ local _, AzerothCompendium = ...
 
 AzerothCompendium.SETQUESTS = AzerothCompendium.SETQUESTS or {}
 AzerothCompendium.SETITEMQUESTS = AzerothCompendium.SETITEMQUESTS or {}
+AzerothCompendium.QUESTCLASSES = AzerothCompendium.QUESTCLASSES or {}
+AzerothCompendium.QUESTSIDES = AzerothCompendium.QUESTSIDES or {}
 
 AzerothCompendium.SETITEMQUESTS[21994] = {8937, 8944}
 AzerothCompendium.SETITEMQUESTS[21995] = {8959, 9022}
@@ -77,3 +79,76 @@ AzerothCompendium.SETITEMQUESTS[22112] = {8951, 9016}
 AzerothCompendium.SETITEMQUESTS[22113] = {8999, 9007}
 
 AzerothCompendium.SETQUESTS[901010] = {8905, 8906, 8907, 8908, 8909, 8910, 8911, 8912, 8913, 8914, 8915, 8916, 8917, 8918, 8919, 8920, 8926, 8927, 8931, 8932, 8933, 8934, 8935, 8936, 8937, 8938, 8939, 8940, 8941, 8942, 8943, 8944, 8951, 8952, 8953, 8954, 8955, 8956, 8957, 8958, 8959, 8999, 9000, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012, 9013, 9014, 9016, 9017, 9018, 9019, 9020, 9021, 9022}
+
+for qid, classMask in pairs({
+	[8905] = 1024,
+	[8906] = 4,
+	[8907] = 128,
+	[8908] = 2,
+	[8909] = 16,
+	[8910] = 8,
+	[8911] = 256,
+	[8912] = 1,
+	[8913] = 1024,
+	[8914] = 4,
+	[8915] = 128,
+	[8916] = 16,
+	[8917] = 8,
+	[8918] = 64,
+	[8919] = 256,
+	[8920] = 1,
+	[8926] = 1024,
+	[8927] = 1024,
+	[8931] = 4,
+	[8932] = 128,
+	[8933] = 2,
+	[8934] = 16,
+	[8935] = 8,
+	[8936] = 256,
+	[8937] = 1,
+	[8938] = 4,
+	[8939] = 128,
+	[8940] = 16,
+	[8941] = 8,
+	[8942] = 64,
+	[8943] = 256,
+	[8944] = 1,
+	[8951] = 1024,
+	[8952] = 4,
+	[8953] = 128,
+	[8954] = 2,
+	[8955] = 16,
+	[8956] = 8,
+	[8957] = 64,
+	[8958] = 256,
+	[8959] = 1,
+	[8999] = 1024,
+	[9000] = 4,
+	[9001] = 128,
+	[9002] = 2,
+	[9003] = 16,
+	[9004] = 8,
+	[9005] = 256,
+	[9006] = 1,
+	[9007] = 1024,
+	[9008] = 4,
+	[9009] = 16,
+	[9010] = 8,
+	[9011] = 64,
+	[9012] = 256,
+	[9013] = 1,
+	[9014] = 128,
+	[9016] = 1024,
+	[9017] = 4,
+	[9018] = 128,
+	[9019] = 16,
+	[9020] = 8,
+	[9021] = 256,
+	[9022] = 1,
+}) do
+	AzerothCompendium.QUESTCLASSES[qid] = AzerothCompendium.QUESTCLASSES[qid] or classMask
+end
+
+AzerothCompendium.QUESTSIDES[8953] = 1
+AzerothCompendium.QUESTSIDES[8960] = 1
+AzerothCompendium.QUESTSIDES[9019] = 2

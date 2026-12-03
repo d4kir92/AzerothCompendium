@@ -3,1613 +3,643 @@ local _, AzerothCompendium = ...
 AzerothCompendium.VENDORS = AzerothCompendium.VENDORS or {}
 AzerothCompendium.SETQUESTS = AzerothCompendium.SETQUESTS or {}
 AzerothCompendium.SETITEMQUESTS = AzerothCompendium.SETITEMQUESTS or {}
-AzerothCompendium.QUESTNAMES = AzerothCompendium.QUESTNAMES or {}
-AzerothCompendium.QUESTSIDES = AzerothCompendium.QUESTSIDES or {}
 AzerothCompendium.QUESTCLASSES = AzerothCompendium.QUESTCLASSES or {}
-AzerothCompendium.QUESTREQUIREDLEVELS = AzerothCompendium.QUESTREQUIREDLEVELS or {}
-AzerothCompendium.QUESTRECOMMENDEDLEVELS = AzerothCompendium.QUESTRECOMMENDEDLEVELS or {}
-AzerothCompendium.QUESTGIVERS = AzerothCompendium.QUESTGIVERS or {}
-AzerothCompendium.QUESTENDERS = AzerothCompendium.QUESTENDERS or {}
-AzerothCompendium.QUESTPREREQUISITES = AzerothCompendium.QUESTPREREQUISITES or {}
-AzerothCompendium.QUESTFOLLOWUPS = AzerothCompendium.QUESTFOLLOWUPS or {}
-AzerothCompendium.QUESTEXCLUSIVE = AzerothCompendium.QUESTEXCLUSIVE or {}
-AzerothCompendium.QUESTFOREVER = AzerothCompendium.QUESTFOREVER or {}
 
 for _, inst in ipairs({
 	{
 		["id"] = 950001,
+		["name"] = "Tier 0.5",
+		["type"] = "sets",
+		["vendor"] = true,
+		["forever"] = true,
+		["category"] = "dungeon",
+		["order"] = 2,
+		["maxLevel"] = 60,
+		["labelKey"] = "LID_SETTAG_TIER",
+		["labelArg"] = "0.5",
+		["bosses"] = {
+			{
+				["name"] = "Battlegear of Heroism",
+				["setID"] = 1778,
+				["classMask"] = 1,
+				["itemLevel"] = 66,
+				["loot"] = {{226879}, {226880}, {226878}, {226877}, {226876}, {226875}, {226874}, {226873}},
+			},
+			{
+				["name"] = "Soulforge Armor",
+				["setID"] = 1673,
+				["classMask"] = 2,
+				["itemLevel"] = 66,
+				["loot"] = {{226999}, {227000}, {226998}, {226997}, {226996}, {226995}, {226994}, {226993}},
+			},
+			{
+				["name"] = "Beastmaster Armor",
+				["setID"] = 1669,
+				["classMask"] = 4,
+				["itemLevel"] = 66,
+				["loot"] = {{226903}, {226904}, {226902}, {226901}, {226900}, {226899}, {226898}, {226897}},
+			},
+			{
+				["name"] = "Darkmantle Armor",
+				["setID"] = 1676,
+				["classMask"] = 8,
+				["itemLevel"] = 66,
+				["loot"] = {{226851}, {226852}, {226850}, {226849}, {226848}, {226847}, {226846}, {226845}},
+			},
+			{
+				["name"] = "Vestments of the Virtuous",
+				["setID"] = 1675,
+				["classMask"] = 16,
+				["itemLevel"] = 66,
+				["loot"] = {{226967}, {226968}, {226966}, {226965}, {226964}, {226963}, {226961}, {226962}},
+			},
+			{
+				["name"] = "The Five Thunders",
+				["setID"] = 1679,
+				["classMask"] = 64,
+				["itemLevel"] = 66,
+				["loot"] = {{227039}, {227040}, {227038}, {227037}, {227036}, {227035}, {227034}, {227033}},
+			},
+			{
+				["name"] = "Sorcerer's Regalia",
+				["setID"] = 1671,
+				["classMask"] = 128,
+				["itemLevel"] = 66,
+				["loot"] = {{226943}, {226944}, {226942}, {226941}, {226940}, {226939}, {226938}, {226937}},
+			},
+			{
+				["name"] = "Deathmist Raiment",
+				["setID"] = 1681,
+				["classMask"] = 256,
+				["itemLevel"] = 66,
+				["loot"] = {{226927}, {226928}, {226926}, {226925}, {226924}, {226923}, {226922}, {226921}},
+			},
+			{
+				["name"] = "Feralheart Raiment",
+				["setID"] = 1667,
+				["classMask"] = 1024,
+				["itemLevel"] = 66,
+				["loot"] = {{226821}, {226822}, {226820}, {226819}, {226818}, {226817}, {226816}, {226815}},
+			},
+		},
+	},
+	{
+		["id"] = 950002,
+		["name"] = "Forever Dungeons",
+		["type"] = "sets",
+		["vendor"] = true,
+		["forever"] = true,
+		["category"] = "dungeon",
+		["order"] = 3,
+		["maxLevel"] = 60,
+		["bosses"] = {
+			{
+				["name"] = "Rotmender's Raiment",
+				["setID"] = 2133,
+				["itemLevel"] = 24,
+				["loot"] = {{286978}, {286980}, {271207}, {271214}, {286979}},
+			},
+			{
+				["name"] = "Violet Sorcerer's Vestments",
+				["setID"] = 2134,
+				["itemLevel"] = 35,
+				["loot"] = {{273051}, {286988}, {286987}, {286989}, {273044}},
+			},
+			{
+				["name"] = "Krol'dok Battlegear",
+				["setID"] = 2135,
+				["itemLevel"] = 46,
+				["loot"] = {{275006}, {287014}, {275005}, {287013}, {287012}},
+			},
+			{
+				["name"] = "Defias Enforcer's Garb",
+				["setID"] = 2136,
+				["itemLevel"] = 55,
+				["loot"] = {{287019}, {276741}, {287020}, {276746}, {287021}},
+			},
+		},
+	},
+	{
+		["id"] = 950003,
+		["name"] = "Rare PvP Sets",
+		["type"] = "sets",
+		["vendor"] = true,
+		["forever"] = true,
+		["category"] = "pvp",
+		["order"] = 1,
+		["maxLevel"] = 60,
+		["labelKey"] = "LID_SETTAG_PVPRARE",
+		["bosses"] = {
+			{
+				["name"] = "Lieutenant Commander's Battlegear",
+				["setID"] = 282,
+				["classMask"] = 1,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{272717}, {272716}, {272740}, {272739}, {272741}, {272738}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Aegis",
+				["setID"] = 401,
+				["classMask"] = 2,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{273363}, {273365}, {272853}, {272852}, {272855}, {272854}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Vindication",
+				["setID"] = 2086,
+				["classMask"] = 2,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{272719}, {272718}, {272744}, {272742}, {272745}, {272743}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Pursuit",
+				["setID"] = 362,
+				["classMask"] = 4,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{272715}, {272713}, {272735}, {272734}, {272736}, {272737}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Vestments",
+				["setID"] = 348,
+				["classMask"] = 8,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{272708}, {272704}, {272728}, {272726}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Raiment",
+				["setID"] = 344,
+				["classMask"] = 16,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{272816}, {272812}, {272810}, {272815}, {272817}, {272814}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Investiture",
+				["setID"] = 2075,
+				["classMask"] = 16,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{273448}, {273445}, {273443}, {273447}, {272678}, {272677}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Earthshaker",
+				["setID"] = 2088,
+				["classMask"] = 64,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{274177}, {274192}, {274180}, {274194}, {274181}, {274196}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Wartide",
+				["setID"] = 2092,
+				["classMask"] = 64,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{274220}, {274217}, {274221}, {274219}, {274222}, {274218}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Thunderfist",
+				["setID"] = 2096,
+				["classMask"] = 64,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{274193}, {274176}, {274195}, {274179}, {274197}, {274178}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Regalia",
+				["setID"] = 343,
+				["classMask"] = 128,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{272722}, {272703}, {272701}, {272723}, {272724}, {272725}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Threads",
+				["setID"] = 346,
+				["classMask"] = 256,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{272800}, {272796}, {272794}, {272657}, {272801}, {272671}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Sanctuary",
+				["setID"] = 381,
+				["classMask"] = 1024,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{272709}, {272705}, {272731}, {272730}, {272732}, {272733}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Refuge",
+				["setID"] = 551,
+				["classMask"] = 1024,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{273377}, {273379}, {273373}, {273380}, {273375}, {273374}},
+			},
+			{
+				["name"] = "Lieutenant Commander's Wildhide",
+				["setID"] = 2081,
+				["classMask"] = 1024,
+				["itemLevel"] = 60,
+				["side"] = 1,
+				["loot"] = {{273368}, {273370}, {272656}, {273371}, {272670}, {272669}},
+			},
+			{
+				["name"] = "Champion's Battlegear",
+				["setID"] = 281,
+				["classMask"] = 1,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272478}, {272477}, {272481}, {272479}},
+			},
+			{
+				["name"] = "Champion's Aegis",
+				["setID"] = 2082,
+				["classMask"] = 2,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{274256}, {274258}, {274245}, {274244}, {274247}, {274246}},
+			},
+			{
+				["name"] = "Champion's Vindication",
+				["setID"] = 2084,
+				["classMask"] = 2,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{274227}, {274226}, {274232}, {274230}, {274233}, {274231}},
+			},
+			{
+				["name"] = "Champion's Pursuit",
+				["setID"] = 361,
+				["classMask"] = 4,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272495}, {272496}, {272492}, {272490}},
+			},
+			{
+				["name"] = "Champion's Vestments",
+				["setID"] = 522,
+				["classMask"] = 8,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272467}, {272608}, {272476}, {272473}, {272475}, {272474}},
+			},
+			{
+				["name"] = "Champion's Raiment",
+				["setID"] = 549,
+				["classMask"] = 16,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272564}, {272569}, {272568}, {272563}, {272565}, {272562}},
+			},
+			{
+				["name"] = "Champion's Investiture",
+				["setID"] = 2072,
+				["classMask"] = 16,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272634}, {272619}, {272611}, {272663}, {272650}, {272649}},
+			},
+			{
+				["name"] = "Champion's Earthshaker",
+				["setID"] = 301,
+				["classMask"] = 64,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272485}, {272609}, {272488}, {272625}, {272489}, {272647}},
+			},
+			{
+				["name"] = "Champion's Wartide",
+				["setID"] = 2090,
+				["classMask"] = 64,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{273358}, {273355}, {273359}, {273357}, {273360}, {273356}},
+			},
+			{
+				["name"] = "Champion's Thunderfist",
+				["setID"] = 2094,
+				["classMask"] = 64,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272617}, {272484}, {272636}, {272487}, {272648}, {272486}},
+			},
+			{
+				["name"] = "Champion's Regalia",
+				["setID"] = 546,
+				["classMask"] = 128,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272459}, {272455}, {272453}, {272458}, {272680}, {272457}},
+			},
+			{
+				["name"] = "Champion's Threads",
+				["setID"] = 345,
+				["classMask"] = 256,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272643}, {272549}, {272630}, {272552}},
+			},
+			{
+				["name"] = "Champion's Sanctuary",
+				["setID"] = 382,
+				["classMask"] = 1024,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272614}, {272462}, {272470}, {272472}, {272469}, {272471}},
+			},
+			{
+				["name"] = "Champion's Refuge",
+				["setID"] = 539,
+				["classMask"] = 1024,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{272464}, {272606}, {272627}, {272626}, {272642}, {272641}},
+			},
+			{
+				["name"] = "Champion's Wildhide",
+				["setID"] = 2080,
+				["classMask"] = 1024,
+				["itemLevel"] = 60,
+				["side"] = 2,
+				["loot"] = {{273382}, {273383}, {273385}, {273384}, {273387}, {273386}},
+			},
+		},
+	},
+	{
+		["id"] = 950004,
+		["name"] = "Epic PvP Sets",
+		["type"] = "sets",
+		["vendor"] = true,
+		["forever"] = true,
+		["category"] = "pvp",
+		["order"] = 2,
+		["maxLevel"] = 60,
+		["labelKey"] = "LID_SETTAG_PVPEPIC",
+		["bosses"] = {
+			{
+				["name"] = "Field Marshal's Battlegear",
+				["setID"] = 384,
+				["classMask"] = 1,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{272793}, {272792}, {272788}, {272786}, {272789}, {272787}},
+			},
+			{
+				["name"] = "Field Marshal's Aegis",
+				["setID"] = 402,
+				["classMask"] = 2,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{273329}, {273330}, {273333}, {273331}, {273334}, {273332}},
+			},
+			{
+				["name"] = "Field Marshal's Vindication",
+				["setID"] = 2087,
+				["classMask"] = 2,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{272780}, {272781}, {272784}, {272782}, {272785}, {272783}},
+			},
+			{
+				["name"] = "Field Marshal's Pursuit",
+				["setID"] = 395,
+				["classMask"] = 4,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{272772}, {272771}, {272776}, {272775}, {272777}, {272774}},
+			},
+			{
+				["name"] = "Field Marshal's Vestments",
+				["setID"] = 394,
+				["classMask"] = 8,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{272763}, {272755}, {272765}, {272762}},
+			},
+			{
+				["name"] = "Field Marshal's Raiment",
+				["setID"] = 389,
+				["classMask"] = 16,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{272821}, {272824}, {272823}, {272819}, {272820}, {272818}},
+			},
+			{
+				["name"] = "Field Marshal's Investiture",
+				["setID"] = 2074,
+				["classMask"] = 16,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{273424}, {273427}, {273426}, {273422}, {273423}, {273421}},
+			},
+			{
+				["name"] = "Field Marshal's Earthshaker",
+				["setID"] = 2089,
+				["classMask"] = 64,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{274184}, {274183}, {274189}, {274187}, {274190}, {274188}},
+			},
+			{
+				["name"] = "Field Marshal's Wartide",
+				["setID"] = 2093,
+				["classMask"] = 64,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{274207}, {274206}, {274212}, {274210}, {274213}, {274211}},
+			},
+			{
+				["name"] = "Field Marshal's Thunderfist",
+				["setID"] = 2097,
+				["classMask"] = 64,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{274199}, {274198}, {274204}, {274202}, {274205}, {274203}},
+			},
+			{
+				["name"] = "Field Marshal's Regalia",
+				["setID"] = 388,
+				["classMask"] = 128,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{272752}, {272749}, {272746}, {272751}, {272753}, {272750}},
+			},
+			{
+				["name"] = "Field Marshal's Threads",
+				["setID"] = 392,
+				["classMask"] = 256,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{272805}, {272808}, {272807}, {272803}, {272804}, {272802}},
+			},
+			{
+				["name"] = "Field Marshal's Sanctuary",
+				["setID"] = 397,
+				["classMask"] = 1024,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{272757}, {272768}, {272759}, {272761}, {272758}, {272760}},
+			},
+			{
+				["name"] = "Field Marshal's Refuge",
+				["setID"] = 2077,
+				["classMask"] = 1024,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{273399}, {273404}, {273401}, {273403}, {273400}, {273402}},
+			},
+			{
+				["name"] = "Field Marshal's Wildhide",
+				["setID"] = 2078,
+				["classMask"] = 1024,
+				["itemLevel"] = 65,
+				["side"] = 1,
+				["loot"] = {{273391}, {273396}, {273393}, {273395}, {273392}, {273394}},
+			},
+			{
+				["name"] = "Warlord's Battlegear",
+				["setID"] = 383,
+				["classMask"] = 1,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{272513}, {272510}, {272508}, {272506}},
+			},
+			{
+				["name"] = "Warlord's Aegis",
+				["setID"] = 2083,
+				["classMask"] = 2,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{274250}, {274251}, {274254}, {274252}, {274255}, {274253}},
+			},
+			{
+				["name"] = "Warlord's Vindication",
+				["setID"] = 2085,
+				["classMask"] = 2,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{274236}, {274237}, {274240}, {274238}, {274241}, {274239}},
+			},
+			{
+				["name"] = "Warlord's Pursuit",
+				["setID"] = 396,
+				["classMask"] = 4,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{272536}, {272534}, {272532}, {272530}},
+			},
+			{
+				["name"] = "Warlord's Vestments",
+				["setID"] = 393,
+				["classMask"] = 8,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{272525}, {272523}, {272529}, {272528}, {272527}, {272526}},
+			},
+			{
+				["name"] = "Warlord's Raiment",
+				["setID"] = 390,
+				["classMask"] = 16,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{272576}, {272572}, {272570}, {272577}, {272574}, {272575}},
+			},
+			{
+				["name"] = "Warlord's Investiture",
+				["setID"] = 2073,
+				["classMask"] = 16,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{273435}, {273431}, {273429}, {273436}, {273433}, {273434}},
+			},
+			{
+				["name"] = "Warlord's Earthshaker",
+				["setID"] = 386,
+				["classMask"] = 64,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{272539}, {272538}, {272544}, {272542}, {272545}, {272543}},
+			},
+			{
+				["name"] = "Warlord's Wartide",
+				["setID"] = 2091,
+				["classMask"] = 64,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{273345}, {273344}, {273350}, {273348}, {273351}, {273349}},
+			},
+			{
+				["name"] = "Warlord's Thunderfist",
+				["setID"] = 2095,
+				["classMask"] = 64,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{273337}, {273336}, {273342}, {273340}, {273343}, {273341}},
+			},
+			{
+				["name"] = "Warlord's Regalia",
+				["setID"] = 387,
+				["classMask"] = 128,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{272500}, {272505}, {272504}, {272499}, {272501}, {272498}},
+			},
+			{
+				["name"] = "Warlord's Threads",
+				["setID"] = 391,
+				["classMask"] = 256,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{272560}, {272556}, {272554}, {272561}, {272558}, {272559}},
+			},
+			{
+				["name"] = "Warlord's Sanctuary",
+				["setID"] = 398,
+				["classMask"] = 1024,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{272520}, {272519}, {272517}, {272514}, {272516}, {272515}},
+			},
+			{
+				["name"] = "Warlord's Refuge",
+				["setID"] = 2076,
+				["classMask"] = 1024,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{273419}, {273418}, {273416}, {273413}, {273415}, {273414}},
+			},
+			{
+				["name"] = "Warlord's Wildhide",
+				["setID"] = 2079,
+				["classMask"] = 1024,
+				["itemLevel"] = 65,
+				["side"] = 2,
+				["loot"] = {{273411}, {273410}, {273408}, {273405}, {273407}, {273406}},
+			},
+		},
+	},
+	{
+		["id"] = 950005,
 		["name"] = "Forever Sets",
 		["type"] = "sets",
 		["vendor"] = true,
 		["forever"] = true,
 		["category"] = "other",
-		["order"] = 99,
+		["order"] = 20,
 		["maxLevel"] = 60,
 		["bosses"] = {
-			{
-				["name"] = "The Gladiator",
-				["setID"] = 1,
-				["loot"] = {{11729}, {11726}, {11728}, {11731}, {11730}, {277117}},
-			},
-			{
-				["name"] = "Scale of the Gods",
-				["setID"] = 241,
-				["loot"] = {{278476}, {17064}},
-			},
-			{
-				["name"] = "Imperial Plate",
-				["setID"] = 321,
-				["itemLevel"] = 61,
-				["loot"] = {{12424}, {12426}, {12425}, {12422}, {12427}, {12429}, {12428}, {250589}},
-			},
-			{
-				["name"] = "The Highlander's Resolution",
-				["setID"] = 467,
-				["itemLevel"] = 65,
-				["loot"] = {{20041}, {20048}, {20057}},
-			},
-			{
-				["name"] = "The Highlander's Resolve",
-				["setID"] = 468,
-				["itemLevel"] = 65,
-				["loot"] = {{20042}, {20049}, {20058}},
-			},
-			{
-				["name"] = "The Highlander's Determination",
-				["setID"] = 469,
-				["itemLevel"] = 65,
-				["loot"] = {{20043}, {20050}, {20055}},
-			},
-			{
-				["name"] = "The Highlander's Fortitude",
-				["setID"] = 470,
-				["itemLevel"] = 65,
-				["loot"] = {{20044}, {20051}, {20056}},
-			},
-			{
-				["name"] = "The Highlander's Purpose",
-				["setID"] = 471,
-				["itemLevel"] = 65,
-				["loot"] = {{20052}, {20045}, {20059}},
-			},
-			{
-				["name"] = "The Highlander's Will",
-				["setID"] = 472,
-				["itemLevel"] = 65,
-				["loot"] = {{20053}, {20046}, {20060}},
-			},
-			{
-				["name"] = "The Highlander's Intent",
-				["setID"] = 473,
-				["itemLevel"] = 65,
-				["loot"] = {{20054}, {20047}, {20061}},
-			},
-			{
-				["name"] = "The Defiler's Determination",
-				["setID"] = 483,
-				["itemLevel"] = 65,
-				["loot"] = {{20158}, {20154}, {20150}},
-			},
-			{
-				["name"] = "The Defiler's Fortitude",
-				["setID"] = 484,
-				["itemLevel"] = 65,
-				["loot"] = {{20195}, {20199}, {20203}},
-			},
-			{
-				["name"] = "The Defiler's Intent",
-				["setID"] = 485,
-				["itemLevel"] = 65,
-				["loot"] = {{20176}, {20159}, {20163}},
-			},
-			{
-				["name"] = "The Defiler's Purpose",
-				["setID"] = 486,
-				["itemLevel"] = 65,
-				["loot"] = {{20186}, {20190}, {20194}},
-			},
-			{
-				["name"] = "The Defiler's Resolution",
-				["setID"] = 487,
-				["itemLevel"] = 65,
-				["loot"] = {{20204}, {20208}, {20212}},
-			},
-			{
-				["name"] = "The Defiler's Will",
-				["setID"] = 488,
-				["itemLevel"] = 65,
-				["loot"] = {{20167}, {20171}, {20175}},
-			},
-			{
-				["name"] = "Twilight Invoker's Vestments",
-				["setID"] = 1570,
-				["loot"] = {{209683}, {209671}, {209669}},
-			},
-			{
-				["name"] = "Judgement Redoubt",
-				["setID"] = 1571,
-				["loot"] = {{211263}},
-			},
-			{
-				["name"] = "Blackfathom Avenger's Mail",
-				["setID"] = 1577,
-				["loot"] = {{211506}, {211504}, {211505}},
-			},
-			{
-				["name"] = "Blackfathom Slayer's Leather",
-				["setID"] = 1578,
-				["loot"] = {{211510}, {211511}, {211512}},
-			},
-			{
-				["name"] = "Blackfathom Elementalist's Hide",
-				["setID"] = 1579,
-				["loot"] = {{211507}, {211508}, {211509}},
-			},
-			{
-				["name"] = "Irradiated Garments",
-				["setID"] = 1584,
-				["loot"] = {{215377}, {215379}, {215378}},
-			},
-			{
-				["name"] = "Insulated Leathers",
-				["setID"] = 1585,
-				["loot"] = {{213313}, {213332}, {213341}},
-			},
-			{
-				["name"] = "Insulated Sorceror's Leathers",
-				["setID"] = 1586,
-				["loot"] = {{213312}, {213331}, {213342}},
-			},
-			{
-				["name"] = "Hyperconductive Wizard's Attire",
-				["setID"] = 1587,
-				["loot"] = {{213311}, {213336}, {213329}},
-			},
-			{
-				["name"] = "Hyperconductive Mender's Meditation",
-				["setID"] = 1588,
-				["loot"] = {{213310}, {213328}, {213337}},
-			},
-			{
-				["name"] = "H.A.Z.A.R.D. Suit",
-				["setID"] = 1589,
-				["loot"] = {{213316}, {213330}, {213335}},
-			},
-			{
-				["name"] = "Electromantic Devastator's Mail",
-				["setID"] = 1590,
-				["loot"] = {{213314}, {213339}, {213333}},
-			},
-			{
-				["name"] = "Electromantic Stormbringer's Chain",
-				["setID"] = 1591,
-				["loot"] = {{213315}, {213334}, {213338}},
-			},
-			{
-				["name"] = "Shockforged Warplate",
-				["setID"] = 1592,
-				["loot"] = {{216486}, {216485}, {216484}},
-			},
-			{
-				["name"] = "Blood Guard's Plate",
-				["setID"] = 1618,
-				["loot"] = {{220803}, {220796}, {220807}, {220800}, {220801}, {220798}},
-			},
-			{
-				["name"] = "Knight-Lieutenant's Plate",
-				["setID"] = 1619,
-				["loot"] = {{220794}, {220797}, {220804}, {220795}, {220806}, {220799}},
-			},
-			{
-				["name"] = "Knight-Lieutenant's Imbued Plate",
-				["setID"] = 1620,
-				["loot"] = {{220810}, {220808}, {220813}, {220809}, {220811}, {220812}},
-			},
-			{
-				["name"] = "Knight-Lieutenant's Lamellar Plate",
-				["setID"] = 1621,
-				["loot"] = {{220819}, {220818}, {220815}, {220816}, {220814}, {220817}},
-			},
-			{
-				["name"] = "Blood Guard's Mail",
-				["setID"] = 1622,
-				["loot"] = {{220820}, {220823}, {220826}, {220834}, {220835}, {220831}},
-			},
-			{
-				["name"] = "Blood Guard's Pulsing Mail",
-				["setID"] = 1623,
-				["loot"] = {{220848}, {220849}, {220844}, {220847}, {220846}, {220845}},
-			},
-			{
-				["name"] = "Blood Guard's Inscribed Mail",
-				["setID"] = 1624,
-				["loot"] = {{220842}, {220841}, {220838}, {220839}, {220840}, {220843}},
-			},
-			{
-				["name"] = "Blood Guard's Chain",
-				["setID"] = 1625,
-				["loot"] = {{220824}, {220821}, {220830}, {220836}, {220827}, {220833}},
-			},
-			{
-				["name"] = "Knight-Lieutenant's Chain",
-				["setID"] = 1626,
-				["loot"] = {{220828}, {220832}, {220825}, {220822}, {220829}, {220837}},
-			},
-			{
-				["name"] = "Blood Guard's Leather",
-				["setID"] = 1627,
-				["loot"] = {{220851}, {220853}, {220861}, {220857}, {220855}, {220859}},
-			},
-			{
-				["name"] = "Knight-Lieutenant's Leather",
-				["setID"] = 1628,
-				["loot"] = {{220854}, {220858}, {220850}, {220852}, {220860}, {220856}},
-			},
-			{
-				["name"] = "Blood Guard's Restored Leather",
-				["setID"] = 1629,
-				["loot"] = {{220875}, {220877}, {220885}, {220881}, {220879}, {220883}},
-			},
-			{
-				["name"] = "Knight-Lieutenant's Restored Leather",
-				["setID"] = 1630,
-				["loot"] = {{220878}, {220882}, {220874}, {220876}, {220884}, {220880}},
-			},
-			{
-				["name"] = "Blood Guard's Crackling Leather",
-				["setID"] = 1631,
-				["loot"] = {{220873}, {220871}, {220863}, {220867}, {220865}, {220869}},
-			},
-			{
-				["name"] = "Knight-Lieutenant's Crackling Leather",
-				["setID"] = 1632,
-				["loot"] = {{220864}, {220868}, {220872}, {220870}, {220862}, {220866}},
-			},
-			{
-				["name"] = "Blood Guard's Dreadweave",
-				["setID"] = 1633,
-				["loot"] = {{220907}, {220905}, {220909}, {220908}, {220906}, {220904}},
-			},
-			{
-				["name"] = "Knight-Lieutenant's Dreadweave",
-				["setID"] = 1634,
-				["loot"] = {{220888}, {220886}, {220889}, {220887}, {220891}, {220890}},
-			},
-			{
-				["name"] = "Blood Guard's Satin",
-				["setID"] = 1635,
-				["loot"] = {{220899}, {220901}, {220900}, {220898}, {220903}, {220902}},
-			},
-			{
-				["name"] = "Knight Lieutenant's Satin",
-				["setID"] = 1636,
-				["loot"] = {{220892}, {220893}, {220896}, {220894}, {220895}, {220897}},
-			},
-			{
-				["name"] = "Nightmare Prophet's Garb",
-				["setID"] = 1637,
-				["loot"] = {{220783}, {220781}, {220784}},
-			},
-			{
-				["name"] = "Benevolent Prophet's Vestments",
-				["setID"] = 1638,
-				["loot"] = {{220683}, {220684}, {220685}},
-			},
-			{
-				["name"] = "Malevolent Prophet's Vestments",
-				["setID"] = 1639,
-				["loot"] = {{220680}, {220679}, {220681}},
-			},
-			{
-				["name"] = "Coagulate Bloodguard's Leathers",
-				["setID"] = 1640,
-				["loot"] = {{220779}, {220778}, {220780}},
-			},
-			{
-				["name"] = "Blood Corrupted Leathers",
-				["setID"] = 1641,
-				["loot"] = {{220676}, {220678}, {220677}},
-			},
-			{
-				["name"] = "Lost Worshipper's Armor",
-				["setID"] = 1642,
-				["loot"] = {{220672}, {220673}, {220675}},
-			},
-			{
-				["name"] = "Exiled Prophet's Raiment",
-				["setID"] = 1643,
-				["loot"] = {{220669}, {220671}, {220670}},
-			},
-			{
-				["name"] = "Corrupted Spiritweaver's Mail",
-				["setID"] = 1644,
-				["loot"] = {{220665}, {220663}, {220664}},
-			},
-			{
-				["name"] = "Ostracized Berserker's Battlemail",
-				["setID"] = 1645,
-				["loot"] = {{220657}, {220658}, {220659}},
-			},
-			{
-				["name"] = "Shunned Devotee's Chainmail",
-				["setID"] = 1646,
-				["loot"] = {{220660}, {220661}, {220662}},
-			},
-			{
-				["name"] = "Dread Hunter's Chain",
-				["setID"] = 1647,
-				["loot"] = {{220666}, {220667}, {220668}},
-			},
-			{
-				["name"] = "Obsessed Prophet's Plate",
-				["setID"] = 1648,
-				["loot"] = {{220650}, {220651}, {220652}},
-			},
-			{
-				["name"] = "Wailing Berserker's Plate Armor",
-				["setID"] = 1649,
-				["loot"] = {{220653}, {220654}, {220656}},
-			},
-			{
-				["name"] = "Banished Martyr's Full Plate",
-				["setID"] = 1650,
-				["loot"] = {{220642}, {220643}, {220648}},
-			},
-			{
-				["name"] = "Serpent's Ascension",
-				["setID"] = 1651,
-				["loot"] = {{220588}, {220589}},
-			},
-			{
-				["name"] = "Emerald Dream Plate",
-				["setID"] = 1652,
-				["loot"] = {{221381}, {221380}, {221379}, {221378}, {221377}, {221376}},
-			},
-			{
-				["name"] = "Emerald Encrusted Battleplate",
-				["setID"] = 1653,
-				["loot"] = {{221387}, {221386}, {221385}, {221384}, {221383}, {221382}},
-			},
-			{
-				["name"] = "Emerald Scalemail",
-				["setID"] = 1654,
-				["loot"] = {{221393}, {221392}, {221391}, {221390}, {221389}, {221388}},
-			},
-			{
-				["name"] = "Emerald Laden Chain",
-				["setID"] = 1655,
-				["loot"] = {{221399}, {221398}, {221397}, {221396}, {221395}, {221394}},
-			},
-			{
-				["name"] = "Emerald Chainmail",
-				["setID"] = 1656,
-				["loot"] = {{221405}, {221404}, {221403}, {221402}, {221401}, {221400}},
-			},
-			{
-				["name"] = "Emerald Leathers",
-				["setID"] = 1657,
-				["loot"] = {{221411}, {221410}, {221409}, {221408}, {221407}, {221406}},
-			},
-			{
-				["name"] = "Emerald Dreamkeeper Garb",
-				["setID"] = 1658,
-				["loot"] = {{221417}, {221416}, {221415}, {221414}, {221413}, {221412}},
-			},
-			{
-				["name"] = "Emerald Watcher Vestments",
-				["setID"] = 1659,
-				["loot"] = {{221424}, {221423}, {221422}, {221421}, {221420}, {221419}},
-			},
-			{
-				["name"] = "Emerald Enchanted Vestments",
-				["setID"] = 1660,
-				["loot"] = {{221431}, {221430}, {221429}, {221427}, {221426}, {221425}},
-			},
-			{
-				["name"] = "Emerald Woven Garb",
-				["setID"] = 1661,
-				["loot"] = {{221438}, {221437}, {221436}, {221435}, {221434}, {221432}},
-			},
-			{
-				["name"] = "Cenarion Eclipse",
-				["setID"] = 1664,
-				["loot"] = {{221785}},
-			},
-			{
-				["name"] = "Knight-Lieutenant's Mail",
-				["setID"] = 1665,
-				["loot"] = {{223078}, {223077}, {223076}, {223075}, {223074}, {223073}},
-			},
-			{
-				["name"] = "Wildheart Raiment",
-				["setID"] = 1666,
-				["loot"] = {{226712}, {226713}, {226714}, {226708}, {226711}, {226709}, {226710}, {226715}},
-			},
-			{
-				["name"] = "Beaststalker Armor",
-				["setID"] = 1668,
-				["loot"] = {{226718}, {226717}, {226722}, {226720}, {226721}, {226716}, {226719}, {226723}},
-			},
-			{
-				["name"] = "Magister's Regalia",
-				["setID"] = 1670,
-				["loot"] = {{226724}, {226725}, {226730}, {226728}, {226731}, {226727}, {226726}, {226729}},
-			},
-			{
-				["name"] = "Lightforge Armor",
-				["setID"] = 1672,
-				["loot"] = {{226732}, {226738}, {226739}, {226734}, {226737}, {226733}, {226736}, {226735}},
-			},
-			{
-				["name"] = "Vestments of the Devout",
-				["setID"] = 1674,
-				["loot"] = {{226744}, {226742}, {226746}, {226740}, {226741}, {226745}, {226743}, {226747}},
-			},
-			{
-				["name"] = "Shadowcraft Armor",
-				["setID"] = 1677,
-				["loot"] = {{226701}, {226703}, {226704}, {226707}, {226702}, {226705}, {226706}, {226700}},
-			},
-			{
-				["name"] = "The Elements",
-				["setID"] = 1678,
-				["loot"] = {{226751}, {226752}, {226755}, {226754}, {226748}, {226750}, {226753}, {226749}},
-			},
-			{
-				["name"] = "Dreadmist Raiment",
-				["setID"] = 1680,
-				["loot"] = {{226761}, {226759}, {226760}, {226756}, {226762}, {226757}, {226763}, {226758}},
-			},
-			{
-				["name"] = "Battlegear of Valor",
-				["setID"] = 1682,
-				["loot"] = {{226765}, {226764}, {226766}, {226770}, {226771}, {226769}, {226767}, {226768}},
-			},
-			{
-				["name"] = "Cenarion Eclipse",
-				["setID"] = 1698,
-				["loot"] = {{226658}, {226657}, {226656}, {226654}, {226653}, {226651}, {226652}, {226655}},
-			},
-			{
-				["name"] = "Cenarion Cunning",
-				["setID"] = 1699,
-				["loot"] = {{226662}, {226664}, {226660}, {226659}, {226665}, {226663}, {226666}, {226661}},
-			},
-			{
-				["name"] = "Cenarion Bounty",
-				["setID"] = 1700,
-				["loot"] = {{226650}, {226645}, {226649}, {226648}, {226647}, {226646}, {226644}, {221785}},
-			},
-			{
-				["name"] = "Cenarion Rage",
-				["setID"] = 1701,
-				["loot"] = {{226675}, {226670}, {226669}, {226671}, {226674}, {226667}, {226673}, {226668}},
-			},
-			{
-				["name"] = "Giantstalker Pursuit",
-				["setID"] = 1702,
-				["loot"] = {{226529}, {226531}, {226530}, {226534}, {226527}, {226528}, {226533}, {226532}},
-			},
-			{
-				["name"] = "Giantstalker Prowess",
-				["setID"] = 1703,
-				["loot"] = {{226537}, {226535}, {226542}, {226536}, {226540}, {226538}, {226543}, {226541}},
-			},
-			{
-				["name"] = "Arcanist Insight",
-				["setID"] = 1704,
-				["loot"] = {{226555}, {226558}, {226557}, {226562}, {226556}, {226561}, {226560}, {226559}},
-			},
-			{
-				["name"] = "Arcanist Moment",
-				["setID"] = 1705,
-				["loot"] = {{226570}, {226563}, {226569}, {226564}, {226565}, {226568}, {226566}, {226567}},
-			},
-			{
-				["name"] = "Lawbringer Mercy",
-				["setID"] = 1706,
-				["loot"] = {{226592}, {226593}, {226589}, {226610}, {226591}, {226590}, {226594}, {226588}},
-			},
-			{
-				["name"] = "Lawbringer Radiance",
-				["setID"] = 1707,
-				["loot"] = {{226601}, {226602}, {226599}, {226597}, {226600}, {226598}, {221783}, {226596}},
-			},
-			{
-				["name"] = "Lawbringer Will",
-				["setID"] = 1708,
-				["loot"] = {{226604}, {226595}, {226608}, {226607}, {226606}, {226605}, {226609}, {226603}},
-			},
-			{
-				["name"] = "Dawn Prophecy",
-				["setID"] = 1709,
-				["loot"] = {{226571}, {226573}, {226577}, {226572}, {226576}, {226574}, {226575}, {226578}},
-			},
-			{
-				["name"] = "Twilight Prophecy",
-				["setID"] = 1710,
-				["loot"] = {{226580}, {226584}, {226582}, {226585}, {226583}, {226586}, {226581}, {226579}},
-			},
-			{
-				["name"] = "Nightslayer Thrill",
-				["setID"] = 1711,
-				["loot"] = {{226440}, {226442}, {226447}, {226443}, {226446}, {226441}, {226445}, {226444}},
-			},
-			{
-				["name"] = "Nightslayer Battlearmor",
-				["setID"] = 1712,
-				["loot"] = {{226476}, {226473}, {226475}, {226480}, {226479}, {226478}, {226477}, {226474}},
-			},
-			{
-				["name"] = "Earthfury Relief",
-				["setID"] = 1713,
-				["loot"] = {{226616}, {226613}, {226618}, {226611}, {226615}, {226612}, {226614}, {226617}},
-			},
-			{
-				["name"] = "Earthfury Eruption",
-				["setID"] = 1714,
-				["loot"] = {{226621}, {226623}, {226624}, {226619}, {226622}, {226625}, {226620}, {226626}},
-			},
-			{
-				["name"] = "Earthfury Impact",
-				["setID"] = 1715,
-				["loot"] = {{226636}, {226642}, {226639}, {226635}, {226641}, {226637}, {226638}, {226640}},
-			},
-			{
-				["name"] = "Earthfury Resolve",
-				["setID"] = 1716,
-				["loot"] = {{226630}, {226629}, {226632}, {226628}, {226631}, {226627}, {226633}, {226634}},
-			},
-			{
-				["name"] = "Corrupted Felheart",
-				["setID"] = 1717,
-				["loot"] = {{226551}, {226553}, {226552}, {226549}, {226547}, {226548}, {226550}, {226554}},
-			},
-			{
-				["name"] = "Wicked Felheart",
-				["setID"] = 1718,
-				["loot"] = {{216920}, {216918}, {216922}, {216924}, {216921}, {216923}, {216925}, {216919}},
-			},
-			{
-				["name"] = "Immoveable Might",
-				["setID"] = 1719,
-				["loot"] = {{226485}, {226484}, {226489}, {226486}, {226488}, {226490}, {226491}, {226487}},
-			},
-			{
-				["name"] = "Unstoppable Might",
-				["setID"] = 1720,
-				["loot"] = {{226499}, {226497}, {226494}, {226495}, {226493}, {226492}, {226498}, {226496}},
-			},
-			{
-				["name"] = "Warlord's Battlegear",
-				["setID"] = 1721,
-				["loot"] = {{231535}, {231534}, {231530}, {231533}, {231531}, {231532}},
-			},
-			{
-				["name"] = "Warlord's Sanctuary",
-				["setID"] = 1722,
-				["loot"] = {{231684}, {231687}, {231686}, {231683}, {231685}, {231688}},
-			},
-			{
-				["name"] = "Warlord's Wildhide",
-				["setID"] = 1723,
-				["loot"] = {{231681}, {231678}, {231679}, {231680}, {231677}, {231682}},
-			},
-			{
-				["name"] = "Warlord's Refuge",
-				["setID"] = 1724,
-				["loot"] = {{231674}, {231672}, {231675}, {231673}, {231671}, {231676}},
-			},
-			{
-				["name"] = "Warlord's Pursuit",
-				["setID"] = 1725,
-				["loot"] = {{231571}, {231572}, {231573}, {231574}, {231570}, {231575}},
-			},
-			{
-				["name"] = "Warlord's Prowess",
-				["setID"] = 1726,
-				["loot"] = {{231568}, {231565}, {231566}, {231567}, {231564}, {231569}},
-			},
-			{
-				["name"] = "Warlord's Regalia",
-				["setID"] = 1727,
-				["loot"] = {{231596}, {231601}, {231594}, {231595}, {231598}, {231597}},
-			},
-			{
-				["name"] = "Warlord's Raiment",
-				["setID"] = 1728,
-				["loot"] = {{231612}, {231611}, {231615}, {231610}, {231614}, {231613}},
-			},
-			{
-				["name"] = "Warlord's Investiture",
-				["setID"] = 1729,
-				["loot"] = {{231632}, {231631}, {231635}, {231630}, {231634}, {231633}},
-			},
-			{
-				["name"] = "Warlord's Vestments",
-				["setID"] = 1730,
-				["loot"] = {{231553}, {231551}, {231549}, {231554}, {231552}, {231555}},
-			},
-			{
-				["name"] = "Warlord's Earthshaker",
-				["setID"] = 1731,
-				["loot"] = {{231654}, {231657}, {231653}, {231655}, {231658}, {231656}},
-			},
-			{
-				["name"] = "Warlord's Thunderfist",
-				["setID"] = 1732,
-				["loot"] = {{231659}, {231663}, {231662}, {231661}, {231664}, {231660}},
-			},
-			{
-				["name"] = "Warlord's Wartide",
-				["setID"] = 1733,
-				["loot"] = {{231669}, {231665}, {231668}, {231670}, {231666}, {231667}},
-			},
-			{
-				["name"] = "Warlord's Threads",
-				["setID"] = 1734,
-				["loot"] = {{231591}, {231592}, {231590}, {231588}, {231589}, {231593}},
-			},
-			{
-				["name"] = "Field Marshal's Wildhide",
-				["setID"] = 1735,
-				["loot"] = {{231696}, {231695}, {231699}, {231698}, {231700}, {231697}},
-			},
-			{
-				["name"] = "Field Marshal's Refuge",
-				["setID"] = 1736,
-				["loot"] = {{231701}, {231705}, {231702}, {231706}, {231704}, {231703}},
-			},
-			{
-				["name"] = "Field Marshal's Sanctuary",
-				["setID"] = 1737,
-				["loot"] = {{231690}, {231689}, {231693}, {231694}, {231691}, {231692}},
-			},
-			{
-				["name"] = "Field Marshal's Prowess",
-				["setID"] = 1738,
-				["loot"] = {{231562}, {231557}, {231563}, {231558}, {231561}, {231560}},
-			},
-			{
-				["name"] = "Field Marshal's Pursuit",
-				["setID"] = 1739,
-				["loot"] = {{231580}, {231576}, {231581}, {231577}, {231579}, {231578}},
-			},
-			{
-				["name"] = "Field Marshal's Regalia",
-				["setID"] = 1740,
-				["loot"] = {{231604}, {231602}, {231603}, {231606}, {231607}, {231605}},
-			},
-			{
-				["name"] = "Field Marshal's Raiment",
-				["setID"] = 1741,
-				["loot"] = {{231616}, {231621}, {231618}, {231617}, {231619}, {231620}},
-			},
-			{
-				["name"] = "Field Marshal's Investiture",
-				["setID"] = 1742,
-				["loot"] = {{231622}, {231628}, {231624}, {231623}, {231626}, {231627}},
-			},
-			{
-				["name"] = "Field Marshal's Vestments",
-				["setID"] = 1743,
-				["loot"] = {{231545}, {231547}, {231543}, {231548}, {231546}, {231544}},
-			},
-			{
-				["name"] = "Field Marshal's Vindication",
-				["setID"] = 1744,
-				["loot"] = {{231649}, {231648}, {231651}, {231650}, {231647}, {231652}},
-			},
-			{
-				["name"] = "Field Marshal's Redemption",
-				["setID"] = 1745,
-				["loot"] = {{231641}, {231640}, {231645}, {231643}, {231646}, {231639}},
-			},
-			{
-				["name"] = "Field Marshal's Threads",
-				["setID"] = 1746,
-				["loot"] = {{231584}, {231582}, {231583}, {231585}, {231586}, {231587}},
-			},
-			{
-				["name"] = "Field Marshal's Battlegear",
-				["setID"] = 1747,
-				["loot"] = {{231538}, {231537}, {231536}, {231540}, {231539}, {231541}},
-			},
-			{
-				["name"] = "Champion's Wildhide",
-				["setID"] = 1748,
-				["loot"] = {{227188}, {227187}, {227186}, {227184}, {227189}, {227185}},
-			},
-			{
-				["name"] = "Champion's Refuge",
-				["setID"] = 1749,
-				["loot"] = {{227204}, {227203}, {227205}, {227207}, {227206}, {227202}},
-			},
-			{
-				["name"] = "Champion's Sanctuary",
-				["setID"] = 1750,
-				["loot"] = {{227180}, {227181}, {227174}, {227175}, {227179}, {227177}},
-			},
-			{
-				["name"] = "Champion's Prowess",
-				["setID"] = 1751,
-				["loot"] = {{227081}, {227082}, {227080}, {227078}, {227083}, {227079}},
-			},
-			{
-				["name"] = "Champion's Pursuit",
-				["setID"] = 1752,
-				["loot"] = {{227074}, {227075}, {227067}, {227069}, {227071}, {227073}},
-			},
-			{
-				["name"] = "Champion's Regalia",
-				["setID"] = 1753,
-				["loot"] = {{227117}, {227110}, {227105}, {227104}, {227107}, {227106}},
-			},
-			{
-				["name"] = "Champion's Raiment",
-				["setID"] = 1754,
-				["loot"] = {{227133}, {227134}, {227132}, {227130}, {227131}, {227135}},
-			},
-			{
-				["name"] = "Champion's Investiture",
-				["setID"] = 1755,
-				["loot"] = {{227126}, {227127}, {227118}, {227120}, {227123}, {227124}},
-			},
-			{
-				["name"] = "Champion's Vestments",
-				["setID"] = 1756,
-				["loot"] = {{227063}, {227062}, {227057}, {227056}, {227060}, {227059}},
-			},
-			{
-				["name"] = "Champion's Thunderfist",
-				["setID"] = 1757,
-				["loot"] = {{227163}, {227164}, {227162}, {227160}, {227165}, {227161}},
-			},
-			{
-				["name"] = "Champion's Wartide",
-				["setID"] = 1758,
-				["loot"] = {{227170}, {227169}, {227166}, {227168}, {227171}, {227167}},
-			},
-			{
-				["name"] = "Champion's Earthshaker",
-				["setID"] = 1759,
-				["loot"] = {{227158}, {227159}, {227155}, {227154}, {227157}, {227156}},
-			},
-			{
-				["name"] = "Champion's Threads",
-				["setID"] = 1760,
-				["loot"] = {{227099}, {227098}, {227090}, {227092}, {227097}, {227094}},
-			},
-			{
-				["name"] = "Champion's Battlegear",
-				["setID"] = 1761,
-				["loot"] = {{227050}, {227051}, {227043}, {227042}, {227049}, {227048}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Wildhide",
-				["setID"] = 1762,
-				["loot"] = {{227195}, {227191}, {227194}, {227193}, {227192}, {227190}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Refuge",
-				["setID"] = 1763,
-				["loot"] = {{227200}, {227196}, {227198}, {227197}, {227199}, {227201}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Sanctuary",
-				["setID"] = 1764,
-				["loot"] = {{227176}, {227178}, {227183}, {227182}, {227173}, {227172}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Prowess",
-				["setID"] = 1765,
-				["loot"] = {{227089}, {227085}, {227087}, {227088}, {227086}, {227084}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Pursuit",
-				["setID"] = 1766,
-				["loot"] = {{227070}, {227072}, {227076}, {227077}, {227066}, {227068}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Regalia",
-				["setID"] = 1767,
-				["loot"] = {{227109}, {227108}, {227116}, {227112}, {227103}, {227102}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Raiment",
-				["setID"] = 1768,
-				["loot"] = {{227137}, {227141}, {227139}, {227140}, {227138}, {227136}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Investiture",
-				["setID"] = 1769,
-				["loot"] = {{227125}, {227122}, {227128}, {227129}, {227121}, {227119}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Vestments",
-				["setID"] = 1770,
-				["loot"] = {{227058}, {227061}, {227065}, {227064}, {227055}, {227054}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Threads",
-				["setID"] = 1774,
-				["loot"] = {{227095}, {227096}, {227100}, {227101}, {227093}, {227091}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Battlegear",
-				["setID"] = 1775,
-				["loot"] = {{227046}, {227047}, {227053}, {227052}, {227044}, {227045}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Redemption",
-				["setID"] = 1776,
-				["loot"] = {{227151}, {227150}, {227152}, {227153}, {227149}, {227148}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Vindication",
-				["setID"] = 1777,
-				["loot"] = {{227142}, {227143}, {227147}, {227146}, {227144}, {227145}},
-			},
-			{
-				["name"] = "Core Hound's Call",
-				["setID"] = 1779,
-				["loot"] = {{228145}, {228146}, {228147}},
-			},
-			{
-				["name"] = "Shard of the Gods",
-				["setID"] = 1780,
-				["loot"] = {{228297}, {228298}},
-			},
-			{
-				["name"] = "Spirit of Eskhandar",
-				["setID"] = 1781,
-				["loot"] = {{228350}, {228349}, {228360}, {228759}},
-			},
-			{
-				["name"] = "The Postmaster",
-				["setID"] = 1782,
-				["loot"] = {{228528}, {228524}, {228529}, {228527}, {228525}},
-			},
-			{
-				["name"] = "Spider's Kiss",
-				["setID"] = 1783,
-				["loot"] = {{228573}, {228592}},
-			},
-			{
-				["name"] = "Dal'Rend's Arms",
-				["setID"] = 1784,
-				["loot"] = {{228653}, {228652}},
-			},
-			{
-				["name"] = "Ironweave Battlesuit",
-				["setID"] = 1785,
-				["loot"] = {{228596}, {228597}, {228598}, {228681}, {228066}, {228700}, {228038}, {228547}},
-			},
-			{
-				["name"] = "Deathbone Guardian",
-				["setID"] = 1786,
-				["loot"] = {{227999}, {228008}, {228002}, {228006}, {228000}},
-			},
-			{
-				["name"] = "Necropile Raiment",
-				["setID"] = 1787,
-				["loot"] = {{228009}, {228011}, {228018}, {228010}, {228013}},
-			},
-			{
-				["name"] = "Bloodmail Regalia",
-				["setID"] = 1788,
-				["loot"] = {{228014}, {227998}, {228020}, {228012}, {228003}},
-			},
-			{
-				["name"] = "Volcanic Armor",
-				["setID"] = 1789,
-				["loot"] = {{227868}, {227867}, {227866}},
-			},
-			{
-				["name"] = "Blue Dragon Mail",
-				["setID"] = 1790,
-				["loot"] = {{227875}, {227874}, {227873}},
-			},
-			{
-				["name"] = "Green Dragon Mail",
-				["setID"] = 1791,
-				["loot"] = {{227879}, {227878}, {227877}},
-			},
-			{
-				["name"] = "Black Dragon Mail",
-				["setID"] = 1792,
-				["loot"] = {{227829}, {227851}, {227852}, {227853}},
-			},
-			{
-				["name"] = "Devilsaur Armor",
-				["setID"] = 1793,
-				["loot"] = {{227848}, {227847}},
-			},
-			{
-				["name"] = "Zanzil's Concentration",
-				["setID"] = 1795,
-				["loot"] = {{230867}, {231001}},
-			},
-			{
-				["name"] = "Prayer of the Primal",
-				["setID"] = 1796,
-				["loot"] = {{230915}, {231000}},
-			},
-			{
-				["name"] = "Major Mojo Infusion",
-				["setID"] = 1797,
-				["loot"] = {{230921}, {230929}},
-			},
-			{
-				["name"] = "Primal Blessing",
-				["setID"] = 1798,
-				["loot"] = {{230934}, {230925}},
-			},
-			{
-				["name"] = "Overlord's Resolution",
-				["setID"] = 1799,
-				["loot"] = {{230943}, {230999}},
-			},
-			{
-				["name"] = "The Twin Blades of Hakkari",
-				["setID"] = 1800,
-				["loot"] = {{231309}, {230992}},
-			},
-			{
-				["name"] = "Eclipse of Stormrage",
-				["setID"] = 1801,
-				["loot"] = {{231246}, {231247}, {231248}, {231249}, {231250}, {231251}, {231252}, {231253}},
-			},
-			{
-				["name"] = "Bounty of Stormrage",
-				["setID"] = 1802,
-				["loot"] = {{231230}, {231231}, {231232}, {231233}, {231234}, {231235}, {231236}, {231237}},
-			},
-			{
-				["name"] = "Cunning of Stormrage",
-				["setID"] = 1803,
-				["loot"] = {{231254}, {231255}, {231256}, {231257}, {231258}, {231259}, {231260}, {231261}},
-			},
-			{
-				["name"] = "Fury of Stormrage",
-				["setID"] = 1804,
-				["loot"] = {{231238}, {231239}, {231240}, {231241}, {231242}, {231243}, {231244}, {231245}},
-			},
-			{
-				["name"] = "Dragonstalker's Pursuit",
-				["setID"] = 1805,
-				["loot"] = {{231062}, {231061}, {231060}, {231059}, {231058}, {231057}, {231056}, {231055}},
-			},
-			{
-				["name"] = "Dragonstalker's Prowess",
-				["setID"] = 1806,
-				["loot"] = {{231071}, {231070}, {231069}, {231068}, {231067}, {231066}, {231065}, {231063}},
-			},
-			{
-				["name"] = "Netherwind Insight",
-				["setID"] = 1807,
-				["loot"] = {{231105}, {231101}, {231102}, {231103}, {231104}, {231106}, {231100}, {231107}},
-			},
-			{
-				["name"] = "Netherwind Moment",
-				["setID"] = 1808,
-				["loot"] = {{231113}, {231109}, {231110}, {231111}, {231112}, {231114}, {231108}, {231115}},
-			},
-			{
-				["name"] = "Merciful Judgement",
-				["setID"] = 1809,
-				["loot"] = {{231197}, {231196}, {231195}, {231194}, {231193}, {231192}, {231191}, {231190}},
-			},
-			{
-				["name"] = "Radiant Judgement",
-				["setID"] = 1810,
-				["loot"] = {{231181}, {231180}, {231179}, {231178}, {231177}, {231176}, {231175}, {231174}},
-			},
-			{
-				["name"] = "Wilfull Judgement",
-				["setID"] = 1811,
-				["loot"] = {{231187}, {231189}, {231188}, {231186}, {231185}, {231184}, {231183}, {231182}},
-			},
-			{
-				["name"] = "Dawn of Transcendence",
-				["setID"] = 1812,
-				["loot"] = {{231159}, {231155}, {231156}, {231157}, {231158}, {231160}, {231161}, {231162}},
-			},
-			{
-				["name"] = "Twilight of Transcendence",
-				["setID"] = 1813,
-				["loot"] = {{231169}, {231165}, {231166}, {231167}, {231168}, {231170}, {231171}, {231172}},
-			},
-			{
-				["name"] = "Bloodfang Thrill",
-				["setID"] = 1814,
-				["loot"] = {{231040}, {231041}, {231042}, {231043}, {231044}, {231039}, {231045}, {231046}},
-			},
-			{
-				["name"] = "Bloodfang Battlearmor",
-				["setID"] = 1815,
-				["loot"] = {{231048}, {231049}, {231050}, {231051}, {231052}, {231047}, {231053}, {231054}},
-			},
-			{
-				["name"] = "Relief of the Ten Storms",
-				["setID"] = 1816,
-				["loot"] = {{231205}, {231204}, {231198}, {231203}, {231202}, {231201}, {231200}, {231199}},
-			},
-			{
-				["name"] = "Eruption of the Ten Storms",
-				["setID"] = 1817,
-				["loot"] = {{231221}, {231220}, {231214}, {231219}, {231218}, {231217}, {231216}, {231215}},
-			},
-			{
-				["name"] = "Impact of the Ten Storms",
-				["setID"] = 1818,
-				["loot"] = {{231229}, {231228}, {231222}, {231227}, {231226}, {231225}, {231224}, {231223}},
-			},
-			{
-				["name"] = "Resolve of the Ten Storms",
-				["setID"] = 1819,
-				["loot"] = {{231213}, {231212}, {231206}, {231211}, {231210}, {231209}, {231208}, {231207}},
-			},
-			{
-				["name"] = "Corrupted Nemesis",
-				["setID"] = 1820,
-				["loot"] = {{231076}, {231072}, {231073}, {231074}, {231075}, {231077}, {231078}, {231079}},
-			},
-			{
-				["name"] = "Wicked Nemesis",
-				["setID"] = 1821,
-				["loot"] = {{231095}, {231090}, {231091}, {231092}, {231093}, {231096}, {231097}, {231098}},
-			},
-			{
-				["name"] = "Immoveable Wrath",
-				["setID"] = 1822,
-				["loot"] = {{231030}, {231029}, {231028}, {231027}, {231026}, {231025}, {231024}, {231023}},
-			},
-			{
-				["name"] = "Unstoppable Wrath",
-				["setID"] = 1823,
-				["loot"] = {{231038}, {231037}, {231036}, {231035}, {231034}, {231033}, {231032}, {231031}},
-			},
-			{
-				["name"] = "Haruspex's Garb",
-				["setID"] = 1824,
-				["loot"] = {{231319}, {231318}, {231317}, {231316}, {231280}},
-			},
-			{
-				["name"] = "Predator's Armor",
-				["setID"] = 1825,
-				["loot"] = {{231323}, {231322}, {231321}, {231320}, {231288}},
-			},
-			{
-				["name"] = "Illusionist's Attire",
-				["setID"] = 1826,
-				["loot"] = {{231327}, {231325}, {231326}, {231324}, {231282}},
-			},
-			{
-				["name"] = "Freethinker's Armor",
-				["setID"] = 1827,
-				["loot"] = {{231329}, {231330}, {231331}, {231285}, {231328}},
-			},
-			{
-				["name"] = "Confessor's Raiment",
-				["setID"] = 1828,
-				["loot"] = {{231335}, {231334}, {231333}, {231332}, {231283}},
-			},
-			{
-				["name"] = "Madcap's Outfit",
-				["setID"] = 1829,
-				["loot"] = {{231339}, {231338}, {231337}, {231336}, {231287}},
-			},
-			{
-				["name"] = "Augur's Regalia",
-				["setID"] = 1830,
-				["loot"] = {{231343}, {231342}, {231341}, {231340}, {231281}},
-			},
-			{
-				["name"] = "Demoniac's Threads",
-				["setID"] = 1831,
-				["loot"] = {{231349}, {231348}, {231347}, {231346}, {231284}},
-			},
-			{
-				["name"] = "Vindicator's Battlegear",
-				["setID"] = 1832,
-				["loot"] = {{231353}, {231352}, {231351}, {231350}, {231286}},
-			},
-			{
-				["name"] = "Genesis Bounty",
-				["setID"] = 1835,
-				["loot"] = {{233723}, {233722}, {233721}, {233720}, {233719}},
-			},
-			{
-				["name"] = "Genesis Eclipse",
-				["setID"] = 1836,
-				["loot"] = {{233718}, {233717}, {233716}, {233715}, {233714}},
-			},
-			{
-				["name"] = "Genesis Fury",
-				["setID"] = 1837,
-				["loot"] = {{233412}, {233413}, {233415}, {233416}, {233414}},
-			},
-			{
-				["name"] = "Genesis Cunning",
-				["setID"] = 1838,
-				["loot"] = {{233709}, {233713}, {233711}, {233710}, {233712}},
-			},
-			{
-				["name"] = "Striker's Pursuit",
-				["setID"] = 1839,
-				["loot"] = {{233410}, {233409}, {233411}, {233408}, {233407}},
-			},
-			{
-				["name"] = "Striker's Prowess",
-				["setID"] = 1840,
-				["loot"] = {{233666}, {233668}, {233664}, {233667}, {233665}},
-			},
-			{
-				["name"] = "Enigma Insight",
-				["setID"] = 1841,
-				["loot"] = {{233404}, {233403}, {233406}, {233405}, {233402}},
-			},
-			{
-				["name"] = "Enigma Moment",
-				["setID"] = 1842,
-				["loot"] = {{233676}, {233677}, {233674}, {233675}, {233678}},
-			},
-			{
-				["name"] = "Avenger's Mercy",
-				["setID"] = 1843,
-				["loot"] = {{233687}, {233684}, {233688}, {233685}, {233686}},
-			},
-			{
-				["name"] = "Avenger's Will",
-				["setID"] = 1844,
-				["loot"] = {{233692}, {233689}, {233693}, {233690}, {233691}},
-			},
-			{
-				["name"] = "Avenger's Radiance",
-				["setID"] = 1845,
-				["loot"] = {{233398}, {233401}, {233397}, {233400}, {233399}},
-			},
-			{
-				["name"] = "Dawn of the Oracle",
-				["setID"] = 1846,
-				["loot"] = {{233682}, {233681}, {233679}, {233683}, {233680}},
-			},
-			{
-				["name"] = "Twilight of the Oracle",
-				["setID"] = 1847,
-				["loot"] = {{233393}, {233394}, {233396}, {233392}, {233395}},
-			},
-			{
-				["name"] = "Deathdealer's Thrill",
-				["setID"] = 1848,
-				["loot"] = {{233388}, {233387}, {233389}, {233390}, {233391}},
-			},
-			{
-				["name"] = "Deathdealer's Battlearmor",
-				["setID"] = 1849,
-				["loot"] = {{233661}, {233663}, {233659}, {233662}, {233660}},
-			},
-			{
-				["name"] = "Stormcaller's Relief",
-				["setID"] = 1850,
-				["loot"] = {{233385}, {233383}, {233386}, {233382}, {233384}},
-			},
-			{
-				["name"] = "Stormcaller's Eruption",
-				["setID"] = 1851,
-				["loot"] = {{233705}, {233707}, {233704}, {233708}, {233706}},
-			},
-			{
-				["name"] = "Stormcaller's Resolve",
-				["setID"] = 1852,
-				["loot"] = {{233695}, {233697}, {233694}, {233698}, {233696}},
-			},
-			{
-				["name"] = "Stormcaller's Impact",
-				["setID"] = 1853,
-				["loot"] = {{233700}, {233702}, {233699}, {233703}, {233701}},
-			},
-			{
-				["name"] = "Doomcaller's Corruption",
-				["setID"] = 1854,
-				["loot"] = {{233381}, {233379}, {233378}, {233377}, {233380}},
-			},
-			{
-				["name"] = "Doomcaller's Malevolence",
-				["setID"] = 1855,
-				["loot"] = {{233669}, {233671}, {233672}, {233673}, {233670}},
-			},
-			{
-				["name"] = "Conqueror's Advance",
-				["setID"] = 1856,
-				["loot"] = {{233653}, {233658}, {233651}, {233654}, {233652}},
-			},
-			{
-				["name"] = "Conqueror's Bulwark",
-				["setID"] = 1857,
-				["loot"] = {{233375}, {233376}, {233373}, {233374}, {233372}},
-			},
-			{
-				["name"] = "Symbols of Unending Life",
-				["setID"] = 1858,
-				["loot"] = {{233418}, {233419}, {233417}},
-			},
-			{
-				["name"] = "Trappings of the Unseen Path",
-				["setID"] = 1859,
-				["loot"] = {{233421}, {233420}, {233422}},
-			},
-			{
-				["name"] = "Trappings of Vaulted Secrets",
-				["setID"] = 1860,
-				["loot"] = {{233424}, {233425}, {233423}},
-			},
-			{
-				["name"] = "Battlegear of Eternal Justice",
-				["setID"] = 1861,
-				["loot"] = {{233427}, {233428}, {233426}},
-			},
-			{
-				["name"] = "Finery of Infinite Wisdom",
-				["setID"] = 1862,
-				["loot"] = {{233430}, {233431}, {233429}},
-			},
-			{
-				["name"] = "Emblems of Veiled Shadows",
-				["setID"] = 1863,
-				["loot"] = {{233433}, {233432}, {233434}},
-			},
-			{
-				["name"] = "Gift of the Gathering Storm",
-				["setID"] = 1864,
-				["loot"] = {{233436}, {233437}, {233435}},
-			},
-			{
-				["name"] = "Implements of Unspoken Names",
-				["setID"] = 1865,
-				["loot"] = {{233438}, {233440}, {233439}},
-			},
-			{
-				["name"] = "Battlegear of Unyielding Strength",
-				["setID"] = 1866,
-				["loot"] = {{233442}, {233441}, {233443}},
-			},
-			{
-				["name"] = "Kharon's Decree",
-				["setID"] = 1881,
-				["loot"] = {{235893}, {235894}},
-			},
-			{
-				["name"] = "Dreadnaught's Battlegear",
-				["setID"] = 1882,
-				["loot"] = {{236007}, {236008}, {236005}, {236011}, {236006}, {236009}, {236012}, {236010}, {236013}},
-			},
-			{
-				["name"] = "Dreadnaught's Warplate",
-				["setID"] = 1883,
-				["loot"] = {{236016}, {236017}, {236014}, {236020}, {236015}, {236018}, {236021}, {236019}, {236022}},
-			},
-			{
-				["name"] = "Plagueheart Stitchings",
-				["setID"] = 1884,
-				["loot"] = {{236072}, {236070}, {236069}, {236071}, {236075}, {236068}, {236073}, {236076}, {236074}},
-			},
-			{
-				["name"] = "Plagueheart Raiment",
-				["setID"] = 1885,
-				["loot"] = {{236064}, {236065}, {236066}, {236060}, {236059}, {236061}, {236063}, {236062}, {236067}},
-			},
-			{
-				["name"] = "The Earthshatterer's Resolve",
-				["setID"] = 1886,
-				["loot"] = {{236165}, {236163}, {236169}, {236162}, {236164}, {236168}, {236160}, {236166}, {236167}},
-			},
-			{
-				["name"] = "The Earthshatterer",
-				["setID"] = 1887,
-				["loot"] = {{236144}, {236145}, {236147}, {236148}, {236143}, {236146}, {236149}, {236142}, {236150}},
-			},
-			{
-				["name"] = "The Earthshatterer's Rage",
-				["setID"] = 1888,
-				["loot"] = {{236174}, {236172}, {236179}, {236171}, {236173}, {236177}, {236170}, {236175}, {236176}},
-			},
-			{
-				["name"] = "The Earthshatterer's Storm",
-				["setID"] = 1889,
-				["loot"] = {{236155}, {236153}, {236159}, {236152}, {236154}, {236158}, {236151}, {236156}, {236157}},
-			},
-			{
-				["name"] = "Bonescythe Leathers",
-				["setID"] = 1890,
-				["loot"] = {{236037}, {236035}, {236039}, {236032}, {236036}, {236033}, {236040}, {236038}, {236034}},
-			},
-			{
-				["name"] = "Bonescythe Armor",
-				["setID"] = 1891,
-				["loot"] = {{236025}, {236026}, {236023}, {236029}, {236024}, {236027}, {236030}, {236028}, {236031}},
-			},
-			{
-				["name"] = "Vestments of Faith",
-				["setID"] = 1892,
-				["loot"] = {{236103}, {236102}, {236098}, {236101}, {236099}, {236100}, {236104}, {236097}, {236105}},
-			},
-			{
-				["name"] = "Raiments of Faith",
-				["setID"] = 1893,
-				["loot"] = {{236110}, {236108}, {236107}, {236109}, {236113}, {236106}, {236111}, {236114}, {236112}},
-			},
-			{
-				["name"] = "Redemption Bulwark",
-				["setID"] = 1894,
-				["loot"] = {{236137}, {236135}, {236141}, {236134}, {236136}, {236140}, {236133}, {236138}, {236139}},
-			},
-			{
-				["name"] = "Redemption Armor",
-				["setID"] = 1895,
-				["loot"] = {{236117}, {236122}, {236115}, {236120}, {236121}, {236123}, {236119}, {236118}, {236116}},
-			},
-			{
-				["name"] = "Redemption Warplate",
-				["setID"] = 1896,
-				["loot"] = {{236128}, {236126}, {236132}, {236125}, {236127}, {236131}, {236124}, {236129}, {236130}},
-			},
-			{
-				["name"] = "Frostfire Vestments",
-				["setID"] = 1897,
-				["loot"] = {{236091}, {236089}, {236088}, {236090}, {236094}, {236087}, {236092}, {236095}, {236093}},
-			},
-			{
-				["name"] = "Frostfire Regalia",
-				["setID"] = 1898,
-				["loot"] = {{236083}, {236084}, {236078}, {236079}, {236080}, {236077}, {236082}, {236081}, {236085}},
-			},
-			{
-				["name"] = "Cryptstalker Armor",
-				["setID"] = 1899,
-				["loot"] = {{236046}, {236044}, {236043}, {236048}, {236045}, {236049}, {236042}, {236047}, {236041}},
-			},
-			{
-				["name"] = "Cryptstalker Prowess",
-				["setID"] = 1900,
-				["loot"] = {{236054}, {236052}, {236058}, {236051}, {236053}, {236057}, {236050}, {236055}, {236056}},
-			},
-			{
-				["name"] = "Dreamwalker Guardian",
-				["setID"] = 1901,
-				["loot"] = {{236205}, {236203}, {236209}, {236202}, {236204}, {236208}, {236201}, {236206}, {236207}},
-			},
-			{
-				["name"] = "Dreamwalker Raiment",
-				["setID"] = 1902,
-				["loot"] = {{236182}, {236189}, {236186}, {236187}, {236188}, {236185}, {236183}, {236184}, {236190}},
-			},
-			{
-				["name"] = "Dreamwalker Ferocity",
-				["setID"] = 1903,
-				["loot"] = {{236214}, {236212}, {236218}, {236211}, {236213}, {236217}, {236210}, {236215}, {236216}},
-			},
-			{
-				["name"] = "Dreamwalker Eclipse",
-				["setID"] = 1904,
-				["loot"] = {{236196}, {236194}, {236200}, {236193}, {236195}, {236199}, {236192}, {236197}, {236198}},
-			},
-			{
-				["name"] = "Undead Slayer's Armor",
-				["setID"] = 1905,
-				["loot"] = {{236707}, {236713}, {236711}},
-			},
-			{
-				["name"] = "Garb of the Undead Slayer",
-				["setID"] = 1906,
-				["loot"] = {{236709}, {236710}, {236715}},
-			},
-			{
-				["name"] = "Battlegear of Undead Slaying",
-				["setID"] = 1907,
-				["loot"] = {{236708}, {236714}, {236712}},
-			},
-			{
-				["name"] = "Regalia of Undead Cleansing",
-				["setID"] = 1908,
-				["loot"] = {{236718}, {236717}, {236716}},
-			},
-			{
-				["name"] = "Battlegear of Undead Warding",
-				["setID"] = 1909,
-				["loot"] = {{236748}, {236747}, {236746}},
-			},
-			{
-				["name"] = "Battlegear of Undead Purification",
-				["setID"] = 1910,
-				["loot"] = {{236745}, {236744}, {236743}},
-			},
-			{
-				["name"] = "Garb of the Undead Cleansing",
-				["setID"] = 1911,
-				["loot"] = {{236734}, {236735}, {236736}},
-			},
-			{
-				["name"] = "Garb of the Undead Warder",
-				["setID"] = 1912,
-				["loot"] = {{236737}, {236738}, {236739}},
-			},
-			{
-				["name"] = "Garb of the Undead Purifier",
-				["setID"] = 1913,
-				["loot"] = {{236742}, {236741}, {236740}},
-			},
-			{
-				["name"] = "Undead Cleanser's Armor",
-				["setID"] = 1914,
-				["loot"] = {{236727}, {236726}, {236725}},
-			},
-			{
-				["name"] = "Undead Purifier's Armor",
-				["setID"] = 1915,
-				["loot"] = {{236730}, {236729}, {236728}},
-			},
-			{
-				["name"] = "Undead Warder's Armor",
-				["setID"] = 1916,
-				["loot"] = {{236733}, {236732}, {236731}},
-			},
-			{
-				["name"] = "Regalia of Undead Purification",
-				["setID"] = 1917,
-				["loot"] = {{236721}, {236720}, {236719}},
-			},
-			{
-				["name"] = "Regalia of Undead Warding",
-				["setID"] = 1918,
-				["loot"] = {{236724}, {236723}, {236722}},
-			},
-			{
-				["name"] = "Lightbreaker's Warplate",
-				["setID"] = 1932,
-				["loot"] = {{239517}, {239516}, {239519}, {239513}, {239518}, {239515}, {239512}, {239514}},
-			},
-			{
-				["name"] = "Lightbreaker's Battlegear",
-				["setID"] = 1933,
-				["loot"] = {{239525}, {239524}, {239527}, {239521}, {239526}, {239523}, {239520}, {239522}},
-			},
-			{
-				["name"] = "Duskwraith Armor",
-				["setID"] = 1934,
-				["loot"] = {{239560}, {239559}, {239562}, {239556}, {239561}, {239558}, {239555}, {239557}},
-			},
-			{
-				["name"] = "Duskwraith Leathers",
-				["setID"] = 1935,
-				["loot"] = {{239550}, {239552}, {239548}, {239554}, {239551}, {239553}, {239547}, {239549}},
-			},
-			{
-				["name"] = "Dawnstalker Prowess",
-				["setID"] = 1936,
-				["loot"] = {{239532}, {239534}, {239529}, {239535}, {239533}, {239530}, {239536}, {239531}},
-			},
-			{
-				["name"] = "Dawnstalker Armor",
-				["setID"] = 1937,
-				["loot"] = {{239540}, {239542}, {239543}, {239538}, {239541}, {239537}, {239544}, {239539}},
-			},
-			{
-				["name"] = "Raiments of Revelation",
-				["setID"] = 1938,
-				["loot"] = {{239575}, {239581}, {239582}, {239577}, {239572}, {239583}, {239574}, {239565}},
-			},
-			{
-				["name"] = "Vestments of Revelation",
-				["setID"] = 1939,
-				["loot"] = {{239585}, {239586}, {239590}, {239587}, {239589}, {239588}, {239584}, {239591}},
-			},
-			{
-				["name"] = "Inquisition Warplate",
-				["setID"] = 1940,
-				["loot"] = {{240027}, {240025}, {240030}, {240024}, {240026}, {240029}, {240023}, {240028}},
-			},
-			{
-				["name"] = "Inquisition Armor",
-				["setID"] = 1941,
-				["loot"] = {{240040}, {240021}, {240039}, {240043}, {240020}, {240022}, {240042}, {240041}},
-			},
-			{
-				["name"] = "Inquisition Bulwark",
-				["setID"] = 1942,
-				["loot"] = {{240035}, {240033}, {240038}, {240032}, {240034}, {240037}, {240031}, {240036}},
-			},
-			{
-				["name"] = "Fireleaf Regalia",
-				["setID"] = 1943,
-				["loot"] = {{240056}, {240054}, {240053}, {240055}, {240058}, {240052}, {240057}, {240059}},
-			},
-			{
-				["name"] = "Fireleaf Vestments",
-				["setID"] = 1944,
-				["loot"] = {{240048}, {240046}, {240045}, {240047}, {240050}, {240044}, {240049}, {240051}},
-			},
-			{
-				["name"] = "Waywatcher Ferocity",
-				["setID"] = 1945,
-				["loot"] = {{240064}, {240062}, {240067}, {240061}, {240063}, {240066}, {240060}, {240065}},
-			},
-			{
-				["name"] = "Waywatcher Eclipse",
-				["setID"] = 1946,
-				["loot"] = {{240072}, {240070}, {240075}, {240069}, {240071}, {240074}, {240068}, {240073}},
-			},
-			{
-				["name"] = "Waywatcher Raiment",
-				["setID"] = 1947,
-				["loot"] = {{240088}, {240086}, {240091}, {240085}, {240087}, {240090}, {240084}, {240089}},
-			},
-			{
-				["name"] = "Waywatcher Guardian",
-				["setID"] = 1948,
-				["loot"] = {{240080}, {240078}, {240083}, {240077}, {240079}, {240082}, {240076}, {240081}},
-			},
-			{
-				["name"] = "The Soulcrusher's Resolve",
-				["setID"] = 1949,
-				["loot"] = {{240104}, {240106}, {240101}, {240107}, {240105}, {240102}, {240108}, {240103}},
-			},
-			{
-				["name"] = "The Soulcrusher",
-				["setID"] = 1950,
-				["loot"] = {{240096}, {240098}, {240092}, {240099}, {240097}, {240093}, {240100}, {240095}},
-			},
-			{
-				["name"] = "The Soulcrusher's Rage",
-				["setID"] = 1951,
-				["loot"] = {{240131}, {240135}, {240128}, {240136}, {240134}, {240129}, {240137}, {240130}},
-			},
-			{
-				["name"] = "The Soulcrusher's Storm",
-				["setID"] = 1952,
-				["loot"] = {{240123}, {240125}, {240109}, {240126}, {240124}, {240110}, {240127}, {240122}},
-			},
-			{
-				["name"] = "Heretic Stitchings",
-				["setID"] = 1953,
-				["loot"] = {{240148}, {240150}, {240151}, {240149}, {240153}, {240152}, {240147}, {240146}},
-			},
-			{
-				["name"] = "Heretic Raiment",
-				["setID"] = 1954,
-				["loot"] = {{240141}, {240143}, {240144}, {240142}, {240139}, {240145}, {240140}, {240138}},
-			},
-			{
-				["name"] = "Fallen Regality",
-				["setID"] = 1955,
-				["loot"] = {{236343}, {240853}},
-			},
-			{
-				["name"] = "Tools of the Nathrezim",
-				["setID"] = 1956,
-				["loot"] = {{240922}, {240923}},
-			},
-			{
-				["name"] = "Hack and Smash",
-				["setID"] = 1959,
-				["loot"] = {{240854}, {240852}},
-			},
-			{
-				["name"] = "Inquisition Shockplate",
-				["setID"] = 1963,
-				["loot"] = {{246062}, {246061}, {246060}, {246059}, {246058}, {246057}, {246056}, {246055}},
-			},
 			{
 				["name"] = "Blessed Plate",
 				["setID"] = 1968,
 				["itemLevel"] = 61,
 				["loot"] = {{250594}, {250593}, {250592}, {250591}, {250590}, {250588}, {250587}, {250586}},
-			},
-			{
-				["name"] = "Goliaths' Adaptive Garments",
-				["setID"] = 1969,
-				["loot"] = {{251769}, {251770}, {251771}},
 			},
 			{
 				["name"] = "Stormcloth Regalia",
@@ -1624,678 +654,22 @@ for _, inst in ipairs({
 				["loot"] = {{21326}, {268873}},
 			},
 			{
-				["name"] = "Manaflare Regalia",
-				["setID"] = 2098,
-				["loot"] = {{280455}, {280454}, {280450}, {280451}, {280453}, {280452}},
-			},
-			{
-				["name"] = "Grimstitch Armor",
-				["setID"] = 2099,
-				["loot"] = {{280877}, {280876}, {280879}, {280875}, {280872}, {280878}},
-			},
-			{
-				["name"] = "Demonheart Raiment",
-				["setID"] = 2100,
-				["loot"] = {{280887}, {280882}, {280883}, {280888}, {280886}, {280889}},
-			},
-			{
-				["name"] = "Wildstalker Armor",
-				["setID"] = 2101,
-				["loot"] = {{280898}, {280897}, {280896}, {280893}, {280895}, {280894}},
-			},
-			{
-				["name"] = "Battlegear of Glory",
-				["setID"] = 2102,
-				["loot"] = {{280904}, {280903}, {280902}, {280899}, {280901}, {280900}},
-			},
-			{
-				["name"] = "Battleplate of Glory",
-				["setID"] = 2103,
-				["loot"] = {{280910}, {280909}, {280908}, {280905}, {280907}, {280906}},
-			},
-			{
-				["name"] = "Vestments of Conviction",
-				["setID"] = 2104,
-				["loot"] = {{280918}, {280917}, {280912}, {280913}, {280915}, {280914}},
-			},
-			{
-				["name"] = "Raiments of Conviction",
-				["setID"] = 2105,
-				["loot"] = {{280924}, {280923}, {280919}, {280920}, {280922}, {280921}},
-			},
-			{
-				["name"] = "Justice Battlegear",
-				["setID"] = 2106,
-				["loot"] = {{280930}, {280929}, {280928}, {280925}, {280927}, {280926}},
-			},
-			{
-				["name"] = "Justice Armor",
-				["setID"] = 2107,
-				["loot"] = {{280936}, {280935}, {280934}, {280931}, {280933}, {280932}},
-			},
-			{
-				["name"] = "Justice Battleplate",
-				["setID"] = 2108,
-				["loot"] = {{280937}, {280942}, {280941}, {280938}, {280940}, {280939}},
-			},
-			{
-				["name"] = "The Spiritcaller",
-				["setID"] = 2109,
-				["loot"] = {{280951}, {280944}, {280950}, {280949}, {280947}, {280945}},
-			},
-			{
-				["name"] = "The Spiritcaller's Rage",
-				["setID"] = 2110,
-				["loot"] = {{280957}, {280956}, {280955}, {280952}, {280954}, {280953}},
-			},
-			{
-				["name"] = "The Spiritcaller's Storm",
-				["setID"] = 2111,
-				["loot"] = {{280963}, {280962}, {280961}, {280958}, {280960}, {280959}},
-			},
-			{
-				["name"] = "Grovekeeper Raiment",
-				["setID"] = 2112,
-				["loot"] = {{280977}, {280976}, {280974}, {280965}, {280971}, {280967}},
-			},
-			{
-				["name"] = "Grovekeeper Rage",
-				["setID"] = 2113,
-				["loot"] = {{280986}, {280987}, {280988}, {280991}, {280989}, {280990}},
-			},
-			{
-				["name"] = "Grovekeeper Eclipse",
-				["setID"] = 2114,
-				["loot"] = {{280998}, {280999}, {281000}, {281003}, {281001}, {281002}},
-			},
-			{
-				["name"] = "Grovekeeper Ferocity",
-				["setID"] = 2115,
-				["loot"] = {{280992}, {280993}, {280994}, {280997}, {280995}, {280996}},
-			},
-			{
 				["name"] = "Rider of the Plaguelands",
 				["setID"] = 2130,
+				["itemLevel"] = 62,
 				["loot"] = {{284102}, {284101}, {284100}},
 			},
 			{
 				["name"] = "Partners in Crime",
 				["setID"] = 2131,
+				["itemLevel"] = 70,
 				["loot"] = {{284715}, {284716}},
 			},
 			{
 				["name"] = "Blessing of Kalimdor",
 				["setID"] = 2132,
+				["itemLevel"] = 25,
 				["loot"] = {{285331}, {285330}, {285329}},
-			},
-			{
-				["name"] = "Rotmender's Raiment",
-				["setID"] = 2133,
-				["loot"] = {{286978}, {286980}, {271207}, {271214}, {286979}},
-			},
-			{
-				["name"] = "Violet Sorcerer's Vestments",
-				["setID"] = 2134,
-				["loot"] = {{273051}, {286988}, {286987}, {286989}, {273044}},
-			},
-			{
-				["name"] = "Krol'dok Battlegear",
-				["setID"] = 2135,
-				["loot"] = {{275006}, {287014}, {275005}, {287013}, {287012}},
-			},
-			{
-				["name"] = "Defias Enforcer's Garb",
-				["setID"] = 2136,
-				["loot"] = {{287019}, {276741}, {287020}, {276746}, {287021}},
-			},
-			{
-				["name"] = "Arcanist Regalia",
-				["setID"] = 2138,
-				["loot"] = {{288823}, {288824}, {288825}, {288826}, {288827}, {288828}, {288829}, {288830}},
-			},
-			{
-				["name"] = "Felheart Raiment",
-				["setID"] = 2139,
-				["loot"] = {{288831}, {288832}, {288833}, {288834}, {288835}, {288836}, {288837}, {288838}},
-			},
-			{
-				["name"] = "Vestments of Prophecy",
-				["setID"] = 2140,
-				["loot"] = {{288839}, {288840}, {288841}, {288842}, {288843}, {288844}, {288845}, {288846}},
-			},
-			{
-				["name"] = "Nightslayer Armor",
-				["setID"] = 2141,
-				["loot"] = {{288847}, {288848}, {288849}, {288850}, {288851}, {288852}, {288853}, {288854}},
-			},
-			{
-				["name"] = "Cenarion Raiment",
-				["setID"] = 2142,
-				["loot"] = {{288855}, {288856}, {288857}, {288858}, {288859}, {288860}, {288861}, {288862}},
-			},
-			{
-				["name"] = "The Earthfury",
-				["setID"] = 2143,
-				["loot"] = {{288863}, {288864}, {288865}, {288866}, {288867}, {288868}, {288869}, {288870}},
-			},
-			{
-				["name"] = "Giantstalker Armor",
-				["setID"] = 2144,
-				["loot"] = {{288871}, {288872}, {288873}, {288874}, {288875}, {288876}, {288877}, {288878}},
-			},
-			{
-				["name"] = "Lawbringer Armor",
-				["setID"] = 2145,
-				["loot"] = {{288879}, {288880}, {288881}, {288882}, {288883}, {288884}, {288885}, {288886}},
-			},
-			{
-				["name"] = "Battlegear of Might",
-				["setID"] = 2146,
-				["loot"] = {{288887}, {288888}, {288889}, {288890}, {288891}, {288892}, {288893}, {288894}},
-			},
-			{
-				["name"] = "Champion's Battlegear",
-				["setID"] = 281,
-				["classMask"] = 1,
-				["itemLevel"] = 60,
-				["loot"] = {{272478}, {272477}, {272481}, {272479}, {272637}, {272480}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Battlegear",
-				["setID"] = 282,
-				["classMask"] = 1,
-				["itemLevel"] = 60,
-				["loot"] = {{272717}, {272716}, {272740}, {272739}, {272741}, {272738}},
-			},
-			{
-				["name"] = "Warlord's Battlegear",
-				["setID"] = 383,
-				["classMask"] = 1,
-				["itemLevel"] = 65,
-				["loot"] = {{272513}, {272510}, {272508}, {272506}, {272509}, {272507}},
-			},
-			{
-				["name"] = "Field Marshal's Battlegear",
-				["setID"] = 384,
-				["classMask"] = 1,
-				["itemLevel"] = 65,
-				["loot"] = {{272793}, {272792}, {272788}, {272786}, {272789}, {272787}},
-			},
-			{
-				["name"] = "Battlegear of Heroism",
-				["setID"] = 1778,
-				["classMask"] = 1,
-				["itemLevel"] = 66,
-				["loot"] = {{226879}, {226880}, {226878}, {226877}, {226876}, {226875}, {226874}, {226873}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Aegis",
-				["setID"] = 401,
-				["classMask"] = 2,
-				["itemLevel"] = 60,
-				["loot"] = {{273363}, {273365}, {272853}, {272852}, {272855}, {272854}},
-			},
-			{
-				["name"] = "Field Marshal's Aegis",
-				["setID"] = 402,
-				["classMask"] = 2,
-				["itemLevel"] = 65,
-				["loot"] = {{273329}, {273330}, {273333}, {273331}, {273334}, {273332}},
-			},
-			{
-				["name"] = "Soulforge Armor",
-				["setID"] = 1673,
-				["classMask"] = 2,
-				["itemLevel"] = 66,
-				["loot"] = {{226999}, {227000}, {226998}, {226997}, {226996}, {226995}, {226994}, {226993}},
-			},
-			{
-				["name"] = "Champion's Aegis",
-				["setID"] = 2082,
-				["classMask"] = 2,
-				["itemLevel"] = 60,
-				["loot"] = {{274256}, {274258}, {274245}, {274244}, {274247}, {274246}},
-			},
-			{
-				["name"] = "Warlord's Aegis",
-				["setID"] = 2083,
-				["classMask"] = 2,
-				["itemLevel"] = 65,
-				["loot"] = {{274250}, {274251}, {274254}, {274252}, {274255}, {274253}},
-			},
-			{
-				["name"] = "Champion's Vindication",
-				["setID"] = 2084,
-				["classMask"] = 2,
-				["itemLevel"] = 60,
-				["loot"] = {{274227}, {274226}, {274232}, {274230}, {274233}, {274231}},
-			},
-			{
-				["name"] = "Warlord's Vindication",
-				["setID"] = 2085,
-				["classMask"] = 2,
-				["itemLevel"] = 65,
-				["loot"] = {{274236}, {274237}, {274240}, {274238}, {274241}, {274239}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Vindication",
-				["setID"] = 2086,
-				["classMask"] = 2,
-				["itemLevel"] = 60,
-				["loot"] = {{272719}, {272718}, {272744}, {272742}, {272745}, {272743}},
-			},
-			{
-				["name"] = "Field Marshal's Vindication",
-				["setID"] = 2087,
-				["classMask"] = 2,
-				["itemLevel"] = 65,
-				["loot"] = {{272780}, {272781}, {272784}, {272782}, {272785}, {272783}},
-			},
-			{
-				["name"] = "Champion's Pursuit",
-				["setID"] = 361,
-				["classMask"] = 4,
-				["itemLevel"] = 60,
-				["loot"] = {{272495}, {272496}, {272492}, {272490}, {272640}, {272491}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Pursuit",
-				["setID"] = 362,
-				["classMask"] = 4,
-				["itemLevel"] = 60,
-				["loot"] = {{272715}, {272713}, {272735}, {272734}, {272736}, {272737}},
-			},
-			{
-				["name"] = "Field Marshal's Pursuit",
-				["setID"] = 395,
-				["classMask"] = 4,
-				["itemLevel"] = 65,
-				["loot"] = {{272772}, {272771}, {272776}, {272775}, {272777}, {272774}},
-			},
-			{
-				["name"] = "Warlord's Pursuit",
-				["setID"] = 396,
-				["classMask"] = 4,
-				["itemLevel"] = 65,
-				["loot"] = {{272536}, {272534}, {272532}, {272530}, {272533}, {272531}},
-			},
-			{
-				["name"] = "Beastmaster Armor",
-				["setID"] = 1669,
-				["classMask"] = 4,
-				["itemLevel"] = 66,
-				["loot"] = {{226903}, {226904}, {226902}, {226901}, {226900}, {226899}, {226898}, {226897}},
-			},
-			{
-				["name"] = "Champion's Vestments",
-				["setID"] = 347,
-				["classMask"] = 8,
-				["itemLevel"] = 63,
-				["loot"] = {{16498}, {16499}, {16505}, {16508}, {16506}, {16507}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Vestments",
-				["setID"] = 348,
-				["classMask"] = 8,
-				["itemLevel"] = 60,
-				["loot"] = {{272708}, {272704}, {272728}, {272726}, {272729}, {272727}},
-			},
-			{
-				["name"] = "Warlord's Vestments",
-				["setID"] = 393,
-				["classMask"] = 8,
-				["itemLevel"] = 65,
-				["loot"] = {{272525}, {272523}, {272529}, {272528}, {272527}, {272526}},
-			},
-			{
-				["name"] = "Field Marshal's Vestments",
-				["setID"] = 394,
-				["classMask"] = 8,
-				["itemLevel"] = 65,
-				["loot"] = {{272763}, {272755}, {272765}, {272762}, {272766}, {272764}},
-			},
-			{
-				["name"] = "Champion's Vestments",
-				["setID"] = 522,
-				["classMask"] = 8,
-				["itemLevel"] = 60,
-				["loot"] = {{272467}, {272608}, {272476}, {272473}, {272475}, {272474}},
-			},
-			{
-				["name"] = "Darkmantle Armor",
-				["setID"] = 1676,
-				["classMask"] = 8,
-				["itemLevel"] = 66,
-				["loot"] = {{226851}, {226852}, {226850}, {226849}, {226848}, {226847}, {226846}, {226845}},
-			},
-			{
-				["name"] = "Champion's Raiment",
-				["setID"] = 342,
-				["classMask"] = 16,
-				["itemLevel"] = 63,
-				["loot"] = {{17616}, {17617}, {17612}, {17611}, {17613}, {17610}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Raiment",
-				["setID"] = 344,
-				["classMask"] = 16,
-				["itemLevel"] = 60,
-				["loot"] = {{272816}, {272812}, {272810}, {272815}, {272817}, {272814}},
-			},
-			{
-				["name"] = "Field Marshal's Raiment",
-				["setID"] = 389,
-				["classMask"] = 16,
-				["itemLevel"] = 65,
-				["loot"] = {{272821}, {272824}, {272823}, {272819}, {272820}, {272818}},
-			},
-			{
-				["name"] = "Warlord's Raiment",
-				["setID"] = 390,
-				["classMask"] = 16,
-				["itemLevel"] = 65,
-				["loot"] = {{272576}, {272572}, {272570}, {272577}, {272574}, {272575}},
-			},
-			{
-				["name"] = "Champion's Raiment",
-				["setID"] = 549,
-				["classMask"] = 16,
-				["itemLevel"] = 60,
-				["loot"] = {{272564}, {272569}, {272568}, {272563}, {272565}, {272562}},
-			},
-			{
-				["name"] = "Vestments of the Virtuous",
-				["setID"] = 1675,
-				["classMask"] = 16,
-				["itemLevel"] = 66,
-				["loot"] = {{226967}, {226968}, {226966}, {226965}, {226964}, {226963}, {226961}, {226962}},
-			},
-			{
-				["name"] = "Champion's Investiture",
-				["setID"] = 2072,
-				["classMask"] = 16,
-				["itemLevel"] = 60,
-				["loot"] = {{272634}, {272619}, {272611}, {272663}, {272650}, {272649}},
-			},
-			{
-				["name"] = "Warlord's Investiture",
-				["setID"] = 2073,
-				["classMask"] = 16,
-				["itemLevel"] = 65,
-				["loot"] = {{273435}, {273431}, {273429}, {273436}, {273433}, {273434}},
-			},
-			{
-				["name"] = "Field Marshal's Investiture",
-				["setID"] = 2074,
-				["classMask"] = 16,
-				["itemLevel"] = 65,
-				["loot"] = {{273424}, {273427}, {273426}, {273422}, {273423}, {273421}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Investiture",
-				["setID"] = 2075,
-				["classMask"] = 16,
-				["itemLevel"] = 60,
-				["loot"] = {{273448}, {273445}, {273443}, {273447}, {272678}, {272677}},
-			},
-			{
-				["name"] = "Champion's Earthshaker",
-				["setID"] = 301,
-				["classMask"] = 64,
-				["itemLevel"] = 60,
-				["loot"] = {{272485}, {272609}, {272488}, {272625}, {272489}, {272647}},
-			},
-			{
-				["name"] = "Warlord's Earthshaker",
-				["setID"] = 386,
-				["classMask"] = 64,
-				["itemLevel"] = 65,
-				["loot"] = {{272539}, {272538}, {272544}, {272542}, {272545}, {272543}},
-			},
-			{
-				["name"] = "The Five Thunders",
-				["setID"] = 1679,
-				["classMask"] = 64,
-				["itemLevel"] = 66,
-				["loot"] = {{227039}, {227040}, {227038}, {227037}, {227036}, {227035}, {227034}, {227033}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Earthshaker",
-				["setID"] = 2088,
-				["classMask"] = 64,
-				["itemLevel"] = 60,
-				["loot"] = {{274177}, {274192}, {274180}, {274194}, {274181}, {274196}},
-			},
-			{
-				["name"] = "Field Marshal's Earthshaker",
-				["setID"] = 2089,
-				["classMask"] = 64,
-				["itemLevel"] = 65,
-				["loot"] = {{274184}, {274183}, {274189}, {274187}, {274190}, {274188}},
-			},
-			{
-				["name"] = "Champion's Wartide",
-				["setID"] = 2090,
-				["classMask"] = 64,
-				["itemLevel"] = 60,
-				["loot"] = {{273358}, {273355}, {273359}, {273357}, {273360}, {273356}},
-			},
-			{
-				["name"] = "Warlord's Wartide",
-				["setID"] = 2091,
-				["classMask"] = 64,
-				["itemLevel"] = 65,
-				["loot"] = {{273345}, {273344}, {273350}, {273348}, {273351}, {273349}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Wartide",
-				["setID"] = 2092,
-				["classMask"] = 64,
-				["itemLevel"] = 60,
-				["loot"] = {{274220}, {274217}, {274221}, {274219}, {274222}, {274218}},
-			},
-			{
-				["name"] = "Field Marshal's Wartide",
-				["setID"] = 2093,
-				["classMask"] = 64,
-				["itemLevel"] = 65,
-				["loot"] = {{274207}, {274206}, {274212}, {274210}, {274213}, {274211}},
-			},
-			{
-				["name"] = "Champion's Thunderfist",
-				["setID"] = 2094,
-				["classMask"] = 64,
-				["itemLevel"] = 60,
-				["loot"] = {{272617}, {272484}, {272636}, {272487}, {272648}, {272486}},
-			},
-			{
-				["name"] = "Warlord's Thunderfist",
-				["setID"] = 2095,
-				["classMask"] = 64,
-				["itemLevel"] = 65,
-				["loot"] = {{273337}, {273336}, {273342}, {273340}, {273343}, {273341}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Thunderfist",
-				["setID"] = 2096,
-				["classMask"] = 64,
-				["itemLevel"] = 60,
-				["loot"] = {{274193}, {274176}, {274195}, {274179}, {274197}, {274178}},
-			},
-			{
-				["name"] = "Field Marshal's Thunderfist",
-				["setID"] = 2097,
-				["classMask"] = 64,
-				["itemLevel"] = 65,
-				["loot"] = {{274199}, {274198}, {274204}, {274202}, {274205}, {274203}},
-			},
-			{
-				["name"] = "Champion's Regalia",
-				["setID"] = 341,
-				["classMask"] = 128,
-				["itemLevel"] = 63,
-				["loot"] = {{16485}, {16487}, {16491}, {16490}, {16489}, {16492}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Regalia",
-				["setID"] = 343,
-				["classMask"] = 128,
-				["itemLevel"] = 60,
-				["loot"] = {{272722}, {272703}, {272701}, {272723}, {272724}, {272725}},
-			},
-			{
-				["name"] = "Warlord's Regalia",
-				["setID"] = 387,
-				["classMask"] = 128,
-				["itemLevel"] = 65,
-				["loot"] = {{272500}, {272505}, {272504}, {272499}, {272501}, {272498}},
-			},
-			{
-				["name"] = "Field Marshal's Regalia",
-				["setID"] = 388,
-				["classMask"] = 128,
-				["itemLevel"] = 65,
-				["loot"] = {{272752}, {272749}, {272746}, {272751}, {272753}, {272750}},
-			},
-			{
-				["name"] = "Champion's Regalia",
-				["setID"] = 546,
-				["classMask"] = 128,
-				["itemLevel"] = 60,
-				["loot"] = {{272459}, {272455}, {272453}, {272458}, {272680}, {272457}},
-			},
-			{
-				["name"] = "Sorcerer's Regalia",
-				["setID"] = 1671,
-				["classMask"] = 128,
-				["itemLevel"] = 66,
-				["loot"] = {{226943}, {226944}, {226942}, {226941}, {226940}, {226939}, {226938}, {226937}},
-			},
-			{
-				["name"] = "Champion's Threads",
-				["setID"] = 345,
-				["classMask"] = 256,
-				["itemLevel"] = 60,
-				["loot"] = {{272643}, {272549}, {272630}, {272552}, {272553}, {272548}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Threads",
-				["setID"] = 346,
-				["classMask"] = 256,
-				["itemLevel"] = 60,
-				["loot"] = {{272800}, {272796}, {272794}, {272657}, {272801}, {272671}},
-			},
-			{
-				["name"] = "Warlord's Threads",
-				["setID"] = 391,
-				["classMask"] = 256,
-				["itemLevel"] = 65,
-				["loot"] = {{272560}, {272556}, {272554}, {272561}, {272558}, {272559}},
-			},
-			{
-				["name"] = "Field Marshal's Threads",
-				["setID"] = 392,
-				["classMask"] = 256,
-				["itemLevel"] = 65,
-				["loot"] = {{272805}, {272808}, {272807}, {272803}, {272804}, {272802}},
-			},
-			{
-				["name"] = "Deathmist Raiment",
-				["setID"] = 1681,
-				["classMask"] = 256,
-				["itemLevel"] = 66,
-				["loot"] = {{226927}, {226928}, {226926}, {226925}, {226924}, {226923}, {226922}, {226921}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Sanctuary",
-				["setID"] = 381,
-				["classMask"] = 1024,
-				["itemLevel"] = 60,
-				["loot"] = {{272709}, {272705}, {272731}, {272730}, {272732}, {272733}},
-			},
-			{
-				["name"] = "Champion's Sanctuary",
-				["setID"] = 382,
-				["classMask"] = 1024,
-				["itemLevel"] = 60,
-				["loot"] = {{272614}, {272462}, {272470}, {272472}, {272469}, {272471}},
-			},
-			{
-				["name"] = "Field Marshal's Sanctuary",
-				["setID"] = 397,
-				["classMask"] = 1024,
-				["itemLevel"] = 65,
-				["loot"] = {{272757}, {272768}, {272759}, {272761}, {272758}, {272760}},
-			},
-			{
-				["name"] = "Warlord's Sanctuary",
-				["setID"] = 398,
-				["classMask"] = 1024,
-				["itemLevel"] = 65,
-				["loot"] = {{272520}, {272519}, {272517}, {272514}, {272516}, {272515}},
-			},
-			{
-				["name"] = "Champion's Refuge",
-				["setID"] = 539,
-				["classMask"] = 1024,
-				["itemLevel"] = 60,
-				["loot"] = {{272464}, {272606}, {272627}, {272626}, {272642}, {272641}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Refuge",
-				["setID"] = 551,
-				["classMask"] = 1024,
-				["itemLevel"] = 60,
-				["loot"] = {{273377}, {273379}, {273373}, {273380}, {273375}, {273374}},
-			},
-			{
-				["name"] = "Feralheart Raiment",
-				["setID"] = 1667,
-				["classMask"] = 1024,
-				["itemLevel"] = 66,
-				["loot"] = {{226821}, {226822}, {226820}, {226819}, {226818}, {226817}, {226816}, {226815}},
-			},
-			{
-				["name"] = "Warlord's Refuge",
-				["setID"] = 2076,
-				["classMask"] = 1024,
-				["itemLevel"] = 65,
-				["loot"] = {{273419}, {273418}, {273416}, {273413}, {273415}, {273414}},
-			},
-			{
-				["name"] = "Field Marshal's Refuge",
-				["setID"] = 2077,
-				["classMask"] = 1024,
-				["itemLevel"] = 65,
-				["loot"] = {{273399}, {273404}, {273401}, {273403}, {273400}, {273402}},
-			},
-			{
-				["name"] = "Field Marshal's Wildhide",
-				["setID"] = 2078,
-				["classMask"] = 1024,
-				["itemLevel"] = 65,
-				["loot"] = {{273391}, {273396}, {273393}, {273395}, {273392}, {273394}},
-			},
-			{
-				["name"] = "Warlord's Wildhide",
-				["setID"] = 2079,
-				["classMask"] = 1024,
-				["itemLevel"] = 65,
-				["loot"] = {{273411}, {273410}, {273408}, {273405}, {273407}, {273406}},
-			},
-			{
-				["name"] = "Champion's Wildhide",
-				["setID"] = 2080,
-				["classMask"] = 1024,
-				["itemLevel"] = 60,
-				["loot"] = {{273382}, {273383}, {273385}, {273384}, {273387}, {273386}},
-			},
-			{
-				["name"] = "Lieutenant Commander's Wildhide",
-				["setID"] = 2081,
-				["classMask"] = 1024,
-				["itemLevel"] = 60,
-				["loot"] = {{273368}, {273370}, {272656}, {273371}, {272670}, {272669}},
 			},
 		},
 	},
@@ -2303,13 +677,143 @@ for _, inst in ipairs({
 	tinsert(AzerothCompendium.VENDORS, inst)
 end
 
-AzerothCompendium.SETQUESTS[950001] = {8481}
+AzerothCompendium.SETQUESTS[950001] = {8905, 8906, 8907, 8908, 8909, 8910, 8911, 8912, 8913, 8914, 8915, 8916, 8917, 8918, 8919, 8920, 8926, 8927, 8931, 8932, 8933, 8934, 8935, 8936, 8937, 8938, 8939, 8940, 8941, 8942, 8943, 8944, 8951, 8952, 8953, 8954, 8955, 8956, 8957, 8958, 8959, 8999, 9000, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012, 9013, 9014, 9016, 9017, 9018, 9019, 9020, 9021, 9022}
 
 AzerothCompendium.SETITEMQUESTS[21326] = {8481}
+AzerothCompendium.SETITEMQUESTS[226815] = {8905, 8913}
+AzerothCompendium.SETITEMQUESTS[226816] = {8926, 8927}
+AzerothCompendium.SETITEMQUESTS[226817] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226818] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226819] = {8999, 9007}
+AzerothCompendium.SETITEMQUESTS[226820] = {8926, 8927}
+AzerothCompendium.SETITEMQUESTS[226821] = {8951, 9016}
+AzerothCompendium.SETITEMQUESTS[226822] = {8999, 9007}
+AzerothCompendium.SETITEMQUESTS[226845] = {8910, 8917}
+AzerothCompendium.SETITEMQUESTS[226846] = {8935, 8941}
+AzerothCompendium.SETITEMQUESTS[226847] = {8956, 9020}
+AzerothCompendium.SETITEMQUESTS[226848] = {8956, 9020}
+AzerothCompendium.SETITEMQUESTS[226849] = {9004, 9010}
+AzerothCompendium.SETITEMQUESTS[226850] = {8935, 8941}
+AzerothCompendium.SETITEMQUESTS[226851] = {8956, 9020}
+AzerothCompendium.SETITEMQUESTS[226852] = {9004, 9010}
+AzerothCompendium.SETITEMQUESTS[226873] = {8912, 8920}
+AzerothCompendium.SETITEMQUESTS[226874] = {8937, 8944}
+AzerothCompendium.SETITEMQUESTS[226875] = {8959, 9022}
+AzerothCompendium.SETITEMQUESTS[226876] = {8959, 9022}
+AzerothCompendium.SETITEMQUESTS[226877] = {9006, 9013}
+AzerothCompendium.SETITEMQUESTS[226878] = {8937, 8944}
+AzerothCompendium.SETITEMQUESTS[226879] = {8959, 9022}
+AzerothCompendium.SETITEMQUESTS[226880] = {9006, 9013}
+AzerothCompendium.SETITEMQUESTS[226897] = {8906, 8914}
+AzerothCompendium.SETITEMQUESTS[226898] = {8931, 8938}
+AzerothCompendium.SETITEMQUESTS[226899] = {8952, 9017}
+AzerothCompendium.SETITEMQUESTS[226900] = {8952, 9017}
+AzerothCompendium.SETITEMQUESTS[226901] = {9000, 9008}
+AzerothCompendium.SETITEMQUESTS[226902] = {8931, 8938}
+AzerothCompendium.SETITEMQUESTS[226903] = {8952, 9017}
+AzerothCompendium.SETITEMQUESTS[226904] = {9000, 9008}
+AzerothCompendium.SETITEMQUESTS[226921] = {8911, 8919}
+AzerothCompendium.SETITEMQUESTS[226922] = {8936, 8943}
+AzerothCompendium.SETITEMQUESTS[226923] = {8958, 9021}
+AzerothCompendium.SETITEMQUESTS[226924] = {8958, 9021}
+AzerothCompendium.SETITEMQUESTS[226925] = {9005, 9012}
+AzerothCompendium.SETITEMQUESTS[226926] = {8936, 8943}
+AzerothCompendium.SETITEMQUESTS[226927] = {8958, 9021}
+AzerothCompendium.SETITEMQUESTS[226928] = {9005, 9012}
+AzerothCompendium.SETITEMQUESTS[226937] = {8907, 8915}
+AzerothCompendium.SETITEMQUESTS[226938] = {8932, 8939}
+AzerothCompendium.SETITEMQUESTS[226939] = {8953, 9018}
+AzerothCompendium.SETITEMQUESTS[226940] = {8953, 9018}
+AzerothCompendium.SETITEMQUESTS[226941] = {9001, 9014}
+AzerothCompendium.SETITEMQUESTS[226942] = {8932, 8939}
+AzerothCompendium.SETITEMQUESTS[226943] = {8953, 9018}
+AzerothCompendium.SETITEMQUESTS[226944] = {9001, 9014}
+AzerothCompendium.SETITEMQUESTS[226961] = {8909, 8916}
+AzerothCompendium.SETITEMQUESTS[226962] = {8934, 8940}
+AzerothCompendium.SETITEMQUESTS[226963] = {8955, 9019}
+AzerothCompendium.SETITEMQUESTS[226964] = {8955, 9019}
+AzerothCompendium.SETITEMQUESTS[226965] = {9003, 9009}
+AzerothCompendium.SETITEMQUESTS[226966] = {8934, 8940}
+AzerothCompendium.SETITEMQUESTS[226967] = {8955, 9019}
+AzerothCompendium.SETITEMQUESTS[226968] = {9003, 9009}
+AzerothCompendium.SETITEMQUESTS[226993] = {8908}
+AzerothCompendium.SETITEMQUESTS[226994] = {8933}
+AzerothCompendium.SETITEMQUESTS[226995] = {8954}
+AzerothCompendium.SETITEMQUESTS[226996] = {8954}
+AzerothCompendium.SETITEMQUESTS[226997] = {9002}
+AzerothCompendium.SETITEMQUESTS[226998] = {8933}
+AzerothCompendium.SETITEMQUESTS[226999] = {8954}
+AzerothCompendium.SETITEMQUESTS[227000] = {9002}
+AzerothCompendium.SETITEMQUESTS[227033] = {8918}
+AzerothCompendium.SETITEMQUESTS[227034] = {8942}
+AzerothCompendium.SETITEMQUESTS[227035] = {8957}
+AzerothCompendium.SETITEMQUESTS[227036] = {8957}
+AzerothCompendium.SETITEMQUESTS[227037] = {9011}
+AzerothCompendium.SETITEMQUESTS[227038] = {8942}
+AzerothCompendium.SETITEMQUESTS[227039] = {8957}
+AzerothCompendium.SETITEMQUESTS[227040] = {9011}
 
-AzerothCompendium.QUESTNAMES[8481] = AzerothCompendium.QUESTNAMES[8481] or "The Root of All Evil"
-AzerothCompendium.QUESTSIDES[8481] = AzerothCompendium.QUESTSIDES[8481] or 3
-AzerothCompendium.QUESTREQUIREDLEVELS[8481] = AzerothCompendium.QUESTREQUIREDLEVELS[8481] or 45
-AzerothCompendium.QUESTRECOMMENDEDLEVELS[8481] = AzerothCompendium.QUESTRECOMMENDEDLEVELS[8481] or 60
-AzerothCompendium.QUESTGIVERS[8481] = AzerothCompendium.QUESTGIVERS[8481] or {1448, 65.2, 2.6, 11555, "Gorn One Eye"}
-AzerothCompendium.QUESTENDERS[8481] = AzerothCompendium.QUESTENDERS[8481] or {1448, 65.2, 2.6, 11555, "Gorn One Eye"}
+AzerothCompendium.QUESTCLASSES[8905] = AzerothCompendium.QUESTCLASSES[8905] or 1024
+AzerothCompendium.QUESTCLASSES[8906] = AzerothCompendium.QUESTCLASSES[8906] or 4
+AzerothCompendium.QUESTCLASSES[8907] = AzerothCompendium.QUESTCLASSES[8907] or 128
+AzerothCompendium.QUESTCLASSES[8908] = AzerothCompendium.QUESTCLASSES[8908] or 2
+AzerothCompendium.QUESTCLASSES[8909] = AzerothCompendium.QUESTCLASSES[8909] or 16
+AzerothCompendium.QUESTCLASSES[8910] = AzerothCompendium.QUESTCLASSES[8910] or 8
+AzerothCompendium.QUESTCLASSES[8911] = AzerothCompendium.QUESTCLASSES[8911] or 256
+AzerothCompendium.QUESTCLASSES[8912] = AzerothCompendium.QUESTCLASSES[8912] or 1
+AzerothCompendium.QUESTCLASSES[8913] = AzerothCompendium.QUESTCLASSES[8913] or 1024
+AzerothCompendium.QUESTCLASSES[8914] = AzerothCompendium.QUESTCLASSES[8914] or 4
+AzerothCompendium.QUESTCLASSES[8915] = AzerothCompendium.QUESTCLASSES[8915] or 128
+AzerothCompendium.QUESTCLASSES[8916] = AzerothCompendium.QUESTCLASSES[8916] or 16
+AzerothCompendium.QUESTCLASSES[8917] = AzerothCompendium.QUESTCLASSES[8917] or 8
+AzerothCompendium.QUESTCLASSES[8918] = AzerothCompendium.QUESTCLASSES[8918] or 64
+AzerothCompendium.QUESTCLASSES[8919] = AzerothCompendium.QUESTCLASSES[8919] or 256
+AzerothCompendium.QUESTCLASSES[8920] = AzerothCompendium.QUESTCLASSES[8920] or 1
+AzerothCompendium.QUESTCLASSES[8926] = AzerothCompendium.QUESTCLASSES[8926] or 1024
+AzerothCompendium.QUESTCLASSES[8927] = AzerothCompendium.QUESTCLASSES[8927] or 1024
+AzerothCompendium.QUESTCLASSES[8931] = AzerothCompendium.QUESTCLASSES[8931] or 4
+AzerothCompendium.QUESTCLASSES[8932] = AzerothCompendium.QUESTCLASSES[8932] or 128
+AzerothCompendium.QUESTCLASSES[8933] = AzerothCompendium.QUESTCLASSES[8933] or 2
+AzerothCompendium.QUESTCLASSES[8934] = AzerothCompendium.QUESTCLASSES[8934] or 16
+AzerothCompendium.QUESTCLASSES[8935] = AzerothCompendium.QUESTCLASSES[8935] or 8
+AzerothCompendium.QUESTCLASSES[8936] = AzerothCompendium.QUESTCLASSES[8936] or 256
+AzerothCompendium.QUESTCLASSES[8937] = AzerothCompendium.QUESTCLASSES[8937] or 1
+AzerothCompendium.QUESTCLASSES[8938] = AzerothCompendium.QUESTCLASSES[8938] or 4
+AzerothCompendium.QUESTCLASSES[8939] = AzerothCompendium.QUESTCLASSES[8939] or 128
+AzerothCompendium.QUESTCLASSES[8940] = AzerothCompendium.QUESTCLASSES[8940] or 16
+AzerothCompendium.QUESTCLASSES[8941] = AzerothCompendium.QUESTCLASSES[8941] or 8
+AzerothCompendium.QUESTCLASSES[8942] = AzerothCompendium.QUESTCLASSES[8942] or 64
+AzerothCompendium.QUESTCLASSES[8943] = AzerothCompendium.QUESTCLASSES[8943] or 256
+AzerothCompendium.QUESTCLASSES[8944] = AzerothCompendium.QUESTCLASSES[8944] or 1
+AzerothCompendium.QUESTCLASSES[8951] = AzerothCompendium.QUESTCLASSES[8951] or 1024
+AzerothCompendium.QUESTCLASSES[8952] = AzerothCompendium.QUESTCLASSES[8952] or 4
+AzerothCompendium.QUESTCLASSES[8953] = AzerothCompendium.QUESTCLASSES[8953] or 128
+AzerothCompendium.QUESTCLASSES[8954] = AzerothCompendium.QUESTCLASSES[8954] or 2
+AzerothCompendium.QUESTCLASSES[8955] = AzerothCompendium.QUESTCLASSES[8955] or 16
+AzerothCompendium.QUESTCLASSES[8956] = AzerothCompendium.QUESTCLASSES[8956] or 8
+AzerothCompendium.QUESTCLASSES[8957] = AzerothCompendium.QUESTCLASSES[8957] or 64
+AzerothCompendium.QUESTCLASSES[8958] = AzerothCompendium.QUESTCLASSES[8958] or 256
+AzerothCompendium.QUESTCLASSES[8959] = AzerothCompendium.QUESTCLASSES[8959] or 1
+AzerothCompendium.QUESTCLASSES[8999] = AzerothCompendium.QUESTCLASSES[8999] or 1024
+AzerothCompendium.QUESTCLASSES[9000] = AzerothCompendium.QUESTCLASSES[9000] or 4
+AzerothCompendium.QUESTCLASSES[9001] = AzerothCompendium.QUESTCLASSES[9001] or 128
+AzerothCompendium.QUESTCLASSES[9002] = AzerothCompendium.QUESTCLASSES[9002] or 2
+AzerothCompendium.QUESTCLASSES[9003] = AzerothCompendium.QUESTCLASSES[9003] or 16
+AzerothCompendium.QUESTCLASSES[9004] = AzerothCompendium.QUESTCLASSES[9004] or 8
+AzerothCompendium.QUESTCLASSES[9005] = AzerothCompendium.QUESTCLASSES[9005] or 256
+AzerothCompendium.QUESTCLASSES[9006] = AzerothCompendium.QUESTCLASSES[9006] or 1
+AzerothCompendium.QUESTCLASSES[9007] = AzerothCompendium.QUESTCLASSES[9007] or 1024
+AzerothCompendium.QUESTCLASSES[9008] = AzerothCompendium.QUESTCLASSES[9008] or 4
+AzerothCompendium.QUESTCLASSES[9009] = AzerothCompendium.QUESTCLASSES[9009] or 16
+AzerothCompendium.QUESTCLASSES[9010] = AzerothCompendium.QUESTCLASSES[9010] or 8
+AzerothCompendium.QUESTCLASSES[9011] = AzerothCompendium.QUESTCLASSES[9011] or 64
+AzerothCompendium.QUESTCLASSES[9012] = AzerothCompendium.QUESTCLASSES[9012] or 256
+AzerothCompendium.QUESTCLASSES[9013] = AzerothCompendium.QUESTCLASSES[9013] or 1
+AzerothCompendium.QUESTCLASSES[9014] = AzerothCompendium.QUESTCLASSES[9014] or 128
+AzerothCompendium.QUESTCLASSES[9016] = AzerothCompendium.QUESTCLASSES[9016] or 1024
+AzerothCompendium.QUESTCLASSES[9017] = AzerothCompendium.QUESTCLASSES[9017] or 4
+AzerothCompendium.QUESTCLASSES[9018] = AzerothCompendium.QUESTCLASSES[9018] or 128
+AzerothCompendium.QUESTCLASSES[9019] = AzerothCompendium.QUESTCLASSES[9019] or 16
+AzerothCompendium.QUESTCLASSES[9020] = AzerothCompendium.QUESTCLASSES[9020] or 8
+AzerothCompendium.QUESTCLASSES[9021] = AzerothCompendium.QUESTCLASSES[9021] or 256
+AzerothCompendium.QUESTCLASSES[9022] = AzerothCompendium.QUESTCLASSES[9022] or 1
