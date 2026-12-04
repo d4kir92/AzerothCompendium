@@ -1444,7 +1444,11 @@ local function UpdateInstanceBackground(row, inst)
             GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
             GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTS")))
             GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_QUESTSCOMPLETED"), parent.questsDone or 0, parent.questsTotal or 0), 1, 1, 1)
-            if parent.bossKills ~= nil then GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_FINALBOSSKILLS"), parent.bossKills), 1, 1, 1) end
+            if parent.achievementDone == true then
+                GameTooltip:AddLine(AzerothCompendium:Trans("LID_DUNGEONACHIEVEMENTDONE"), 0.25, 1, 0.25)
+            elseif parent.achievementDone == false then
+                GameTooltip:AddLine(AzerothCompendium:Trans("LID_DUNGEONACHIEVEMENTOPEN"), 1, 1, 1)
+            end
             GameTooltip:AddLine(AzerothCompendium:Trans("LID_QUESTSCOMPLETEDHINT"), 0.6, 0.6, 0.6, true)
             GameTooltip:Show()
         end)
@@ -1648,28 +1652,21 @@ local function UpdateInstanceRow(row, inst)
 
     AzerothCompendium:UpdateReputationBar(row, inst)
     if listKind == "dungeon" or listKind == "raid" then
-        local quests = AzerothCompendium:GetInstanceQuests(inst)
-        local done = 0
-        for _, quest in ipairs(quests) do
-            if AzerothCompendium:IsQuestCompleted(quest[1]) then done = done + 1 end
-        end
-
-        local bossKills = AzerothCompendium:GetInstanceBossKills(inst)
-        local completed = (#quests > 0 or bossKills ~= nil) and done == #quests and (bossKills == nil or bossKills > 0)
+        local completed, done, total, achievement = AzerothCompendium:GetInstanceCompletion(inst)
         if completed then
             row.questCount:SetTextColor(0.25, 1, 0.25)
-        elseif #quests == 0 then
+        elseif total == 0 then
             row.questCount:SetTextColor(0.6, 0.6, 0.6)
         else
             row.questCount:SetTextColor(1, 1, 1)
         end
 
         local questIcon = completed and "Interface\\RaidFrame\\ReadyCheck-Ready" or QUEST_COUNT_ICON
-        row.questCount:SetText(format("|T%s:14:14|t %d/%d", questIcon, done, #quests))
+        row.questCount:SetText(format("|T%s:14:14|t %d/%d", questIcon, done, total))
         row.questCount:Show()
         row.questsDone = done
-        row.questsTotal = #quests
-        row.bossKills = bossKills
+        row.questsTotal = total
+        row.achievementDone = achievement
         row.questCountHover:Show()
         local attunement = AzerothCompendium:RequiresAttunement(inst) and AzerothCompendium:GetAttunement(inst)
         if attunement and attunement.key ~= nil then
@@ -1990,17 +1987,7 @@ local function GetInstanceList(editVisibility)
 
         if listKind == "dungeon" and inst.forever and type(ACOTABPC) == "table" and ACOTABPC.HIDENEWFOREVER == true then relevant = false end
 
-        if relevant and listKind == "dungeon" and type(ACOTABPC) == "table" and ACOTABPC.HIDECOMPLETED == true then
-            local quests = AzerothCompendium:GetInstanceQuests(inst)
-            local completed = #quests > 0
-            for _, quest in ipairs(quests) do
-                if not AzerothCompendium:IsQuestCompleted(quest[1]) then
-                    completed = false
-                    break
-                end
-            end
-            if completed then relevant = false end
-        end
+        if relevant and listKind == "dungeon" and type(ACOTABPC) == "table" and ACOTABPC.HIDECOMPLETED == true and AzerothCompendium:GetInstanceCompletion(inst) then relevant = false end
 
         if relevant and inst.factionID and AzerothCompendium:IsFactionSpoilerFree() and AzerothCompendium:GetFactionReputation(inst.factionID) == nil then relevant = false end
 

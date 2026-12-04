@@ -2768,21 +2768,56 @@ function AzerothCompendium:GetInstanceEntrance(inst)
     return GetInstanceLocation(AzerothCompendium.INSTANCEENTRANCES, inst)
 end
 
-function AzerothCompendium:GetInstanceBossKills(inst)
-    local stats = inst and AzerothCompendium.INSTANCESTATISTICS and AzerothCompendium.INSTANCESTATISTICS[inst.id]
-    if stats == nil or type(GetStatistic) ~= "function" then return nil end
-    local lowest = nil
-    for _, entry in ipairs(stats) do
-        local kills = 0
-        for _, statID in ipairs(type(entry) == "table" and entry or {entry}) do
-            local ok, value = pcall(GetStatistic, statID)
-            kills = math.max(kills, ok and tonumber(value) or 0)
+function AzerothCompendium:GetAchievementCriteriaState()
+    local now = GetTime()
+    local state = AzerothCompendium.achievementCriteriaState
+    if state and now - state.time < 2 then return state end
+    state = {time = now, known = {}, done = {}}
+    AzerothCompendium.achievementCriteriaState = state
+    if type(GetAchievementNumCriteria) ~= "function" or type(GetAchievementCriteriaInfo) ~= "function" then return state end
+    for _, achievementID in ipairs(AzerothCompendium.INSTANCEACHIEVEMENTIDS or {}) do
+        local okCount, count = pcall(GetAchievementNumCriteria, achievementID)
+        for index = 1, okCount and tonumber(count) or 0 do
+            local ok, name, _, completed, _, _, _, _, assetID = pcall(GetAchievementCriteriaInfo, achievementID, index)
+            if ok then
+                for _, key in ipairs({name, assetID}) do
+                    if key ~= nil and key ~= "" and key ~= 0 then
+                        state.known[key] = true
+                        if completed then state.done[key] = true end
+                    end
+                end
+            end
         end
-
-        lowest = lowest and math.min(lowest, kills) or kills
     end
 
-    return lowest
+    return state
+end
+
+function AzerothCompendium:IsInstanceAchievementDone(inst)
+    local requirements = inst and AzerothCompendium.INSTANCEACHIEVEMENTS and AzerothCompendium.INSTANCEACHIEVEMENTS[inst.id]
+    if requirements == nil then return nil end
+    local state = AzerothCompendium:GetAchievementCriteriaState()
+    local result = nil
+    for _, requirement in ipairs(requirements) do
+        local npcID, name = requirement[1], requirement[2]
+        if not (state.known[npcID] or state.known[name]) then return nil end
+        result = (result ~= false) and (state.done[npcID] or state.done[name]) == true
+    end
+
+    return result
+end
+
+function AzerothCompendium:GetInstanceCompletion(inst)
+    local quests = AzerothCompendium:GetInstanceQuests(inst)
+    local done = 0
+    for _, quest in ipairs(quests) do
+        if AzerothCompendium:IsQuestCompleted(quest[1]) then done = done + 1 end
+    end
+
+    local achievement = AzerothCompendium:IsInstanceAchievementDone(inst)
+    local completed = (#quests > 0 or achievement ~= nil) and done == #quests and achievement ~= false
+
+    return completed, done, #quests, achievement
 end
 
 function AzerothCompendium:GetInstanceEntranceZoneName(inst)
