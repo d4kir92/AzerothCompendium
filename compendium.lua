@@ -6078,7 +6078,15 @@ end
 function AzerothCompendium:CreateWishlistHelp()
     local button = CreateFrame("Button", nil, compendium)
     button:SetSize(20, 20)
-    button:SetPoint("LEFT", compendium.wishlistTitle, "RIGHT", 6, 0)
+    AzerothCompendium:AddLayout(button, function(modern)
+        button:ClearAllPoints()
+        if modern then
+            local layout = AzerothCompendium.ContentLayoutModern
+            button:SetPoint("RIGHT", compendium.wishlist, "TOPRIGHT", -4, layout.tabOffset + layout.tabHeight / 2)
+        else
+            button:SetPoint("RIGHT", compendium.wishlistCount, "LEFT", -12, 0)
+        end
+    end)
     button.I = button:CreateTexture(nil, "BACKGROUND")
     button.I:SetTexture("Interface\\common\\help-i")
     button.I:SetSize(24, 24)
@@ -8521,11 +8529,9 @@ local function CreateJournal()
     compendium.wishlist = wishlist
     AzerothCompendium:CreateWishlistTabs()
     local wishlistTitle = compendium:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    wishlistTitle:SetPoint("LEFT", compendium.wishlistTabs.worldquestitems, "RIGHT", 8, 0)
     wishlistTitle:SetText(AzerothCompendium:Trans("LID_WISHLIST"))
     wishlistTitle:Hide()
     compendium.wishlistTitle = wishlistTitle
-    AzerothCompendium:CreateWishlistHelp()
     local wishlistCount = compendium:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     AzerothCompendium:AddLayout(wishlistCount, function(modern)
         wishlistCount:ClearAllPoints()
@@ -8534,6 +8540,8 @@ local function CreateJournal()
     wishlistCount:SetJustifyH("RIGHT")
     wishlistCount:Hide()
     compendium.wishlistCount = wishlistCount
+    AzerothCompendium:CreateWishlistHelp()
+    wishlistTitle:SetPoint("RIGHT", compendium.wishlistHelp, "LEFT", -6, 0)
     local wishlistEmpty = compendium:CreateFontString(nil, "ARTWORK", "GameFontDisableLarge")
     wishlistEmpty:SetPoint("CENTER", wishlist, "CENTER", 0, 0)
     wishlistEmpty:SetText(AzerothCompendium:Trans("LID_NOENTRIES"))
