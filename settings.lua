@@ -84,6 +84,11 @@ function TabRows.CreateArrow(parent, direction, onClick)
     end
 
     button:SetScript("OnClick", onClick)
+    local Theme = AzerothCompendium.Theme
+    if Theme ~= nil then
+        Theme:SkinStepper(button, direction == "Up" and math.pi or 0)
+        if button.acoTheme then Theme:ApplyRecord(button.acoTheme, Theme:IsModern()) end
+    end
 
     return button
 end
@@ -117,6 +122,8 @@ end
 
 function TabRows.Add(id, checkbox)
     TabRows.rows[id] = checkbox
+    checkbox:ClearAllPoints()
+    checkbox:SetPoint("TOPLEFT", checkbox.holder, "TOPLEFT", 2 * TabRows.arrowSize + TabRows.arrowGap + 6, 0)
     if id == "dashboard" then return end
     TabRows.movable[id] = true
     local function Move(delta)
@@ -126,10 +133,10 @@ function TabRows.Add(id, checkbox)
         end
     end
 
-    checkbox.down = TabRows.CreateArrow(checkbox.holder, "Down", function() Move(1) end)
-    checkbox.down:SetPoint("RIGHT", checkbox.holder, "RIGHT", 0, 0)
     checkbox.up = TabRows.CreateArrow(checkbox.holder, "Up", function() Move(-1) end)
-    checkbox.up:SetPoint("RIGHT", checkbox.down, "LEFT", -TabRows.arrowGap, 0)
+    checkbox.up:SetPoint("LEFT", checkbox.holder, "LEFT", 0, 0)
+    checkbox.down = TabRows.CreateArrow(checkbox.holder, "Down", function() Move(1) end)
+    checkbox.down:SetPoint("LEFT", checkbox.up, "RIGHT", TabRows.arrowGap, 0)
 end
 
 local function AddTooltip(widget, titleKey, descKey)
@@ -391,6 +398,16 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
     AddCategory("SIDETABS", nil, "2026-10-27")
     for _, info in ipairs({{"dashboard", "LID_OVERVIEW"}, {"dungeon", "LID_DUNGEONS"}, {"raid", "LID_RAIDS"}, {"pvp", "LID_PVP"}, {"faction", "LID_REPUTATION"}, {"currencies", "LID_CURRENCIES", "2026-12-02"}, {"sets", "LID_SETS"}, {"worldquestitems", "LID_WORLDQUESTITEMS"}, {"allitems", "LID_ALLITEMS"}, {"wishlist", "LID_WISHLIST"}}) do
         if info[1] == "allitems" and AzerothCompendium.Library then TabRows.Add("LibraryBooks", AddCheckbox("LIBRARYBOOKS_TAB", true, function() if AzerothCompendium.Library then AzerothCompendium.Library:SyncTab() end end, nil, "2026-11-04", AzerothCompendium.Library.icon)) end
+        if info[1] == "allitems" then
+            AzerothCompendium.TrainerSpellsTabCheckboxes = {}
+            for _, entry in ipairs({{"TrainerSpells:professions", "TRAINERSPELLS_COMPENDIUM_PROFESSIONS", 134708}, {"TrainerSpells:class", "TRAINERSPELLS_COMPENDIUM_CLASS", 133743}}) do
+                local key = entry[2]
+                local checkbox = AddCheckbox(key, true, function(value) AzerothCompendium:SetTrainerSpellsTabSetting(key, value) end, nil, "2026-10-07", entry[3])
+                AzerothCompendium.TrainerSpellsTabCheckboxes[key] = checkbox
+                TabRows.Add(entry[1], checkbox)
+            end
+        end
+
         if info[1] ~= "currencies" or #AzerothCompendium:GetInstances("currencies") > 0 then
             local checked = info[1] == "currencies" and AzerothCompendium:GetConfig("SHOWTAB_CURRENCIES", true) ~= false or AzerothCompendium:IsKindTabShown(info[1])
             TabRows.Add(info[1], AddCheckbox("SHOWTAB_" .. strupper(info[1]), checked, function()
@@ -406,12 +423,6 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
     end
 
     TabRows.Sort()
-
-    AddCategory("TRAINERSPELLS", 2, "2026-10-07")
-    AzerothCompendium.TrainerSpellsTabCheckboxes = {}
-    for _, key in ipairs({"TRAINERSPELLS_COMPENDIUM_CLASS", "TRAINERSPELLS_COMPENDIUM_PROFESSIONS"}) do
-        AzerothCompendium.TrainerSpellsTabCheckboxes[key] = AddCheckbox(key, true, function(value) AzerothCompendium:SetTrainerSpellsTabSetting(key, value) end, nil, "2026-10-07")
-    end
 
     AddCategory("LOOTSETTINGS", nil, "2026-10-07")
     AddCheckbox("SHOWCHANCE", true, function() AzerothCompendium:RefreshCompendium() end)

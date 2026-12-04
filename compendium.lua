@@ -2645,6 +2645,10 @@ local function UpdateKindTabs()
         tab:SetChecked(kind == listKind)
     end
 
+    for id, tab in pairs(compendium.moduleTabs or {}) do
+        tab:SetChecked(id == listKind)
+    end
+
     AzerothCompendium:UpdateMinimumHeight()
 end
 
@@ -5195,9 +5199,16 @@ function AzerothCompendium:GetSideTabOrder()
     local defaults = {}
     for _, kind in ipairs(self.KindTabOrder) do
         if kind == "allitems" then
-            if self.Library then tinsert(defaults, "LibraryBooks") end
+            local known = {}
+            for _, id in ipairs({"LibraryBooks", "TrainerSpells:professions", "TrainerSpells:class"}) do
+                if id ~= "LibraryBooks" or self.Library then
+                    known[id] = true
+                    tinsert(defaults, id)
+                end
+            end
+
             for _, entry in ipairs(self.ModuleTabs) do
-                if entry.insertBefore == "wishlist" and entry.id ~= "LibraryBooks" then tinsert(defaults, entry.id) end
+                if entry.insertBefore == "wishlist" and not known[entry.id] then tinsert(defaults, entry.id) end
             end
         end
 
