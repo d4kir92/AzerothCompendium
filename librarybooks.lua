@@ -1,6 +1,7 @@
 local _, Addon = ...
 local _, C_Timer, CreateFrame = Addon.TraceEnv("library")
 local Library = {
+    icon = "Interface\\Icons\\INV_Misc_Book_09",
     bags = {},
     categories = {"all", "starter", "l35", "l45", "l60", "rewards"},
     levels = {
@@ -323,7 +324,7 @@ function Library:SyncTab()
     if Addon:GetFlavor() == "forever" and Addon:GetConfig("LIBRARYBOOKS_TAB", true) ~= false then
         AzerothCompendiumAPI.RegisterTab("LibraryBooks", {
             label = function() return Addon:Trans("LID_LIBRARYBOOKS_TAB") end,
-            icon = "Interface\\Icons\\INV_Misc_Book_09",
+            icon = self.icon,
             insertBefore = "wishlist",
             createPanel = function(host) self:Create(host) end
         })

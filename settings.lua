@@ -39,19 +39,28 @@ local function AddCategory(key, level, added)
     tinsert(labels, {header.Label, header.element, "LID_" .. key})
 end
 
-local function AddCheckbox(key, default, func, label, added)
+local function GetIconLabel(key, icon)
+    local text = AzerothCompendium:Trans(key)
+    if icon == nil then return text end
+
+    return format("|T%s:16:16|t %s", tostring(icon), text)
+end
+
+local function AddCheckbox(key, default, func, label, added, icon)
+    local labelKey = label or ("LID_" .. key)
     local checkbox = acoset:AddCheckbox({
-        ["label"] = label or ("LID_" .. key),
+        ["label"] = labelKey,
         ["search"] = key,
         ["value"] = AzerothCompendium:GetConfig(key, default),
         ["added"] = added,
+        ["textFunc"] = icon ~= nil and function() return GetIconLabel(labelKey, icon) end or nil,
         ["func"] = function(value)
             AzerothCompendium:SV(ACOTAB, key, value)
             if func then func(value) end
         end
     })
 
-    tinsert(labels, {checkbox.Label, checkbox.uiElement, label or ("LID_" .. key)})
+    tinsert(labels, {checkbox.Label, checkbox.uiElement, labelKey, icon})
     return checkbox
 end
 
@@ -93,7 +102,7 @@ function AzerothCompendium:RefreshSettingsLanguage()
     minimapTooltip[4] = {AzerothCompendium:Trans("LID_SHIFTRIGHTCLICK"), AzerothCompendium:Trans("LID_HIDEMINIMAPBUTTON")}
     for _, info in ipairs(labels) do
         local text = AzerothCompendium:Trans(info[3])
-        info[1]:SetText(text)
+        info[1]:SetText(GetIconLabel(info[3], info[4]))
         AzerothCompendium.UI:SetLabel(info[2], text)
     end
 
@@ -313,7 +322,7 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
 
     AddCategory("SIDETABS", nil, "2026-10-27")
     for _, info in ipairs({{"dashboard", "LID_OVERVIEW"}, {"dungeon", "LID_DUNGEONS"}, {"raid", "LID_RAIDS"}, {"pvp", "LID_PVP"}, {"faction", "LID_REPUTATION"}, {"currencies", "LID_CURRENCIES", "2026-12-02"}, {"sets", "LID_SETS"}, {"worldquestitems", "LID_WORLDQUESTITEMS"}, {"allitems", "LID_ALLITEMS"}, {"wishlist", "LID_WISHLIST"}}) do
-        if info[1] == "wishlist" and AzerothCompendium.Library then AddCheckbox("LIBRARYBOOKS_TAB", true, function() if AzerothCompendium.Library then AzerothCompendium.Library:SyncTab() end end, nil, "2026-11-04") end
+        if info[1] == "allitems" and AzerothCompendium.Library then AddCheckbox("LIBRARYBOOKS_TAB", true, function() if AzerothCompendium.Library then AzerothCompendium.Library:SyncTab() end end, nil, "2026-11-04", AzerothCompendium.Library.icon) end
         if info[1] ~= "currencies" or #AzerothCompendium:GetInstances("currencies") > 0 then
             local checked = info[1] == "currencies" and AzerothCompendium:GetConfig("SHOWTAB_CURRENCIES", true) ~= false or AzerothCompendium:IsKindTabShown(info[1])
             AddCheckbox("SHOWTAB_" .. strupper(info[1]), checked, function()
@@ -324,7 +333,7 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
                 end
 
                 AzerothCompendium:RefreshCompendium()
-            end, info[2], info[3] or "2026-10-27")
+            end, info[2], info[3] or "2026-10-27", AzerothCompendium:GetKindTabIcon(info[1]))
         end
     end
 

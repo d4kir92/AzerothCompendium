@@ -2597,6 +2597,25 @@ local function UpdateModel()
 end
 
 AzerothCompendium.KindTabOrder = {"dashboard", "dungeon", "raid", "pvp", "faction", "currencies", "sets", "worldquestitems", "allitems", "wishlist", "settings"}
+AzerothCompendium.KindTabIcons = {
+    ["dashboard"] = "Interface\\Icons\\INV_Misc_Map_01",
+    ["dungeon"] = "Interface\\AddOns\\AzerothCompendium\\media\\ui\\dungeons",
+    ["raid"] = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+    ["faction"] = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
+    ["currencies"] = "Interface\\Icons\\INV_Misc_Coin_16",
+    ["sets"] = "Interface\\Icons\\INV_Chest_Plate03",
+    ["worldquestitems"] = "Interface\\Icons\\INV_Misc_Book_09",
+    ["allitems"] = 134442,
+    ["wishlist"] = "Interface\\Icons\\INV_Misc_Note_01",
+    ["settings"] = "Interface\\Icons\\INV_Misc_Gear_01",
+}
+
+function AzerothCompendium:GetKindTabIcon(kind)
+    if kind == "pvp" then return UnitFactionGroup and UnitFactionGroup("player") == "Horde" and "Interface\\Icons\\INV_BannerPVP_01" or "Interface\\Icons\\INV_BannerPVP_02" end
+
+    return self.KindTabIcons[kind]
+end
+
 function AzerothCompendium:HasVisibleKindInstances(kind)
     for _, inst in ipairs(self:GetInstances(kind)) do
         if IsInstanceVisible(inst) then return true end
@@ -7498,12 +7517,10 @@ local function CreateJournal()
     AzerothCompendium.ProfileLap("CreateJournal.KindTabs")
     CreateFlavorControl(compendium)
     compendium.kindTabs = {}
-    local pvpIcon = "Interface\\Icons\\INV_BannerPVP_02"
-    if UnitFactionGroup and UnitFactionGroup("player") == "Horde" then pvpIcon = "Interface\\Icons\\INV_BannerPVP_01" end
     local previousTab = nil
-    for _, info in ipairs({{"dashboard", "LID_OVERVIEW", "Interface\\Icons\\INV_Misc_Map_01"}, {"dungeon", "LID_DUNGEONS", "Interface\\AddOns\\AzerothCompendium\\media\\ui\\dungeons"}, {"raid", "LID_RAIDS", "Interface\\Icons\\INV_Misc_Head_Dragon_01"}, {"pvp", "LID_PVP", pvpIcon}, {"faction", "LID_REPUTATION", "Interface\\Icons\\INV_Shirt_GuildTabard_01"}, {"currencies", "LID_CURRENCIES", "Interface\\Icons\\INV_Misc_Coin_16"}, {"sets", "LID_SETS", "Interface\\Icons\\INV_Chest_Plate03"}, {"worldquestitems", "LID_WORLDQUESTITEMS", "Interface\\Icons\\INV_Misc_Book_09"}, {"allitems", "LID_ALLITEMS", 134442}, {"wishlist", "LID_WISHLIST", "Interface\\Icons\\INV_Misc_Note_01"}, {"settings", "LID_SETTINGS", "Interface\\Icons\\INV_Misc_Gear_01"},}) do
+    for _, info in ipairs({{"dashboard", "LID_OVERVIEW"}, {"dungeon", "LID_DUNGEONS"}, {"raid", "LID_RAIDS"}, {"pvp", "LID_PVP"}, {"faction", "LID_REPUTATION"}, {"currencies", "LID_CURRENCIES"}, {"sets", "LID_SETS"}, {"worldquestitems", "LID_WORLDQUESTITEMS"}, {"allitems", "LID_ALLITEMS"}, {"wishlist", "LID_WISHLIST"}, {"settings", "LID_SETTINGS"},}) do
         local kind = info[1]
-        local tab = CreateSideTab(compendium, info[2], info[3], function()
+        local tab = CreateSideTab(compendium, info[2], AzerothCompendium:GetKindTabIcon(kind), function()
             if kind == "wishlist" and not AzerothCompendium:IsWishlistEnabled() then return end
             if listKind == kind then
                 UpdateKindTabs()
