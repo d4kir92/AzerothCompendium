@@ -1110,6 +1110,8 @@ local LOCATION_PIN_BADGE_FALLBACK = 134269
 local DUNGEON_ICON_CANDIDATES = {"Dungeon", "DungeonSkull", "Dungeon-Normal"}
 local DUNGEON_ICON_FALLBACK = "Interface\\Icons\\INV_Misc_Bone_Skull_02"
 local RAID_ICON_CANDIDATES = {"Raid"}
+local PATH_ICON_CANDIDATES = {"CaveUnderground-Down", "CaveUnderground-Up"}
+local PATH_ICON_FALLBACK = "Interface\\Icons\\Ability_Tracking"
 local MEETING_STONE_ICON = {"Interface\\AddOns\\AzerothCompendium\\media\\meetingstone", false, true, 3}
 local resolvedIcons = {}
 local function ResolveIcon(candidates, fallback)
@@ -1155,6 +1157,14 @@ local LOCATION_PINS = {
         setWaypoint = function(inst) return AzerothCompendium:SetInstanceEntranceWaypoint(inst) end,
         title = "LID_SETENTRANCEWAYPOINT",
         label = "LID_ENTRANCE",
+    },
+    path = {
+        getIcon = function() return ResolveIcon(PATH_ICON_CANDIDATES, PATH_ICON_FALLBACK) end,
+        get = function(inst) return AzerothCompendium:GetInstancePath(inst) end,
+        getZone = function(inst) return AzerothCompendium:GetInstancePathZoneName(inst) end,
+        setWaypoint = function(inst) return AzerothCompendium:SetInstancePathWaypoint(inst) end,
+        title = "LID_SETPATHWAYPOINT",
+        label = "LID_DUNGEONPATH",
     },
     meetingStone = {
         getIcon = function() return MEETING_STONE_ICON end,
@@ -1434,6 +1444,7 @@ local function UpdateInstanceBackground(row, inst)
             GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
             GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTS")))
             GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_QUESTSCOMPLETED"), parent.questsDone or 0, parent.questsTotal or 0), 1, 1, 1)
+            if parent.bossKills ~= nil then GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_FINALBOSSKILLS"), parent.bossKills), 1, 1, 1) end
             GameTooltip:AddLine(AzerothCompendium:Trans("LID_QUESTSCOMPLETEDHINT"), 0.6, 0.6, 0.6, true)
             GameTooltip:Show()
         end)
@@ -1444,7 +1455,7 @@ local function UpdateInstanceBackground(row, inst)
             AzerothCompendium:HideGameTooltip()
         end)
 
-        row.locationPins = {CreateLocationPin(row, LOCATION_PINS.entrance), CreateLocationPin(row, LOCATION_PINS.meetingStone), CreateLocationPin(row, LOCATION_PINS.vendor)}
+        row.locationPins = {CreateLocationPin(row, LOCATION_PINS.entrance), CreateLocationPin(row, LOCATION_PINS.path), CreateLocationPin(row, LOCATION_PINS.meetingStone), CreateLocationPin(row, LOCATION_PINS.vendor)}
         row.attuneIcon = CreateFrame("Frame", nil, row)
         row.attuneIcon:SetSize(16, 16)
         row.attuneIcon:SetPoint("RIGHT", row.questCount, "LEFT", -6, 0)
@@ -1643,19 +1654,22 @@ local function UpdateInstanceRow(row, inst)
             if AzerothCompendium:IsQuestCompleted(quest[1]) then done = done + 1 end
         end
 
-        if #quests == 0 then
-            row.questCount:SetTextColor(0.6, 0.6, 0.6)
-        elseif done == #quests then
+        local bossKills = AzerothCompendium:GetInstanceBossKills(inst)
+        local completed = (#quests > 0 or bossKills ~= nil) and done == #quests and (bossKills == nil or bossKills > 0)
+        if completed then
             row.questCount:SetTextColor(0.25, 1, 0.25)
+        elseif #quests == 0 then
+            row.questCount:SetTextColor(0.6, 0.6, 0.6)
         else
             row.questCount:SetTextColor(1, 1, 1)
         end
 
-        local questIcon = #quests > 0 and done == #quests and "Interface\\RaidFrame\\ReadyCheck-Ready" or QUEST_COUNT_ICON
+        local questIcon = completed and "Interface\\RaidFrame\\ReadyCheck-Ready" or QUEST_COUNT_ICON
         row.questCount:SetText(format("|T%s:14:14|t %d/%d", questIcon, done, #quests))
         row.questCount:Show()
         row.questsDone = done
         row.questsTotal = #quests
+        row.bossKills = bossKills
         row.questCountHover:Show()
         local attunement = AzerothCompendium:RequiresAttunement(inst) and AzerothCompendium:GetAttunement(inst)
         if attunement and attunement.key ~= nil then
@@ -5441,6 +5455,7 @@ end
 function AzerothCompendium:CreateCompendiumDialog(name, title)
     local frame, template = CreateTemplated("Frame", name, UIParent, {"ButtonFrameTemplate", "PortraitFrameTemplate", "BasicFrameTemplateWithInset"})
     if template == nil then AddFallbackChrome(frame) end
+    if frame.CloseButton then frame.CloseButton:SetScript("OnClick", function() frame:Hide() end) end
     if type(frame.Inset) == "table" and type(frame.Inset.Bg) == "table" then frame.Inset.Bg:SetAlpha(0.6) end
     SetFramePortrait(frame, self:GetIcon())
     SetFrameTitle(frame, title)
@@ -7301,6 +7316,7 @@ local function CreateJournal()
     compendium, template = CreateTemplated("Frame", "AzerothCompendiumFrame", UIParent, {"ButtonFrameTemplate", "PortraitFrameTemplate", "BasicFrameTemplateWithInset"})
     compendium.overviewActive = type(ACOTABPC) ~= "table" or type(ACOTABPC.NAVIGATION) ~= "table" or ACOTABPC.NAVIGATION.overview == true
     if template == nil then AddFallbackChrome(compendium) end
+    if compendium.CloseButton then compendium.CloseButton:SetScript("OnClick", function() compendium:Hide() end) end
     if type(compendium.Inset) == "table" and type(compendium.Inset.Bg) == "table" then compendium.Inset.Bg:SetAlpha(0.6) end
     SetFramePortrait(compendium, AzerothCompendium:GetIcon())
     local width = tonumber(AzerothCompendium:GetConfig("COMPENDIUMWIDTH", WIDTH)) or WIDTH

@@ -58,6 +58,7 @@ data\instances.lua
 data\dungeons\dungeons.xml
 data\instance_entrances.lua
 data\instance_entrances_forever.lua
+data\instance_statistics_forever.lua
 data\boss_ranks.lua
 data\trash.lua
 data\instance_maps.lua

@@ -2768,12 +2768,41 @@ function AzerothCompendium:GetInstanceEntrance(inst)
     return GetInstanceLocation(AzerothCompendium.INSTANCEENTRANCES, inst)
 end
 
+function AzerothCompendium:GetInstanceBossKills(inst)
+    local stats = inst and AzerothCompendium.INSTANCESTATISTICS and AzerothCompendium.INSTANCESTATISTICS[inst.id]
+    if stats == nil or type(GetStatistic) ~= "function" then return nil end
+    local lowest = nil
+    for _, entry in ipairs(stats) do
+        local kills = 0
+        for _, statID in ipairs(type(entry) == "table" and entry or {entry}) do
+            local ok, value = pcall(GetStatistic, statID)
+            kills = math.max(kills, ok and tonumber(value) or 0)
+        end
+
+        lowest = lowest and math.min(lowest, kills) or kills
+    end
+
+    return lowest
+end
+
 function AzerothCompendium:GetInstanceEntranceZoneName(inst)
     return GetLocationZoneName(AzerothCompendium:GetInstanceEntrance(inst))
 end
 
 function AzerothCompendium:SetInstanceEntranceWaypoint(inst)
     return SetLocationWaypoint(AzerothCompendium:GetInstanceEntrance(inst))
+end
+
+function AzerothCompendium:GetInstancePath(inst)
+    return GetInstanceLocation(AzerothCompendium.INSTANCEPATHS, inst)
+end
+
+function AzerothCompendium:GetInstancePathZoneName(inst)
+    return GetLocationZoneName(AzerothCompendium:GetInstancePath(inst))
+end
+
+function AzerothCompendium:SetInstancePathWaypoint(inst)
+    return SetLocationWaypoint(AzerothCompendium:GetInstancePath(inst))
 end
 
 function AzerothCompendium:GetInstanceMeetingStone(inst)
