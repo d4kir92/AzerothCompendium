@@ -64,6 +64,74 @@ local function AddCheckbox(key, default, func, label, added, icon)
     return checkbox
 end
 
+local TabRows = {
+    rows = {},
+    movable = {},
+    arrowSize = 18,
+    arrowGap = 2,
+}
+
+function TabRows.CreateArrow(parent, direction, onClick)
+    local prefix = "Interface\\Buttons\\UI-ScrollBar-Scroll" .. direction .. "Button-"
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(TabRows.arrowSize, TabRows.arrowSize)
+    button:SetNormalTexture(prefix .. "Up")
+    button:SetPushedTexture(prefix .. "Down")
+    button:SetDisabledTexture(prefix .. "Disabled")
+    button:SetHighlightTexture(prefix .. "Highlight", "ADD")
+    for _, texture in ipairs({button:GetNormalTexture(), button:GetPushedTexture(), button:GetDisabledTexture(), button:GetHighlightTexture()}) do
+        texture:SetTexCoord(0.2, 0.8, 0.25, 0.75)
+    end
+
+    button:SetScript("OnClick", onClick)
+
+    return button
+end
+
+function TabRows.Sort()
+    local order = {}
+    for index, id in ipairs(AzerothCompendium:GetSideTabOrder()) do
+        order[id] = index
+    end
+
+    local rows, slots = {}, {}
+    for id, checkbox in pairs(TabRows.rows) do
+        if TabRows.movable[id] then
+            tinsert(rows, {id = id, checkbox = checkbox})
+            for index, element in ipairs(acoset.elements) do
+                if element == checkbox.uiElement then tinsert(slots, index) end
+            end
+        end
+    end
+
+    table.sort(slots)
+    table.sort(rows, function(a, b) return (order[a.id] or 0) < (order[b.id] or 0) end)
+    for index, row in ipairs(rows) do
+        acoset.elements[slots[index]] = row.checkbox.uiElement
+        row.checkbox.up:SetEnabled(index > 1)
+        row.checkbox.down:SetEnabled(index < #rows)
+    end
+
+    acoset:Layout()
+end
+
+function TabRows.Add(id, checkbox)
+    TabRows.rows[id] = checkbox
+    if id == "dashboard" then return end
+    TabRows.movable[id] = true
+    local function Move(delta)
+        if AzerothCompendium:MoveSideTab(id, delta, TabRows.movable) then
+            TabRows.Sort()
+            AzerothCompendium:RefreshCompendium()
+        end
+    end
+
+    checkbox.down = TabRows.CreateArrow(checkbox.holder, "Down", function() Move(1) end)
+    checkbox.down:SetPoint("RIGHT", checkbox.holder, "RIGHT", 0, 0)
+    checkbox.up = TabRows.CreateArrow(checkbox.holder, "Up", function() Move(-1) end)
+    checkbox.up:SetPoint("RIGHT", checkbox.down, "LEFT", -TabRows.arrowGap, 0)
+end
+
 local function AddTooltip(widget, titleKey, descKey)
     if widget == nil then return widget end
     widget:HookScript("OnEnter", function(sel)
@@ -322,10 +390,10 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
 
     AddCategory("SIDETABS", nil, "2026-10-27")
     for _, info in ipairs({{"dashboard", "LID_OVERVIEW"}, {"dungeon", "LID_DUNGEONS"}, {"raid", "LID_RAIDS"}, {"pvp", "LID_PVP"}, {"faction", "LID_REPUTATION"}, {"currencies", "LID_CURRENCIES", "2026-12-02"}, {"sets", "LID_SETS"}, {"worldquestitems", "LID_WORLDQUESTITEMS"}, {"allitems", "LID_ALLITEMS"}, {"wishlist", "LID_WISHLIST"}}) do
-        if info[1] == "allitems" and AzerothCompendium.Library then AddCheckbox("LIBRARYBOOKS_TAB", true, function() if AzerothCompendium.Library then AzerothCompendium.Library:SyncTab() end end, nil, "2026-11-04", AzerothCompendium.Library.icon) end
+        if info[1] == "allitems" and AzerothCompendium.Library then TabRows.Add("LibraryBooks", AddCheckbox("LIBRARYBOOKS_TAB", true, function() if AzerothCompendium.Library then AzerothCompendium.Library:SyncTab() end end, nil, "2026-11-04", AzerothCompendium.Library.icon)) end
         if info[1] ~= "currencies" or #AzerothCompendium:GetInstances("currencies") > 0 then
             local checked = info[1] == "currencies" and AzerothCompendium:GetConfig("SHOWTAB_CURRENCIES", true) ~= false or AzerothCompendium:IsKindTabShown(info[1])
-            AddCheckbox("SHOWTAB_" .. strupper(info[1]), checked, function()
+            TabRows.Add(info[1], AddCheckbox("SHOWTAB_" .. strupper(info[1]), checked, function()
                 if info[1] == "wishlist" and AzerothCompendium.WishlistStars then
                     AzerothCompendium.WishlistStars.discover = true
                     AzerothCompendium.WishlistStars:Refresh()
@@ -333,9 +401,11 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
                 end
 
                 AzerothCompendium:RefreshCompendium()
-            end, info[2], info[3] or "2026-10-27", AzerothCompendium:GetKindTabIcon(info[1]))
+            end, info[2], info[3] or "2026-10-27", AzerothCompendium:GetKindTabIcon(info[1])))
         end
     end
+
+    TabRows.Sort()
 
     AddCategory("TRAINERSPELLS", 2, "2026-10-07")
     AzerothCompendium.TrainerSpellsTabCheckboxes = {}

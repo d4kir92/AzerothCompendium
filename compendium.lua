@@ -5183,19 +5183,86 @@ function AzerothCompendium:UpdateMinimumHeight()
     if compendium:GetHeight() < compendium.minimumHeight then compendium:SetHeight(compendium.minimumHeight) end
 end
 
-function AzerothCompendium:LayoutSideTabs(modern, layout, scale, sideTop)
-    local tabs = compendium.kindTabs
-    local column, extra = {}, {}
+local function FindSideTabIndex(order, id)
+    for index, value in ipairs(order) do
+        if value == id then return index end
+    end
+
+    return nil
+end
+
+function AzerothCompendium:GetSideTabOrder()
+    local defaults = {}
     for _, kind in ipairs(self.KindTabOrder) do
         if kind == "allitems" then
+            if self.Library then tinsert(defaults, "LibraryBooks") end
             for _, entry in ipairs(self.ModuleTabs) do
-                local tab = compendium.moduleTabs and compendium.moduleTabs[entry.id]
-                if tab and entry.insertBefore == "wishlist" then tinsert(column, tab) end
+                if entry.insertBefore == "wishlist" and entry.id ~= "LibraryBooks" then tinsert(defaults, entry.id) end
             end
         end
 
-        tinsert(column, tabs[kind])
+        if kind ~= "dashboard" and kind ~= "settings" then tinsert(defaults, kind) end
     end
+
+    local order, seen = {}, {}
+    local saved = self:GetConfig("TABORDER", nil)
+    for _, id in ipairs(type(saved) == "table" and saved or {}) do
+        if type(id) == "string" and id ~= "dashboard" and id ~= "settings" and not seen[id] then
+            seen[id] = true
+            tinsert(order, id)
+        end
+    end
+
+    for index, id in ipairs(defaults) do
+        if not seen[id] then
+            local position = 1
+            for previous = index - 1, 1, -1 do
+                local found = FindSideTabIndex(order, defaults[previous])
+                if found then
+                    position = found + 1
+                    break
+                end
+            end
+
+            tinsert(order, position, id)
+            seen[id] = true
+        end
+    end
+
+    return order
+end
+
+function AzerothCompendium:MoveSideTab(id, delta, movable)
+    local order = self:GetSideTabOrder()
+    local from = FindSideTabIndex(order, id)
+    if from == nil then return false end
+    local to = from + delta
+    while order[to] ~= nil and movable ~= nil and not movable[order[to]] do
+        to = to + delta
+    end
+
+    if order[to] == nil then return false end
+    order[from], order[to] = order[to], order[from]
+    self:SetConfig("TABORDER", order)
+    if compendium ~= nil and compendium.kindTabs ~= nil then self:UpdateMinimumHeight() end
+
+    return true
+end
+
+function AzerothCompendium:LayoutSideTabs(modern, layout, scale, sideTop)
+    local tabs = compendium.kindTabs
+    local column, extra = {tabs.dashboard}, {}
+    local columnModules = {}
+    for _, entry in ipairs(self.ModuleTabs) do
+        if entry.insertBefore == "wishlist" then columnModules[entry.id] = true end
+    end
+
+    for _, id in ipairs(self:GetSideTabOrder()) do
+        local tab = tabs[id] or columnModules[id] and compendium.moduleTabs and compendium.moduleTabs[id]
+        if tab then tinsert(column, tab) end
+    end
+
+    tinsert(column, tabs.settings)
 
     for _, entry in ipairs(self.ModuleTabs) do
         local tab = compendium.moduleTabs and compendium.moduleTabs[entry.id]
@@ -6186,25 +6253,23 @@ function AzerothCompendium:RefreshDashboard()
     end
     local tabOrder = {}
     local position = 0
-    for _, kind in ipairs({"dungeon", "raid", "pvp", "faction", "currencies", "sets", "worldquestitems", "allitems", "wishlist", "settings"}) do
-        if kind == "allitems" then
-            for _, module in ipairs(self.ModuleTabs) do
-                if module.insertBefore == "wishlist" then
-                    position = position + 1
-                    tabOrder[compendium.moduleTabs[module.id]] = position
-                end
-            end
+    for _, id in ipairs(self:GetSideTabOrder()) do
+        local tab = compendium.kindTabs[id] or compendium.moduleTabs and compendium.moduleTabs[id]
+        if tab and tabOrder[tab] == nil then
+            position = position + 1
+            tabOrder[tab] = position
         end
-        position = position + 1
-        tabOrder[compendium.kindTabs[kind]] = position
     end
+
+    position = position + 1
+    tabOrder[compendium.kindTabs.settings] = position
     for _, module in ipairs(self.ModuleTabs) do
         if module.insertBefore ~= "wishlist" then
             position = position + 1
             tabOrder[compendium.moduleTabs[module.id]] = position
         end
     end
-    table.sort(entries, function(a, b) return tabOrder[a.tab] < tabOrder[b.tab] end)
+    table.sort(entries, function(a, b) return (tabOrder[a.tab] or position + 1) < (tabOrder[b.tab] or position + 1) end)
     local tracker = self.DungeonTracker
     local runsLabel = self:Trans("LID_DT_RUNS")
     if tracker and Matches(runsLabel) then
