@@ -5559,6 +5559,13 @@ AzerothCompendium.QUESTREWARDS = {
 		["choices"] = {{227354, 1}, {227355, 1},},
 		["xp"] = 9950,
 	},
+	[99187] = {
+		["choices"] = {{286408, 1},},
+		["xp"] = 7750,
+	},
+	[93030] = {
+		["xp"] = 620,
+	},
 }
 
 AzerothCompendium.QUESTTAGS = {
@@ -6374,6 +6381,7 @@ AzerothCompendium.QUESTTAGS = {
 	[84169] = 81,
 	[84173] = 81,
 	[84177] = 81,
+	[99187] = 81,
 }
 
 AzerothCompendium.QUESTINSIDE = {
@@ -7666,6 +7674,8 @@ AzerothCompendium.QUESTINSIDE = {
 	[84169] = true,
 	[84173] = true,
 	[84177] = true,
+	[99187] = true,
+	[93030] = false,
 }
 
 AzerothCompendium.QUESTSTARTINSIDE = {
@@ -8772,6 +8782,8 @@ AzerothCompendium.QUESTSTARTINSIDE = {
 	[84169] = false,
 	[84173] = false,
 	[84177] = false,
+	[99187] = false,
+	[93030] = false,
 }
 
 AzerothCompendium.QUESTAFTERINSTANCE = {

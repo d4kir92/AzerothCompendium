@@ -720,6 +720,7 @@ AzerothCompendium.QUESTFOLLOWUPS = {
 	[84169] = {8929, 8930},
 	[84173] = {8929, 8930},
 	[84177] = {8929, 8930},
+	[93030] = {99187},
 }
 
 AzerothCompendium.QUESTSIDES = {
@@ -1759,6 +1760,8 @@ AzerothCompendium.QUESTSIDES = {
 	[84169] = 1,
 	[84173] = 2,
 	[84177] = 2,
+	[99187] = 2,
+	[93030] = 2,
 }
 
 for questID, value in pairs({

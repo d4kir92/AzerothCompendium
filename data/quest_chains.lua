@@ -675,6 +675,8 @@ AzerothCompendium.QUESTCHAINS = {
 	[84169] = {84169},
 	[84173] = {84173},
 	[84177] = {84177},
+	[99187] = {93030, 99187},
+	[93030] = {93030},
 }
 
 AzerothCompendium.QUESTPREREQUISITES = {
@@ -1375,6 +1377,7 @@ AzerothCompendium.QUESTPREREQUISITES = {
 	[97179] = {97178},
 	[97169] = {97168},
 	[99435] = {6402},
+	[99187] = {93030},
 }
 
 AzerothCompendium.QUESTGIVERS = {
@@ -2644,6 +2647,8 @@ AzerothCompendium.QUESTGIVERS = {
 	[84169] = {1455, 43.4, 51.4, 230319, "Deliana"},
 	[84173] = {1454, 34.8, 38, 230317, "Mokvar"},
 	[84177] = {1454, 34.8, 38, 230317, "Mokvar"},
+	[99187] = {1420, 17.6, 67.4, 276110, "Knight of Mourning"},
+	[93030] = {1420, 17.6, 67.4, 276110, "Knight of Mourning"},
 }
 
 AzerothCompendium.QUESTSTARTITEMS = {
@@ -4022,6 +4027,8 @@ AzerothCompendium.QUESTNAMES = {
 	[84169] = "Just Compensation",
 	[84173] = "Just Compensation",
 	[84177] = "Just Compensation",
+	[99187] = "The Reliquary of Tyr",
+	[93030] = "The Knight of Mourning",
 }
 
 AzerothCompendium.QUESTREQUIREDLEVELS = {
@@ -5103,6 +5110,8 @@ AzerothCompendium.QUESTREQUIREDLEVELS = {
 	[84169] = 58,
 	[84173] = 58,
 	[84177] = 58,
+	[99187] = 50,
+	[93030] = 50,
 }
 
 AzerothCompendium.QUESTRECOMMENDEDLEVELS = {
@@ -6184,6 +6193,8 @@ AzerothCompendium.QUESTRECOMMENDEDLEVELS = {
 	[84169] = 60,
 	[84173] = 60,
 	[84177] = 60,
+	[99187] = 58,
+	[93030] = 58,
 }
 
 AzerothCompendium.QUESTENDERS = {
@@ -7182,6 +7193,8 @@ AzerothCompendium.QUESTENDERS = {
 	[84169] = {1455, 43.4, 51.4, 230319, "Deliana"},
 	[84173] = {1454, 34.8, 38, 230317, "Mokvar"},
 	[84177] = {1454, 34.8, 38, 230317, "Mokvar"},
+	[99187] = {1420, 17.6, 67.4, 276110, "Knight of Mourning"},
+	[93030] = {1420, 17.6, 67.4, 276110, "Knight of Mourning"},
 }
 
 AzerothCompendium.QUESTCLASSES = {
@@ -7338,6 +7351,7 @@ AzerothCompendium.QUESTCLASSES = {
 	[97169] = 64,
 	[97178] = 2,
 	[97168] = 64,
+	[99187] = 2,
 }
 
 AzerothCompendium.QUESTPREANY = {
