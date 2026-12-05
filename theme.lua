@@ -581,7 +581,7 @@ function Theme:SkinEdit(box)
     placeholder:Hide()
     record.insets = {box:GetTextInsets()}
     local function UpdatePlaceholder()
-        local shown = Theme:IsModern() and (box:GetText() or "") == "" and not box:HasFocus()
+        local shown = Theme:IsModern() and (box:GetText() or "") == "" and (box.acoPlaceholderFocus or not box:HasFocus())
         placeholder:SetText(Theme:GetPlaceholder(box))
         placeholder:SetShown(shown)
     end

@@ -245,6 +245,7 @@ AzerothCompendium.PerfCache = {
     clientLocale = GetLocale(),
     interface = select(4, GetBuildInfo()),
     junk = {},
+    itemNames = {},
     atlas = {},
     questDiffLevel = {},
     qCompleted = {},
@@ -3320,6 +3321,19 @@ function AzerothCompendium:GetItemDisplay(itemID)
     end
 
     return name, link, quality, equipLoc, icon
+end
+
+function AzerothCompendium:GetCachedItemNameLower(itemID)
+    local names = self.PerfCache.itemNames
+    local name = names[itemID]
+    if name ~= nil then return name end
+    local isCached = C_Item and C_Item.IsItemDataCachedByID
+    if isCached and not isCached(itemID) then return nil end
+    name = self:GetItemInfo(itemID)
+    if name == nil then return nil end
+    name = strlower(name)
+    names[itemID] = name
+    return name
 end
 
 AzerothCompendium.LOW_CHANCE_LIMIT = 1

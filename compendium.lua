@@ -410,7 +410,8 @@ local function BossMatches(boss)
     if Matches(AzerothCompendium:GetBossName(boss)) then return true end
     if Matches(boss.name) then return true end
     for _, entry in ipairs(AzerothCompendium:GetBossLoot(boss)) do
-        if IsItemVisible(entry[1]) and Matches(AzerothCompendium:GetItemDisplay(entry[1])) then return true end
+        local name = AzerothCompendium:GetCachedItemNameLower(entry[1])
+        if name ~= nil and strfind(name, searchText, 1, true) and IsItemVisible(entry[1]) then return true end
     end
     return false
 end
@@ -2639,6 +2640,7 @@ end
 
 local function UpdateKindTabs()
     if compendium == nil then return end
+    if compendium.search and compendium.search.acoUpdatePlaceholder then compendium.search.acoUpdatePlaceholder() end
     if listKind ~= "dungeon" then compendium.editDungeonVisibility = nil end
     for kind, tab in pairs(compendium.kindTabs) do
         tab:SetShown(AzerothCompendium:IsKindTabShown(kind))
@@ -3913,7 +3915,8 @@ local function RefreshInstances()
         if inst == selectedInstance then found = true end
     end
 
-    if not found then
+    local keepSearched = searchText ~= "" and selectedInstance ~= nil and selectedInstance.type == listKind and IsInstanceVisible(selectedInstance)
+    if not found and not keepSearched then
         selectedInstance = list[1]
         selectedBoss = nil
     end
@@ -6472,6 +6475,480 @@ function AzerothCompendium:NavigateToCatalogItem(entry)
     return true
 end
 
+local SearchSuggest = {
+    limit = 10,
+    delay = 0.15,
+    rowHeight = 22,
+    batch = 250,
+    viewDelay = 0.3,
+    viewToken = 0,
+    kinds = {"dungeon", "raid", "pvp", "faction", "currencies", "sets"},
+    placeholders = {
+        ["dashboard"] = "LID_SEARCHALL",
+        ["dungeon"] = "LID_SEARCHPLACEHOLDER",
+        ["raid"] = "LID_SEARCHRAIDS",
+        ["pvp"] = "LID_SEARCHPVP",
+        ["faction"] = "LID_SEARCHFACTIONS",
+        ["currencies"] = "LID_SEARCHCURRENCIES",
+        ["sets"] = "LID_SEARCHSETS",
+        ["worldquestitems"] = "LID_SEARCHQUESTITEMS",
+        ["wishlist"] = "LID_SEARCHWISHLIST"
+    }
+}
+
+function SearchSuggest.Placeholder()
+    local key = SearchSuggest.placeholders[listKind]
+    if key == nil and type(SEARCH) == "string" then return SEARCH end
+    return AzerothCompendium:Trans(key or "LID_SEARCH")
+end
+
+function SearchSuggest.UpdatePlaceholder(force)
+    local box = compendium and compendium.search
+    if box == nil or not force and SearchSuggest.scope == listKind then return end
+    SearchSuggest.scope = listKind
+    SearchSuggest.Hide()
+    if box.Instructions then box.Instructions:SetText(SearchSuggest.Placeholder()) end
+    AzerothCompendium.Theme:UpdateFrame(box)
+end
+
+function SearchSuggest.Build()
+    local key = AzerothCompendium:GetFlavor() .. ":" .. tostring(AzerothCompendium:GetLanguage())
+    if SearchSuggest.key == key then return end
+    local instances, bosses, items, byID, seen, questInstances = {}, {}, {}, {}, {}, {}
+    local function AddItem(itemID, entry)
+        local seenKey = entry.kind .. ":" .. tostring(itemID)
+        if itemID == nil or seen[seenKey] or IsClassicEra() and AzerothCompendium:IsForeverItem(itemID) then return end
+        seen[seenKey] = true
+        entry.itemID = itemID
+        tinsert(items, entry)
+        byID[itemID] = byID[itemID] or {}
+        tinsert(byID[itemID], entry)
+    end
+
+    for _, kind in ipairs(SearchSuggest.kinds) do
+        local journal = kind == "dungeon" or kind == "raid"
+        for _, inst in ipairs(AzerothCompendium:GetInstances(kind)) do
+            if IsInstanceVisible(inst) then
+                local name = AzerothCompendium:GetInstanceName(inst) or ""
+                tinsert(instances, {kind = kind, inst = inst, name = name, lower = Lower(name)})
+                if journal then tinsert(questInstances, {kind, inst}) end
+                for _, boss in ipairs(inst.bosses or {}) do
+                    if journal and not boss.trash and not boss.all and not boss.recipes then
+                        local bossName = AzerothCompendium:GetBossName(boss) or ""
+                        tinsert(bosses, {kind = kind, inst = inst, boss = boss, name = bossName, lower = Lower(bossName), alt = boss.name and Lower(boss.name) or nil})
+                    end
+
+                    for _, loot in ipairs(boss.loot or {}) do
+                        AddItem(loot[1], {kind = kind, inst = inst, boss = boss})
+                    end
+                end
+            end
+        end
+    end
+
+    for _, item in ipairs(AzerothCompendium.WORLDQUESTITEMS or {}) do
+        if not IsClassicEra() or not item.forever then
+            local fallback = type(item.itemName) == "string" and item.itemName or nil
+            AddItem(item.itemID, {kind = "worldquestitems", worldItem = item, name = fallback, alt = fallback and Lower(fallback) or nil})
+        end
+    end
+
+    local rewards, quests, seenQuests = AzerothCompendium.QUESTREWARDS or {}, {}, {}
+    for _, info in ipairs(questInstances) do
+        for _, quest in ipairs(AzerothCompendium.QUESTS and AzerothCompendium.QUESTS[info[2].id] or {}) do
+            local questID, reward = quest[1], rewards[quest[1]]
+            if not seenQuests[questID] and AzerothCompendium:IsQuestForFlavor(questID) and not AzerothCompendium:IsPlaceholderQuest(questID) and AzerothCompendium:IsQuestSideVisible(quest[3]) then
+                seenQuests[questID] = true
+                local name = AzerothCompendium:GetQuestName(quest)
+                tinsert(quests, {kind = info[1], inst = info[2], questID = questID, quest = true, name = name, lower = Lower(name), alt = quest[4] and Lower(quest[4]) or nil})
+                for _, list in ipairs(reward and {reward.items or {}, reward.choices or {}} or {}) do
+                    for _, item in ipairs(list) do
+                        AddItem(item[1], {kind = info[1], inst = info[2], questID = questID})
+                    end
+                end
+            end
+        end
+    end
+
+    SearchSuggest.key, SearchSuggest.instances, SearchSuggest.bosses, SearchSuggest.quests, SearchSuggest.items, SearchSuggest.byID = key, instances, bosses, quests, items, byID
+    SearchSuggest.loadIndex = 1
+    SearchSuggest.LoadNames()
+end
+
+function SearchSuggest.ResumeNames()
+    if SearchSuggest.loading or not SearchSuggest.namesIncomplete then return end
+    SearchSuggest.namesIncomplete = false
+    SearchSuggest.loadIndex = 1
+    SearchSuggest.LoadNames()
+end
+
+function SearchSuggest.Refresh()
+    local box = compendium and compendium.search
+    if box == nil or not box:HasFocus() or strlen(strtrim(box:GetText() or "")) < 2 then return end
+    SearchSuggest.Schedule()
+end
+
+function SearchSuggest.ItemReceived(itemID)
+    local entries = SearchSuggest.byID and SearchSuggest.byID[itemID]
+    if entries == nil or entries[1].lower ~= nil then return end
+    local name = AzerothCompendium:GetCachedItemNameLower(itemID)
+    if name == nil then return end
+    for _, entry in ipairs(entries) do
+        entry.lower = name
+    end
+
+    SearchSuggest.Refresh()
+end
+
+function SearchSuggest.LoadNames()
+    if SearchSuggest.loading then return end
+    local items, index = SearchSuggest.items, SearchSuggest.loadIndex
+    if items == nil or index == nil then return end
+    local last = min(#items, index + SearchSuggest.batch - 1)
+    for position = index, last do
+        local entry = items[position]
+        if entry.lower == nil then
+            entry.lower = AzerothCompendium:GetCachedItemNameLower(entry.itemID)
+            if entry.lower == nil then SearchSuggest.loadMissing = true end
+        end
+    end
+
+    if last < #items then
+        SearchSuggest.loading = true
+        SearchSuggest.loadIndex = last + 1
+        AzerothCompendium:After(0, SearchSuggest.ContinueNames, "AzerothCompendium:SearchSuggestNames")
+        return
+    end
+
+    SearchSuggest.namesIncomplete = SearchSuggest.loadMissing == true
+    SearchSuggest.loadMissing, SearchSuggest.loadIndex = false, nil
+    SearchSuggest.Refresh()
+end
+
+function SearchSuggest.ContinueNames()
+    SearchSuggest.loading = false
+    SearchSuggest.LoadNames()
+end
+
+function SearchSuggest.ScheduleView()
+    SearchSuggest.viewToken = SearchSuggest.viewToken + 1
+    SearchSuggest.viewPending = true
+    local token = SearchSuggest.viewToken
+    AzerothCompendium:After(SearchSuggest.viewDelay, function()
+        if token == SearchSuggest.viewToken then SearchSuggest.FlushView() end
+    end, "AzerothCompendium:SearchView")
+end
+
+function SearchSuggest.CancelView()
+    SearchSuggest.viewToken = SearchSuggest.viewToken + 1
+    SearchSuggest.viewPending = false
+end
+
+function SearchSuggest.FlushView()
+    if not SearchSuggest.viewPending then return end
+    SearchSuggest.viewPending = false
+    RefreshCurrentView()
+    SaveNavigationState()
+end
+
+function SearchSuggest.Hide()
+    SearchSuggest.results, SearchSuggest.selected = nil, nil
+    if SearchSuggest.popup then SearchSuggest.popup:Hide() end
+end
+
+function SearchSuggest.Schedule(delay)
+    if SearchSuggest.pending then return end
+    SearchSuggest.pending = true
+    AzerothCompendium:After(delay or SearchSuggest.delay, SearchSuggest.Run, "AzerothCompendium:SearchSuggest")
+end
+
+function SearchSuggest.Run()
+    SearchSuggest.pending = false
+    local box = compendium and compendium.search
+    if box == nil or not box:IsVisible() then return SearchSuggest.Hide() end
+    local query = Lower(strtrim(box:GetText() or ""))
+    if strlen(query) < 2 or SearchSuggest.placeholders[listKind] == nil then return SearchSuggest.Hide() end
+    SearchSuggest.Build()
+    local scope, wishlist, shownItems = listKind, nil, {}
+    if scope == "wishlist" then
+        wishlist = {}
+        for itemID in pairs(AzerothCompendium:GetWishlist()) do
+            if tonumber(itemID) then wishlist[tonumber(itemID)] = true end
+        end
+    end
+
+    local limit, first, rest, total = SearchSuggest.limit, {}, {}, 0
+    local function Add(entry, text, alt)
+        if wishlist then
+            if entry.itemID == nil or not wishlist[entry.itemID] then return end
+        elseif scope ~= "dashboard" and entry.kind ~= scope then
+            return
+        end
+
+        local pos = text and strfind(text, query, 1, true) or alt and strfind(alt, query, 1, true)
+        if pos == nil then return end
+        if entry.itemID then
+            if shownItems[entry.itemID] or not IsItemVisible(entry.itemID) then return end
+            shownItems[entry.itemID] = true
+        end
+
+        total = total + 1
+        local list = pos == 1 and first or rest
+        if #list < limit then tinsert(list, entry) end
+    end
+
+    for _, entry in ipairs(SearchSuggest.instances) do Add(entry, entry.lower) end
+    for _, entry in ipairs(SearchSuggest.bosses) do Add(entry, entry.lower, entry.alt) end
+    for _, entry in ipairs(SearchSuggest.quests) do Add(entry, entry.lower, entry.alt) end
+    local queryID = tonumber(query)
+    for _, entry in ipairs(SearchSuggest.items) do
+        if queryID ~= nil and entry.itemID == queryID then
+            Add(entry, query)
+        else
+            Add(entry, entry.lower, entry.alt)
+        end
+    end
+
+    for _, entry in ipairs(rest) do
+        if #first >= limit then break end
+        tinsert(first, entry)
+    end
+
+    if #first == 0 then return SearchSuggest.Hide() end
+    SearchSuggest.results = first
+    SearchSuggest.selected = total == 1 and 1 or nil
+    SearchSuggest.Show()
+end
+
+function SearchSuggest.UpdateSelection()
+    local popup = SearchSuggest.popup
+    if popup == nil then return end
+    for index, row in ipairs(popup.rows) do
+        row.selected:SetShown(index == SearchSuggest.selected)
+    end
+end
+
+function SearchSuggest.GetRow(popup, index)
+    if popup.rows[index] then return popup.rows[index] end
+    local height = SearchSuggest.rowHeight
+    local row = CreateFrame("Button", nil, popup)
+    row:SetHeight(height)
+    row:SetPoint("TOPLEFT", popup, "TOPLEFT", 4, -4 - (index - 1) * height)
+    row:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -4, -4 - (index - 1) * height)
+    row.selected = row:CreateTexture(nil, "BACKGROUND")
+    row.selected:SetAllPoints(row)
+    row.selected:SetColorTexture(1, 0.82, 0, 0.18)
+    row.selected:Hide()
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(18, 18)
+    row.icon:SetPoint("LEFT", row, "LEFT", 3, 0)
+    row.sub = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.sub:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    row.sub:SetWidth(150)
+    row.sub:SetJustifyH("RIGHT")
+    row.sub:SetWordWrap(false)
+    row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+    row.text:SetPoint("RIGHT", row.sub, "LEFT", -8, 0)
+    row.text:SetJustifyH("LEFT")
+    row.text:SetWordWrap(false)
+    row:SetScript("OnClick", function(sel) SearchSuggest.Open(sel.entry) end)
+    row:SetScript("OnEnter", function(sel)
+        if sel.entry == nil or sel.entry.itemID == nil then return end
+        GameTooltip:SetOwner(sel, "ANCHOR_LEFT")
+        GameTooltip:SetItemByID(sel.entry.itemID)
+        GameTooltip:Show()
+    end)
+
+    row:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+    popup.rows[index] = row
+    return row
+end
+
+function SearchSuggest.Create()
+    if SearchSuggest.popup then return SearchSuggest.popup end
+    local box = compendium.search
+    local popup = CreateFrame("Frame", nil, compendium)
+    popup:SetFrameStrata("DIALOG")
+    popup:SetFrameLevel(compendium:GetFrameLevel() + 60)
+    popup:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -2)
+    popup:SetClampedToScreen(true)
+    popup:EnableMouse(true)
+    popup.background = popup:CreateTexture(nil, "BACKGROUND")
+    popup.background:SetAllPoints(popup)
+    popup.background:SetColorTexture(0.04, 0.04, 0.05, 0.97)
+    popup.rows = {}
+    popup.closeOwner = box
+    popup:Hide()
+    compendium.autoClosePopups = compendium.autoClosePopups or {}
+    tinsert(compendium.autoClosePopups, popup)
+    box:HookScript("OnHide", SearchSuggest.Hide)
+    SearchSuggest.popup = popup
+    return popup
+end
+
+function SearchSuggest.Show()
+    local popup = SearchSuggest.Create()
+    local results = SearchSuggest.results
+    for index, entry in ipairs(results) do
+        local row = SearchSuggest.GetRow(popup, index)
+        row.entry = entry
+        if entry.itemID then
+            local name, _, quality = AzerothCompendium:GetItemInfo(entry.itemID)
+            local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+            row.icon:SetTexture(select(5, AzerothCompendium:GetItemInfoInstant(entry.itemID)) or 134400)
+            row.text:SetText(name or entry.name or ("#" .. entry.itemID))
+            row.text:SetTextColor(color and color.r or 1, color and color.g or 1, color and color.b or 1)
+            if entry.worldItem then
+                row.sub:SetText(type(entry.worldItem.source) == "string" and entry.worldItem.source or AzerothCompendium:Trans("LID_WORLDQUESTITEMS"))
+            else
+                local source = entry.questID and AzerothCompendium:GetQuestNameByID(entry.questID) or AzerothCompendium:GetBossName(entry.boss)
+                row.sub:SetText(AzerothCompendium:GetInstanceName(entry.inst) .. " - " .. source)
+            end
+        elseif entry.quest or entry.boss then
+            row.icon:SetTexture(entry.quest and "Interface\\GossipFrame\\AvailableQuestIcon" or "Interface\\TargetingFrame\\UI-TargetingFrame-Skull")
+            row.text:SetText(entry.name)
+            row.text:SetTextColor(1, 1, 1)
+            row.sub:SetText(AzerothCompendium:GetInstanceName(entry.inst))
+        else
+            local inst = entry.inst
+            row.icon:SetTexture(AzerothCompendium:GetKindTabIcon(entry.kind))
+            row.text:SetText(entry.name)
+            row.text:SetTextColor(1, 0.82, 0)
+            row.sub:SetText(inst.minLevel and inst.maxLevel and format("%d-%d", inst.minLevel, inst.maxLevel) or "")
+        end
+
+        row:Show()
+    end
+
+    for index = #results + 1, #popup.rows do
+        popup.rows[index]:Hide()
+        popup.rows[index].entry = nil
+    end
+
+    popup:SetSize(max(360, compendium.search:GetWidth()), #results * SearchSuggest.rowHeight + 8)
+    SearchSuggest.UpdateSelection()
+    popup:Show()
+end
+
+function SearchSuggest.Move(step)
+    local results = SearchSuggest.results
+    if results == nil or SearchSuggest.popup == nil or not SearchSuggest.popup:IsShown() then return end
+    SearchSuggest.selected = ((SearchSuggest.selected or (step > 0 and 0 or 1)) + step - 1) % #results + 1
+    SearchSuggest.UpdateSelection()
+end
+
+function SearchSuggest.ScrollTo(entry)
+    if entry.worldItem then
+        local scroller = compendium.worldQuestItems
+        if listKind ~= "worldquestitems" or scroller == nil or not scroller:IsShown() then return end
+        for index, item in ipairs(scroller.data or {}) do
+            if (item.itemID or item[1]) == entry.itemID then scroller:ScrollToIndex(index) break end
+        end
+        return
+    end
+
+    if selectedInstance ~= entry.inst then return end
+    if entry.questID then
+        if middleKind == "quests" and compendium.questTree and compendium.questTree.FocusQuest then compendium.questTree:FocusQuest(entry.questID) end
+        return
+    end
+
+    if entry.boss then
+        for index, boss in ipairs(compendium.bosses.data or {}) do
+            if boss == entry.boss then compendium.bosses:ScrollToIndex(index) break end
+        end
+    end
+
+    if entry.itemID and compendium.loot:IsShown() then
+        for index, item in ipairs(compendium.loot.data or {}) do
+            if (item.itemID or item[1]) == entry.itemID then compendium.loot:ScrollToIndex(index) break end
+        end
+    end
+end
+
+function SearchSuggest.OpenInstance(entry)
+    local inst, kind, boss = entry.inst, entry.kind, entry.boss
+    local journal = kind == "dungeon" or kind == "raid"
+    AzerothCompendium:HideGameTooltip()
+    compendium.overviewActive = false
+    listKind, selectedInstance, selectedBoss, mapLevel = kind, inst, boss, 1
+    middleKind = entry.questID and "quests" or (boss or not journal) and "bosses" or "map"
+    if boss then
+        detailKind, mapInstance = "loot", inst
+        if journal then mapLevel = MapPins.GetBossLevel(boss) or 1 end
+        if entry.itemID then AzerothCompendium:SelectDifficultyForItem(boss, entry.itemID) end
+    end
+
+    if entry.questID or entry.itemID then
+        AzerothCompendium:SetConfig("CLASSFILTER", false)
+        compendium.classFilter:SetChecked(false)
+    end
+
+    ACOTABPC = ACOTABPC or {}
+    if kind == "dungeon" then ACOTABPC.ONLYRELEVANT, ACOTABPC.HIDENEWFOREVER, ACOTABPC.HIDECOMPLETED = false, false, false end
+    if journal then
+        if not AzerothCompendium:IsMaxLevelInstance(inst) then ACOTABPC.ONLYMAXLEVEL = false end
+        local continent = AzerothCompendium:GetSelectedContinent()
+        if continent ~= nil and AzerothCompendium:GetInstanceContinent(inst) ~= continent then AzerothCompendium:SetSelectedContinent(nil) end
+    end
+end
+
+function SearchSuggest.Open(entry)
+    if entry == nil then return end
+    SearchSuggest.Hide()
+    compendium.search:ClearFocus()
+    if entry.worldItem then
+        AzerothCompendium:HideGameTooltip()
+        compendium.overviewActive = false
+        listKind = "worldquestitems"
+    else
+        SearchSuggest.OpenInstance(entry)
+    end
+
+    searchText = ""
+    UpdateKindTabs()
+    compendium.search:SetText("")
+    RefreshCurrentView()
+    SaveNavigationState()
+    SearchSuggest.ScrollTo(entry)
+    AzerothCompendium:After(0, function() SearchSuggest.ScrollTo(entry) end, "AzerothCompendium:SearchSuggestScroll")
+    SearchSuggest.CancelView()
+end
+
+function SearchSuggest.OpenSelected()
+    if SearchSuggest.pending then SearchSuggest.Run() end
+    local results = SearchSuggest.results
+    if results == nil or SearchSuggest.selected == nil or not SearchSuggest.popup:IsShown() then return false end
+    SearchSuggest.Open(results[SearchSuggest.selected])
+    return true
+end
+
+function SearchSuggest.Attach(box)
+    box:HookScript("OnTextChanged", function(sel, userInput)
+        if userInput and strlen(strtrim(sel:GetText() or "")) >= 2 then
+            SearchSuggest.Schedule()
+        else
+            SearchSuggest.Hide()
+        end
+    end)
+
+    box:HookScript("OnEditFocusGained", function(sel)
+        SearchSuggest.Build()
+        SearchSuggest.ResumeNames()
+        if strlen(strtrim(sel:GetText() or "")) >= 2 then SearchSuggest.Schedule() end
+    end)
+
+    box:HookScript("OnArrowPressed", function(_, key)
+        if key == "DOWN" then
+            SearchSuggest.Move(1)
+        elseif key == "UP" then
+            SearchSuggest.Move(-1)
+        end
+    end)
+end
+
 function AzerothCompendium:RefreshWishlist()
     if compendium == nil or not compendium:IsShown() or listKind ~= "wishlist" then return end
     RefreshWishlistView()
@@ -7550,7 +8027,12 @@ local function CreateJournal()
     local search = CreateTemplated("EditBox", "AzerothCompendiumSearchBox", compendium, {"InputBoxTemplate", "SearchBoxTemplate"})
     search:SetWidth(180)
     search.acoSearch = true
-    search.acoPlaceholder = function() return AzerothCompendium:Trans("LID_SEARCH") end
+    search.acoPlaceholderFocus = true
+    search.acoPlaceholder = SearchSuggest.Placeholder
+    search.acoUpdatePlaceholder = SearchSuggest.UpdatePlaceholder
+    if search.Instructions then search.Instructions:SetText(search.acoPlaceholder()) end
+    AzerothCompendium:OnLanguage(function() SearchSuggest.UpdatePlaceholder(true) end)
+
     AzerothCompendium:AddLayout(search, function(modern)
         local layout = modern and AzerothCompendium.ContentLayoutModern or AzerothCompendium.ContentLayout
         search:ClearAllPoints()
@@ -7562,11 +8044,13 @@ local function CreateJournal()
     search:SetAutoFocus(false)
     search:SetText(savedSearchText)
     search.acoQuery = Lower(strtrim(savedSearchText or ""))
-    search:SetScript("OnTextChanged", function(sel)
+    search:SetScript("OnTextChanged", function(sel, userInput)
         local query = Lower(strtrim(sel:GetText() or ""))
         if query == sel.acoQuery and query == searchText then return end
         sel.acoQuery = query
         searchText = query
+        if userInput then return SearchSuggest.ScheduleView() end
+        SearchSuggest.CancelView()
         RefreshCurrentView()
         SaveNavigationState()
     end)
@@ -7577,6 +8061,8 @@ local function CreateJournal()
     end)
 
     search:SetScript("OnEnterPressed", function(sel)
+        if SearchSuggest.OpenSelected() then return end
+        SearchSuggest.FlushView()
         local hadText = (sel:GetText() or "") ~= ""
         if hadText then
             if listKind == "dashboard" and compendium.dashboard and compendium.dashboard.grid and compendium.dashboard.grid.data then
@@ -7608,6 +8094,7 @@ local function CreateJournal()
     end)
 
     compendium.search = search
+    SearchSuggest.Attach(search)
     local searchLabel = compendium:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     searchLabel:SetPoint("RIGHT", search, "LEFT", -6, 0)
     searchLabel:SetText(AzerothCompendium:Trans("LID_SEARCH"))
@@ -9837,6 +10324,7 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
 
     if event == "GET_ITEM_INFO_RECEIVED" then
         AzerothCompendium.ItemBrowser:ItemInfoReceived(itemID, success)
+        SearchSuggest.ItemReceived(itemID)
         local classChanged = AzerothCompendium.ItemClassPending[itemID]
         local junkPending = AzerothCompendium.ItemJunkPending[itemID]
         AzerothCompendium.ItemClassPending[itemID] = nil
