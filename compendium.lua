@@ -2943,6 +2943,18 @@ function MapPins.Style(pin)
 
     ApplyIcon(pin.icon, icon)
     ApplyIcon(pin.highlight, icon)
+    local pairLabel = pin.kind == "level" and pin.entry ~= nil and AzerothCompendium.GetInstanceLevelPairLabel ~= nil and AzerothCompendium:GetInstanceLevelPairLabel(pin.entry[2], pin.entry[3]) or nil
+    if pairLabel == nil then return end
+    pin.levelRing:SetColorTexture(0.95, 0.78, 0.3, 1)
+    pin.levelSkull:Hide()
+    pin.levelText:ClearAllPoints()
+    pin.levelText:SetPoint("TOPLEFT", pin.levelBadge, "TOPLEFT", 1, 0)
+    pin.levelText:SetPoint("BOTTOMRIGHT", pin.levelBadge, "BOTTOMRIGHT", 1, 0)
+    pin.levelText:SetText(pairLabel)
+    pin.levelText:SetTextColor(1, 0.92, 0.6)
+    pin.levelText:Show()
+    pin.levelBadge:SetSize(pin.levelBadgeBase, pin.levelBadgeBase)
+    pin.levelBadge:Show()
 end
 
 MapPins.extraKinds = {queststart = true, questend = true, marker = true}
@@ -3360,7 +3372,9 @@ function MapPins.OnEnter(pin)
     elseif pin.kind == "item" then
         GameTooltip:SetItemByID(pin.entry[4])
     elseif pin.kind == "level" then
-        GameTooltip:SetText(GetMapLevelLabel(GetInstanceMaps() or {}, pin.level))
+        local levelLabel = GetMapLevelLabel(GetInstanceMaps() or {}, pin.level) or ""
+        local pairLabel = pin.entry ~= nil and AzerothCompendium.GetInstanceLevelPairLabel ~= nil and AzerothCompendium:GetInstanceLevelPairLabel(pin.entry[2], pin.entry[3]) or nil
+        GameTooltip:SetText(pairLabel ~= nil and pairLabel .. ": " .. levelLabel or levelLabel)
         GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPPINLEVELHINT"), 0.6, 0.6, 0.6)
     else
         GameTooltip:SetText(AzerothCompendium:Trans("LID_ENTRANCE"))

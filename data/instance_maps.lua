@@ -29,6 +29,7 @@ AddMaps(16919, {{3065, nil, nil, nil, "Santiago Reyes - Atlas de Azeroth: Foreve
 AddMaps(900001, {{900001, "The Drowned City", nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900001_2", "Atal'Byzal", nil, 900001002, "Santiago Reyes - Atlas de Azeroth: Forever"}})
 AddMaps(900002, {{900002, nil, nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}})
 AddMaps(900003, {{900003, "Main Unit", nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900003_2", "Maximum Security Unit", nil, 900003002, "Santiago Reyes - Atlas de Azeroth: Forever"}})
+AddMaps(900004, {{900004, "Blackmaw Grove", nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_2", "Festering Grotto", nil, 900004002, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_3", "Depths of the Fallen Grove", nil, 900004003, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_4", "Depths of the Elders", nil, 900004004, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_5", "Depths of the Burrow", nil, 900004005, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_6", "Depths of Forbidden Magic", nil, 900004006, "Santiago Reyes - Atlas de Azeroth: Forever"}})
 AddMaps(900005, {{900005, nil, nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}})
 AddMaps(389, {{213}})
 AddMaps(36, {{291, "The Deadmines"}, {292, "Ironclad Cove"}})
