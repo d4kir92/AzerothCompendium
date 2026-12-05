@@ -3654,13 +3654,13 @@ function AzerothCompendium:PreloadItems()
 
     local function Step()
         local scanned = Scan(1)
-        local last = math.min(index + 99, #queue)
+        local last = math.min(index + 19, #queue)
         for i = index, last do
             request(queue[i])
         end
 
         index = last + 1
-        if not scanned or index <= #queue then AzerothCompendium:After(0.15, Step, "AzerothCompendium:PreloadItems") end
+        if not scanned or index <= #queue then AzerothCompendium:After(0.25, Step, "AzerothCompendium:PreloadItems") end
     end
 
     AzerothCompendium:After(0, Step, "AzerothCompendium:PreloadItems")

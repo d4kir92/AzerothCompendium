@@ -168,9 +168,12 @@ function Stars:Update(button, entry)
 end
 
 function Stars:Track(button)
-    if type(button) ~= "table" or self.buttons[button] or not AC:IsWishlistEnabled() then return end
-    if not self:CanAccess(button) or button.AttachTexture or not button.GetName or not button.CreateTexture then return end
+    if type(button) ~= "table" or self.buttons[button] or self.ignored[button] or not AC:IsWishlistEnabled() then return end
     if self.baganatorRegistered and button.BGR then return end
+    if not self:CanAccess(button) or button.AttachTexture or not button.GetName or not button.CreateTexture then
+        self.ignored[button] = true
+        return
+    end
     local name = button:GetName()
     local icon
     for i = 1, 4 do
@@ -185,7 +188,10 @@ function Stars:Track(button)
             break
         end
     end
-    if not icon then return end
+    if not icon then
+        self.ignored[button] = true
+        return
+    end
     self.buttons[button] = {icon = icon}
     self.pending[button] = true
     self:Wake()
@@ -275,6 +281,7 @@ end
 Stars.containerFrames = {"ContainerFrameCombinedBags", "BankFrame", "BankSlotsFrame", "BankPanel", "ReagentBankFrame"}
 Stars.pending = setmetatable({}, {__mode = "k"})
 Stars.showHooked = setmetatable({}, {__mode = "k"})
+Stars.ignored = setmetatable({}, {__mode = "k"})
 Stars.fallbackInterval = 30
 Stars.containerEvents = {BAG_UPDATE_DELAYED = true, BANKFRAME_OPENED = true, PLAYERBANKSLOTS_CHANGED = true}
 Stars.itemEvents = {"PLAYER_EQUIPMENT_CHANGED", "MERCHANT_SHOW", "MERCHANT_UPDATE", "LOOT_OPENED", "LOOT_SLOT_CHANGED", "START_LOOT_ROLL", "TRADE_PLAYER_ITEM_CHANGED", "TRADE_TARGET_ITEM_CHANGED", "INSPECT_READY", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "PLAYER_REGEN_ENABLED"}
@@ -341,7 +348,8 @@ if C_Timer and C_Timer.NewTicker then
         Stars:Wake()
     end))
 end
-local function OnItemButtonTexture(button)
+local function OnItemButtonTexture(button, texture)
+    if Stars.ignored[button] then return end
     if not Stars.hasVisibleStars then
         if type(ACOTAB) == "table" and ACOTAB["SHOWTAB_WISHLIST"] == false then return end
         local list = type(ACOTABPC) == "table" and ACOTABPC["WISHLIST"]
@@ -354,10 +362,14 @@ local function OnItemButtonTexture(button)
     if type(button) == "string" then button = _G[button] end
     if type(button) ~= "table" then return end
     if Stars.baganatorRegistered and button.BGR then return end
-    if Stars.buttons[button] then
+    local entry = Stars.buttons[button]
+    if entry then
+        if issecretvalue and issecretvalue(texture) then texture = nil end
+        if texture ~= nil and entry.texture == texture then return end
+        entry.texture = texture
         Stars.pending[button] = true
         Stars:Wake()
-    else
+    elseif not Stars.ignored[button] then
         pcall(Stars.Track, Stars, button)
     end
 end

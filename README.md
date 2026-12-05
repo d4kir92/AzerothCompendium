@@ -42,10 +42,7 @@ tracker, plus PvP, reputation, and set rewards.
 *   Show only the current wing of split instances such as Scarlet Monastery, Dire Maul, and Stratholme.
 *   Show instance entrances, meeting stones, and dungeon quest pins on the world map.
 *   Open the dungeon map on the world map, switch floors, and right-click to return to the zone map.
-*   Use the movable **Dungeon Map Widget** with a floor dropdown, a group list, separate pin size
-    sliders, and a follow-player button.
-*   See your own position inside dungeons and share it with group members who also use AzerothCompendium,
-    MapUtils, or GuildHelper.
+*   Use the movable **Dungeon Map Widget** with a floor dropdown and separate pin size sliders.
 
 ### Dungeon tracker
 
