@@ -3652,15 +3652,42 @@ function AzerothCompendium:PreloadItems()
         return true
     end
 
+    local priority, priorityIndex, running = {}, 1, true
     local function Step()
         local scanned = Scan(1)
-        local last = math.min(index + 19, #queue)
+        local budget = 20
+        while budget > 0 and priorityIndex <= #priority do
+            local id = priority[priorityIndex]
+            priorityIndex = priorityIndex + 1
+            if not isCached or not isCached(id) then
+                request(id)
+                budget = budget - 1
+            end
+        end
+
+        if priorityIndex > #priority then
+            wipe(priority)
+            priorityIndex = 1
+        end
+
+        local last = math.min(index + budget - 1, #queue)
         for i = index, last do
             request(queue[i])
         end
 
-        index = last + 1
-        if not scanned or index <= #queue then AzerothCompendium:After(0.25, Step, "AzerothCompendium:PreloadItems") end
+        index = math.max(index, last + 1)
+        running = not scanned or index <= #queue or priorityIndex <= #priority
+        if running then AzerothCompendium:After(0.25, Step, "AzerothCompendium:PreloadItems") end
+    end
+
+    function AzerothCompendium:PreloadFirst(ids)
+        for _, id in ipairs(ids) do
+            priority[#priority + 1] = id
+        end
+
+        if running or #priority == 0 then return end
+        running = true
+        AzerothCompendium:After(0, Step, "AzerothCompendium:PreloadItems")
     end
 
     AzerothCompendium:After(0, Step, "AzerothCompendium:PreloadItems")

@@ -6482,6 +6482,7 @@ local SearchSuggest = {
     batch = 250,
     viewDelay = 0.3,
     viewToken = 0,
+    requested = {},
     kinds = {"dungeon", "raid", "pvp", "faction", "currencies", "sets"},
     placeholders = {
         ["dashboard"] = "LID_SEARCHALL",
@@ -6622,7 +6623,34 @@ function SearchSuggest.LoadNames()
 
     SearchSuggest.namesIncomplete = SearchSuggest.loadMissing == true
     SearchSuggest.loadMissing, SearchSuggest.loadIndex = false, nil
+    if SearchSuggest.namesIncomplete then SearchSuggest.RequestScope() end
     SearchSuggest.Refresh()
+end
+
+function SearchSuggest.RequestScope()
+    if AzerothCompendium.PreloadFirst == nil or SearchSuggest.placeholders[listKind] == nil then return end
+    local wishlist = listKind == "wishlist" and AzerothCompendium:GetWishlist() or nil
+    local requested, first, rest = SearchSuggest.requested, {}, {}
+    for _, entry in ipairs(SearchSuggest.items) do
+        local itemID = entry.itemID
+        local inScope
+        if wishlist then
+            inScope = wishlist[itemID] ~= nil or wishlist[tostring(itemID)] ~= nil
+        else
+            inScope = listKind == "dashboard" or entry.kind == listKind
+        end
+
+        if entry.lower == nil and inScope and not requested[itemID] then
+            requested[itemID] = true
+            tinsert((entry.questID or entry.worldItem) and first or rest, itemID)
+        end
+    end
+
+    for _, itemID in ipairs(rest) do
+        tinsert(first, itemID)
+    end
+
+    AzerothCompendium:PreloadFirst(first)
 end
 
 function SearchSuggest.ContinueNames()
