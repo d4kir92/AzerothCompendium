@@ -3066,6 +3066,39 @@ function MapPins.GetQuestOptions()
     return options
 end
 
+MapPins.patrolPins = {}
+MapPins.patrolItems = {}
+
+function MapPins.StepPatrols(view)
+    local list = MapPins.patrolPins
+    if view == nil or not view:IsVisible() or #list == 0 then
+        if MapPins.patrolTicker ~= nil then MapPins.patrolTicker:Hide() end
+        return
+    end
+    local w = view.art:GetWidth() or 0
+    local h = view.art:GetHeight() or 0
+    if w <= 0 or h <= 0 or AzerothCompendium.EvalInstancePatrol == nil then return end
+    local now = GetTime()
+    for i = 1, #list do
+        local pin = list[i]
+        local entry = pin.entry
+        if pin:IsShown() and entry ~= nil and type(entry.path) == "table" and not pin:IsMouseOver() then
+            local px, py = AzerothCompendium:EvalInstancePatrol(entry.path, entry.loop, entry.speed, now)
+            if px ~= nil then
+                local scale = pin._acScale or 1
+                local ax = w * px / scale
+                local ay = -h * py / scale
+                if pin._acAx == nil or abs(ax - pin._acAx) > 0.15 or abs(ay - pin._acAy) > 0.15 then
+                    pin._acAx = ax
+                    pin._acAy = ay
+                    pin:ClearAllPoints()
+                    pin:SetPoint("CENTER", view.art, "TOPLEFT", ax, ay)
+                end
+            end
+        end
+    end
+end
+
 function MapPins.Layout(view)
     local w = view.art:GetWidth()
     local h = view.art:GetHeight()
@@ -3074,14 +3107,75 @@ function MapPins.Layout(view)
     local baseH = view.baseHeight or (h / zoom)
     local artScale = AzerothCompendium.GetInstancePinArtScale ~= nil and AzerothCompendium:GetInstancePinArtScale(baseW, baseH) or 1
     local bossScale = MapPins.bossScale.base * MapPins.GetBossScale()
+    wipe(MapPins.patrolPins)
+    wipe(MapPins.patrolItems)
+    local now = GetTime()
     for _, pin in ipairs(MapPins.pool) do
         if pin:IsShown() then
+            local entry = pin.entry
+            local isBoss = pin.kind == "boss" and entry ~= nil
+            local hasPath = isBoss and type(entry.path) == "table" and #entry.path >= 2
+            local isSel = MapPins.debug and MapPins.selected ~= nil and MapPins.selected == entry
+            local killed = isBoss and AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(entry[4]) == true
+            local animate = hasPath and not killed and not (isSel and not MapPins.patrolPreview) and AzerothCompendium.EvalInstancePatrol ~= nil
+            local px, py = pin.x, pin.y
+            if animate then
+                local ex, ey = AzerothCompendium:EvalInstancePatrol(entry.path, entry.loop, entry.speed, now)
+                if ex ~= nil then px, py = ex, ey end
+            end
             local scale = (pin.kind == "boss" and bossScale or 1) * artScale
             if scale <= 0 then scale = 1 end
+            pin._acScale = scale
             pin:SetScale(scale)
+            local ax = w * px / scale
+            local ay = -h * py / scale
+            pin._acAx = ax
+            pin._acAy = ay
             pin:ClearAllPoints()
-            pin:SetPoint("CENTER", view.art, "TOPLEFT", w * pin.x / scale, -h * pin.y / scale)
+            pin:SetPoint("CENTER", view.art, "TOPLEFT", ax, ay)
+            if animate then tinsert(MapPins.patrolPins, pin) end
+            if hasPath and (not killed or isSel) then
+                tinsert(MapPins.patrolItems, {
+                    ["path"] = entry.path,
+                    ["loop"] = entry.loop == true,
+                    ["selected"] = isSel,
+                    ["selectedPoint"] = isSel and MapPins.patrolPoint or nil,
+                    ["entry"] = entry,
+                })
+            elseif isSel and type(entry.path) == "table" and #entry.path == 1 then
+                tinsert(MapPins.patrolItems, {
+                    ["path"] = entry.path,
+                    ["loop"] = false,
+                    ["selected"] = true,
+                    ["selectedPoint"] = MapPins.patrolPoint,
+                    ["entry"] = entry,
+                })
+            end
         end
+    end
+
+    if #MapPins.patrolItems > 0 and AzerothCompendium.CreateInstancePatrolLayer ~= nil then
+        if MapPins.patrolLayer == nil then MapPins.patrolLayer = AzerothCompendium:CreateInstancePatrolLayer(view.viewport) end
+        MapPins.patrolLayer:Update(MapPins.patrolItems, view.art, nil, view.viewport:GetFrameLevel(), MapPins.OnPatrolPointClick)
+    elseif MapPins.patrolLayer ~= nil then
+        MapPins.patrolLayer:Hide()
+    end
+
+    if #MapPins.patrolPins > 0 then
+        if MapPins.patrolTicker == nil then
+            local ticker = CreateFrame("Frame", nil, view)
+            ticker.elapsed = 0
+            ticker:SetScript("OnUpdate", function(sel, elapsed)
+                sel.elapsed = sel.elapsed + elapsed
+                if sel.elapsed < 0.05 then return end
+                sel.elapsed = 0
+                MapPins.StepPatrols(view)
+            end)
+            MapPins.patrolTicker = ticker
+        end
+        MapPins.patrolTicker:Show()
+    elseif MapPins.patrolTicker ~= nil then
+        MapPins.patrolTicker:Hide()
     end
 end
 
@@ -4020,6 +4114,11 @@ function MapPins.OnClick(pin, mouse)
     if mouse == "RightButton" then
         if MapPins.debug then
             AzerothCompendium:HideGameTooltip()
+            if MapPins.selected ~= pin.entry then
+                MapPins.patrolPoint = nil
+                MapPins.patrolMode = false
+                MapPins.patrolPreview = false
+            end
             MapPins.selected = pin.entry
             MapPins.Update(compendium.mapView)
         end
@@ -8266,6 +8365,24 @@ local function CreateJournal()
 
     mapView.viewport:SetScript("OnMouseUp", function(_, button)
         mapView.viewport.StopDrag()
+        if button == "LeftButton" and MapPins.debug and IsShiftKeyDown() and MapPins.selected ~= nil and mapView.info ~= nil and MapPins.selected.art == mapView.info.id then
+            local left, top = mapView.art:GetLeft(), mapView.art:GetTop()
+            local w, h = mapView.art:GetWidth(), mapView.art:GetHeight()
+            local scale = mapView:GetEffectiveScale()
+            if left ~= nil and top ~= nil and w ~= nil and w > 0 and h ~= nil and h > 0 and scale ~= nil and scale > 0 then
+                local cx, cy = GetCursorPosition()
+                local u = (cx / scale - left) / w
+                local v = (top - cy / scale) / h
+                if u >= 0 and u <= 1 and v >= 0 and v <= 1 then
+                    if MapPins.selected[1] == "boss" and MapPins.patrolMode then
+                        MapPins.AddPatrolPoint(u, v)
+                    else
+                        MapPins.SetActivePos(MapPins.selected, u, v)
+                    end
+                    return
+                end
+            end
+        end
         if button == "RightButton" and AzerothCompendium:IsGroupedKind(listKind) and compendium.overviewButton then
             compendium.overviewFocus = selectedInstance
             compendium.overviewButton:Click()
@@ -9359,6 +9476,175 @@ function AzerothCompendium:RefreshCompendium()
 end
 
 MapPins.textKeys = {"hint", "label", "tip"}
+function MapPins.Round3(value)
+    return max(0, min(1, floor(value * 1000 + 0.5) / 1000))
+end
+
+function MapPins.ClonePath(path)
+    if type(path) ~= "table" or #path == 0 then return nil end
+    local copy = {}
+    for i = 1, #path do
+        local pt = path[i]
+        if type(pt) == "table" and tonumber(pt[1]) ~= nil and tonumber(pt[2]) ~= nil then
+            tinsert(copy, {MapPins.Round3(tonumber(pt[1])), MapPins.Round3(tonumber(pt[2]))})
+        end
+    end
+    if #copy == 0 then return nil end
+    return copy
+end
+
+function MapPins.SamePath(a, b)
+    local na = type(a) == "table" and #a or 0
+    local nb = type(b) == "table" and #b or 0
+    if na ~= nb then return false end
+    for i = 1, na do
+        if abs((a[i][1] or 0) - (b[i][1] or 0)) > 0.0005 or abs((a[i][2] or 0) - (b[i][2] or 0)) > 0.0005 then return false end
+    end
+    return true
+end
+
+function MapPins.FormatPatrol(path, loop, speed)
+    if type(path) ~= "table" or #path < 2 then return nil end
+    local pts = {}
+    for i = 1, #path do
+        tinsert(pts, format("{%.3f, %.3f}", path[i][1], path[i][2]))
+    end
+    local out = "path = {" .. table.concat(pts, ", ") .. "}"
+    if loop == true then out = out .. ", loop = true" end
+    if type(speed) == "number" and abs(speed - 0.035) > 0.0005 then out = out .. format(", speed = %.3f", speed) end
+    return out
+end
+
+function MapPins.GetActivePos(entry)
+    if entry[1] == "boss" and MapPins.patrolPoint ~= nil and type(entry.path) == "table" and entry.path[MapPins.patrolPoint] ~= nil then
+        return entry.path[MapPins.patrolPoint][1], entry.path[MapPins.patrolPoint][2]
+    end
+    return entry[2], entry[3]
+end
+
+function MapPins.SetActivePos(entry, x, y)
+    local rx, ry = MapPins.Round3(x), MapPins.Round3(y)
+    if entry[1] == "boss" and MapPins.patrolPoint ~= nil and type(entry.path) == "table" and entry.path[MapPins.patrolPoint] ~= nil then
+        entry.path[MapPins.patrolPoint][1] = rx
+        entry.path[MapPins.patrolPoint][2] = ry
+        if MapPins.patrolPoint == 1 then
+            MapPins.Edit(entry, entry.art, rx, ry)
+        else
+            MapPins.Edit(entry, entry.art, entry[2], entry[3])
+        end
+        return
+    end
+    if entry[1] == "boss" and type(entry.path) == "table" and entry.path[1] ~= nil then
+        entry.path[1][1] = rx
+        entry.path[1][2] = ry
+    end
+    MapPins.Edit(entry, entry.art, rx, ry)
+end
+
+function MapPins.AddPatrolPoint(u, v)
+    local entry = MapPins.selected
+    if entry == nil or entry[1] ~= "boss" then return end
+    if type(entry.path) ~= "table" or #entry.path == 0 then
+        entry.path = {{MapPins.Round3(entry[2]), MapPins.Round3(entry[3])}}
+    end
+    local last = entry.path[#entry.path]
+    local nx = u ~= nil and MapPins.Round3(u) or MapPins.Round3(min(0.98, last[1] + 0.04))
+    local ny = v ~= nil and MapPins.Round3(v) or MapPins.Round3(last[2])
+    tinsert(entry.path, {nx, ny})
+    MapPins.patrolPoint = #entry.path
+    MapPins.Edit(entry, entry.art, entry[2], entry[3])
+end
+
+function MapPins.RemovePatrolPoint(index)
+    local entry = MapPins.selected
+    if entry == nil or entry[1] ~= "boss" or type(entry.path) ~= "table" or #entry.path == 0 then return end
+    local idx = index or MapPins.patrolPoint or #entry.path
+    if idx < 1 or idx > #entry.path then return end
+    tremove(entry.path, idx)
+    if #entry.path == 0 then
+        entry.path = nil
+        MapPins.patrolPoint = nil
+        MapPins.Edit(entry, entry.art, entry[2], entry[3])
+    else
+        local nx, ny = entry[2], entry[3]
+        if idx == 1 then
+            nx, ny = entry.path[1][1], entry.path[1][2]
+        end
+        MapPins.patrolPoint = min(idx, #entry.path)
+        MapPins.Edit(entry, entry.art, nx, ny)
+    end
+end
+
+function MapPins.ClearPatrol()
+    local entry = MapPins.selected
+    if entry == nil or entry[1] ~= "boss" then return end
+    entry.path = nil
+    entry.loop = nil
+    entry.speed = nil
+    MapPins.patrolPoint = nil
+    MapPins.patrolMode = false
+    MapPins.patrolPreview = false
+    MapPins.Edit(entry, entry.art, entry[2], entry[3])
+end
+
+function MapPins.OnPatrolPointClick(index, button, entry)
+    if not MapPins.debug or entry == nil then return end
+    if MapPins.selected ~= entry then MapPins.selected = entry end
+    if button == "RightButton" then
+        MapPins.RemovePatrolPoint(index)
+        return
+    end
+    MapPins.patrolPoint = MapPins.patrolPoint == index and nil or index
+    MapPins.Update(compendium.mapView)
+end
+
+function MapPins.MakeReadOnly(box)
+    box:SetScript("OnTextChanged", function(sel, userInput)
+        if userInput and sel.roText ~= nil and sel:GetText() ~= sel.roText then
+            sel:SetText(sel.roText)
+            sel:ClearFocus()
+        end
+    end)
+    box:SetScript("OnKeyDown", function(sel, key)
+        if key == "C" and IsControlKeyDown() then
+            C_Timer.After(0, function() sel:ClearFocus() end)
+        end
+    end)
+end
+
+function MapPins.SetReadOnlyText(box, text)
+    box.roText = text
+    box:SetText(text)
+end
+
+function MapPins.ApplyPanelStyle(frame)
+    frame.bg = frame:CreateTexture(nil, "BACKGROUND")
+    frame.bg:SetAllPoints(frame)
+    frame.bg:SetColorTexture(0.06, 0.06, 0.08, 0.94)
+    local edges = {
+        {"TOPLEFT", "TOPRIGHT", 1, false},
+        {"BOTTOMLEFT", "BOTTOMRIGHT", 1, false},
+        {"TOPLEFT", "BOTTOMLEFT", 1, true},
+        {"TOPRIGHT", "BOTTOMRIGHT", 1, true},
+    }
+    for _, edge in ipairs(edges) do
+        local tex = frame:CreateTexture(nil, "BORDER")
+        tex:SetPoint(edge[1], frame, edge[1], 0, 0)
+        tex:SetPoint(edge[2], frame, edge[2], 0, 0)
+        if edge[4] then tex:SetWidth(edge[3]) else tex:SetHeight(edge[3]) end
+        tex:SetColorTexture(0.48, 0.41, 0.27, 0.9)
+    end
+    frame.headerBg = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    frame.headerBg:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+    frame.headerBg:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+    frame.headerBg:SetHeight(24)
+    frame.headerBg:SetColorTexture(0.11, 0.11, 0.14, 0.96)
+    frame.headerLine = frame:CreateTexture(nil, "BORDER")
+    frame.headerLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -25)
+    frame.headerLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -25)
+    frame.headerLine:SetHeight(1)
+    frame.headerLine:SetColorTexture(0.48, 0.41, 0.27, 0.65)
+end
 function MapPins.CopyTexts(source, target)
     for _, key in ipairs(MapPins.textKeys) do
         local value = source[key]
@@ -9484,6 +9770,12 @@ function MapPins.Insert(save)
     entry.orig = {save.art, save.x, save.y, save.arg, save.up == true}
     entry.added = true
     entry.save = save
+    entry.path = MapPins.ClonePath(save.path)
+    entry.loop = save.loop == true or nil
+    entry.speed = tonumber(save.speed)
+    entry.origPath = MapPins.ClonePath(save.path)
+    entry.origLoop = save.loop == true
+    entry.origSpeed = tonumber(save.speed)
     MapPins.CopyTexts(save, entry)
     entry.origText = {}
     MapPins.CopyTexts(save, entry.origText)
@@ -9506,6 +9798,9 @@ function MapPins.Init()
         for _, entry in ipairs(entries) do
             entry.art = art
             entry.orig = {art, entry[2], entry[3], entry[4], entry[5] == true}
+            entry.origPath = MapPins.ClonePath(entry.path)
+            entry.origLoop = entry.loop == true
+            entry.origSpeed = tonumber(entry.speed)
             entry.origText = {}
             MapPins.CopyTexts(entry, entry.origText)
             entry.parked = MapPins.IsParked(entry[2], entry[3])
@@ -9518,10 +9813,10 @@ function MapPins.Init()
         tinsert(fileEntries, entry)
     end
 
-    local function InFile(kind, art, x, y, arg, up, texts)
+    local function InFile(kind, art, x, y, arg, up, texts, path, loop, speed)
         for _, entry in ipairs(fileEntries) do
             local orig = entry.orig
-            if entry[1] == kind and orig[1] == art and orig[4] == arg and orig[5] == (up == true) and abs(orig[2] - x) <= 0.0005 and abs(orig[3] - y) <= 0.0005 and MapPins.SameTexts(entry.origText, texts or entry.origText) then return true end
+            if entry[1] == kind and orig[1] == art and orig[4] == arg and orig[5] == (up == true) and abs(orig[2] - x) <= 0.0005 and abs(orig[3] - y) <= 0.0005 and MapPins.SameTexts(entry.origText, texts or entry.origText) and MapPins.SamePath(entry.origPath, path) and (entry.origLoop == true) == (loop == true) and entry.origSpeed == speed then return true end
         end
 
         return false
@@ -9536,7 +9831,10 @@ function MapPins.Init()
         local edit = ACOTAB["MAPPINEDITS"][entry.key]
         if type(edit) == "table" then
             local stale = edit.ox == nil and edit.del == true or edit.ox ~= nil and (abs(edit.ox - entry.orig[2]) > 0.0005 or abs((edit.oy or 0) - entry.orig[3]) > 0.0005)
-            local applied = not edit.del and tonumber(edit[1]) and InFile(entry[1], edit[1], edit[2], edit[3], edit.arg == nil and entry[4] or edit.arg, edit.up, edit.text or entry.origText)
+            local editPath = edit.path == false and nil or (type(edit.path) == "table" and edit.path or entry.origPath)
+            local editLoop = edit.path == false and false or (edit.path ~= nil and edit.loop == true or entry.origLoop)
+            local editSpeed = edit.path == false and nil or (edit.path ~= nil and tonumber(edit.speed) or entry.origSpeed)
+            local applied = not edit.del and tonumber(edit[1]) and InFile(entry[1], edit[1], edit[2], edit[3], edit.arg == nil and entry[4] or edit.arg, edit.up, edit.text or entry.origText, editPath, editLoop, editSpeed)
             if stale or applied then
                 ACOTAB["MAPPINEDITS"][entry.key] = nil
                 edit = nil
@@ -9547,6 +9845,15 @@ function MapPins.Init()
             if edit.arg ~= nil then entry[4] = edit.arg end
             if edit.up ~= nil then entry[5] = edit.up == true or nil end
             if type(edit.text) == "table" then MapPins.CopyTexts(edit.text, entry) end
+            if edit.path == false then
+                entry.path = nil
+                entry.loop = nil
+                entry.speed = nil
+            elseif type(edit.path) == "table" then
+                entry.path = MapPins.ClonePath(edit.path)
+                entry.loop = edit.loop == true or nil
+                entry.speed = tonumber(edit.speed)
+            end
             entry.deleted = edit.del == true or nil
         end
     end
@@ -9567,7 +9874,7 @@ function MapPins.Init()
 
     for index = #ACOTAB["MAPPINADDS"], 1, -1 do
         local save = ACOTAB["MAPPINADDS"][index]
-        if type(save) ~= "table" or type(save.kind) ~= "string" or not tonumber(save.art) or not tonumber(save.x) or not tonumber(save.y) or InFile(save.kind, save.art, save.x, save.y, save.arg, save.up, save) then tremove(ACOTAB["MAPPINADDS"], index) end
+        if type(save) ~= "table" or type(save.kind) ~= "string" or not tonumber(save.art) or not tonumber(save.x) or not tonumber(save.y) or InFile(save.kind, save.art, save.x, save.y, save.arg, save.up, save, save.path, save.loop, tonumber(save.speed)) then tremove(ACOTAB["MAPPINADDS"], index) end
     end
 
     for _, save in ipairs(ACOTAB["MAPPINADDS"]) do
@@ -9579,6 +9886,7 @@ function MapPins.IsChanged(entry)
     if entry.added or entry.deleted then return true end
     if entry[4] ~= entry.orig[4] or (entry[5] == true) ~= entry.orig[5] then return true end
     if not MapPins.SameTexts(entry, entry.origText or {}) then return true end
+    if not MapPins.SamePath(entry.path, entry.origPath) or (entry.loop == true) ~= (entry.origLoop == true) or tonumber(entry.speed) ~= entry.origSpeed then return true end
     return entry.art ~= entry.orig[1] or abs(entry[2] - entry.orig[2]) > 0.0005 or abs(entry[3] - entry.orig[3]) > 0.0005
 end
 
@@ -9586,16 +9894,25 @@ function MapPins.Edit(entry, art, x, y)
     x = max(0, min(1, floor(x * 1000 + 0.5) / 1000))
     y = max(0, min(1, floor(y * 1000 + 0.5) / 1000))
     MapPins.Place(entry, art, x, y)
+    if AzerothCompendium.InvalidateInstancePatrol ~= nil and entry.path ~= nil then AzerothCompendium:InvalidateInstancePatrol(entry.path) end
     if entry.added then
         entry.save.art = art
         entry.save.x = x
         entry.save.y = y
         entry.save.arg = entry[4]
         entry.save.up = entry[5] == true
+        entry.save.path = MapPins.ClonePath(entry.path)
+        entry.save.loop = entry.loop == true or nil
+        entry.save.speed = tonumber(entry.speed)
         MapPins.CopyTexts(entry, entry.save)
     elseif MapPins.IsChanged(entry) then
         local text = {}
         MapPins.CopyTexts(entry, text)
+        local pathChanged = not MapPins.SamePath(entry.path, entry.origPath) or (entry.loop == true) ~= (entry.origLoop == true) or tonumber(entry.speed) ~= entry.origSpeed
+        local savedPath = nil
+        if pathChanged then
+            savedPath = (type(entry.path) == "table" and #entry.path > 0) and MapPins.ClonePath(entry.path) or false
+        end
         ACOTAB["MAPPINEDITS"][entry.key] = {
             art,
             x,
@@ -9604,6 +9921,9 @@ function MapPins.Edit(entry, art, x, y)
             up = entry[5] == true,
             del = entry.deleted == true,
             text = text,
+            path = savedPath,
+            loop = savedPath and (entry.loop == true) or nil,
+            speed = savedPath and tonumber(entry.speed) or nil,
             ox = entry.orig[2],
             oy = entry.orig[3],
         }
@@ -9612,11 +9932,17 @@ function MapPins.Edit(entry, art, x, y)
     end
 
     MapPins.Update(compendium.mapView)
+    if AzerothCompendiumAPI ~= nil and AzerothCompendiumAPI.RefreshInstanceMap ~= nil then AzerothCompendiumAPI.RefreshInstanceMap() end
 end
 
 function MapPins.Reset(entry)
     entry[4] = entry.orig[4]
     entry[5] = entry.orig[5] or nil
+    entry.path = MapPins.ClonePath(entry.origPath)
+    entry.loop = entry.origLoop == true or nil
+    entry.speed = entry.origSpeed
+    MapPins.patrolPoint = nil
+    MapPins.patrolMode = false
     MapPins.CopyTexts(entry.origText or {}, entry)
     entry.deleted = nil
     MapPins.Edit(entry, entry.orig[1], entry.orig[2], entry.orig[3])
@@ -9797,6 +10123,11 @@ function MapPins.FormatEntry(entry)
         local value = (entry.deleted and entry.origText or entry)[key]
         if value ~= nil then text = text .. format(", %s = %q", key, value) end
     end
+    local patrolSrc = entry.deleted and entry.origPath or entry.path
+    local patrolLoop = entry.deleted and entry.origLoop or entry.loop
+    local patrolSpeed = entry.deleted and entry.origSpeed or entry.speed
+    local patrolStr = MapPins.FormatPatrol(patrolSrc, patrolLoop, patrolSpeed)
+    if patrolStr ~= nil then text = text .. ", " .. patrolStr end
     text = text .. "},"
     local name = entry[1] == "boss" and MapPins.GetNpcName(src[4]) or entry[1] == "item" and MapPins.GetItemName(src[4]) or (entry[1] == "queststart" or entry[1] == "questend") and type(src[4]) == "number" and AzerothCompendium:GetQuestNameByID(src[4]) or nil
     if name then text = text .. " -- " .. name end
@@ -9920,8 +10251,8 @@ function MapPins.CreateDebugUI()
 
     MapPins.cursor = cursor
     local editor = CreateFrame("Frame", nil, view)
-    editor:SetSize(282, 290)
-    editor:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 4, 4)
+    editor:SetSize(312, 320)
+    editor:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 6, 6)
     editor:SetFrameLevel(view:GetFrameLevel() + 10)
     editor:EnableMouse(true)
     editor:SetMovable(true)
@@ -9929,34 +10260,51 @@ function MapPins.CreateDebugUI()
     editor:RegisterForDrag("LeftButton")
     editor:SetScript("OnDragStart", editor.StartMoving)
     editor:SetScript("OnDragStop", editor.StopMovingOrSizing)
-    editor.bg = editor:CreateTexture(nil, "BACKGROUND")
-    editor.bg:SetAllPoints(editor)
-    editor.bg:SetColorTexture(0, 0, 0, 0.85)
-    editor.title = editor:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    editor.title:SetPoint("TOPLEFT", editor, "TOPLEFT", 8, -8)
-    editor.title:SetWidth(266)
+    MapPins.ApplyPanelStyle(editor)
+    editor.title = editor:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    editor.title:SetPoint("TOPLEFT", editor, "TOPLEFT", 10, -7)
+    editor.title:SetPoint("RIGHT", editor, "RIGHT", -28, 0)
     editor.title:SetJustifyH("LEFT")
     editor.title:SetWordWrap(false)
-    editor.x = MapPins.CreateInput(editor, "X", 8, -26, function(entry, value) MapPins.Edit(entry, entry.art, value, entry[3]) end)
-    editor.y = MapPins.CreateInput(editor, "Y", 136, -26, function(entry, value) MapPins.Edit(entry, entry.art, entry[2], value) end)
-    editor.map = MapPins.CreateButton(editor, "", 266, function(sel) if MapPins.selected ~= nil then MapPins.ShowMapMenu(sel, MapPins.selected) end end)
-    editor.map:SetPoint("TOPLEFT", editor, "TOPLEFT", 8, -50)
+    editor.title:SetTextColor(1, 0.86, 0.4)
+    editor.close = MapPins.CreateButton(editor, "x", 20, function()
+        MapPins.selected = nil
+        MapPins.patrolPoint = nil
+        MapPins.patrolMode = false
+        MapPins.patrolPreview = false
+        MapPins.Update(compendium.mapView)
+    end)
+    editor.close:SetSize(20, 18)
+    editor.close:SetPoint("TOPRIGHT", editor, "TOPRIGHT", -4, -3)
+    editor.x = MapPins.CreateInput(editor, "X", 10, -34, function(entry, value)
+        local _, cy = MapPins.GetActivePos(entry)
+        MapPins.SetActivePos(entry, value, cy)
+    end)
+    editor.y = MapPins.CreateInput(editor, "Y", 156, -34, function(entry, value)
+        local cx = MapPins.GetActivePos(entry)
+        MapPins.SetActivePos(entry, cx, value)
+    end)
+    editor.map = MapPins.CreateButton(editor, "", 292, function(sel) if MapPins.selected ~= nil then MapPins.ShowMapMenu(sel, MapPins.selected) end end)
+    editor.map:SetPoint("TOPLEFT", editor, "TOPLEFT", 10, -58)
     for index, step in ipairs({0.1, 0.01, 0.001}) do
-        local left = 8 + (index - 1) * 92
+        local left = 10 + (index - 1) * 98
         local label = editor:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-        label:SetPoint("TOPLEFT", editor, "TOPLEFT", left, -78)
+        label:SetPoint("TOPLEFT", editor, "TOPLEFT", left, -86)
         label:SetText(tostring(step))
-        for _, def in ipairs({{"^", 28, -94, 0, -1}, {"<", 0, -116, -1, 0}, {">", 56, -116, 1, 0}, {"v", 28, -138, 0, 1}}) do
+        for _, def in ipairs({{"^", 28, -102, 0, -1}, {"<", 0, -124, -1, 0}, {">", 56, -124, 1, 0}, {"v", 28, -146, 0, 1}}) do
             local button = MapPins.CreateButton(editor, def[1], 26, function()
                 local entry = MapPins.selected
-                if entry ~= nil then MapPins.Edit(entry, entry.art, entry[2] + def[4] * step, entry[3] + def[5] * step) end
+                if entry ~= nil then
+                    local cx, cy = MapPins.GetActivePos(entry)
+                    MapPins.SetActivePos(entry, cx + def[4] * step, cy + def[5] * step)
+                end
             end)
 
             button:SetPoint("TOPLEFT", editor, "TOPLEFT", left + def[2], def[3])
         end
     end
 
-    editor.reset = MapPins.CreateButton(editor, "Reset", 52, function()
+    editor.reset = MapPins.CreateButton(editor, "Reset", 64, function()
         local entry = MapPins.selected
         if entry == nil then return end
         local level = MapPins.FindLevel(GetInstanceMaps(), entry.orig[1])
@@ -9964,12 +10312,10 @@ function MapPins.CreateDebugUI()
         if level ~= nil then SelectMapLevel(level) end
     end)
 
-    editor.reset:SetPoint("TOPLEFT", editor, "TOPLEFT", 8, -164)
-    editor.delete = MapPins.CreateButton(editor, "Delete", 52, function() if MapPins.selected ~= nil then MapPins.Delete(MapPins.selected) end end)
-    editor.delete:SetPoint("TOPLEFT", editor, "TOPLEFT", 62, -164)
-    editor.arg = MapPins.CreateButton(editor, "", 266, function(sel) if MapPins.selected ~= nil then MapPins.ShowArgMenu(sel, MapPins.selected) end end)
-    editor.arg:SetPoint("TOPLEFT", editor, "TOPLEFT", 8, -188)
-    editor.up = MapPins.CreateButton(editor, "Up", 54, function()
+    editor.reset:SetPoint("TOPLEFT", editor, "TOPLEFT", 10, -172)
+    editor.delete = MapPins.CreateButton(editor, "Delete", 64, function() if MapPins.selected ~= nil then MapPins.Delete(MapPins.selected) end end)
+    editor.delete:SetPoint("LEFT", editor.reset, "RIGHT", 6, 0)
+    editor.up = MapPins.CreateButton(editor, "Up", 64, function()
         local entry = MapPins.selected
         if entry == nil or entry[1] ~= "level" then return end
         if entry[5] == true then
@@ -9981,17 +10327,93 @@ function MapPins.CreateDebugUI()
         MapPins.Edit(entry, entry.art, entry[2], entry[3])
     end)
 
-    editor.up:SetPoint("TOPLEFT", editor, "TOPLEFT", 116, -164)
+    editor.up:SetPoint("LEFT", editor.delete, "RIGHT", 6, 0)
+    editor.arg = MapPins.CreateButton(editor, "", 292, function(sel) if MapPins.selected ~= nil then MapPins.ShowArgMenu(sel, MapPins.selected) end end)
+    editor.arg:SetPoint("TOPLEFT", editor, "TOPLEFT", 10, -198)
     editor.texts = {
-        icon = MapPins.CreateTextInput(editor, "Icon", -214, function(entry, value) MapPins.SetArg(entry, tonumber(value) or value) end),
-        label = MapPins.CreateTextInput(editor, "Text", -238, function(entry, value) MapPins.SetText(entry, "label", value) end),
-        tip = MapPins.CreateTextInput(editor, "Tooltip", -262, function(entry, value) MapPins.SetText(entry, "tip", value) end),
-        hint = MapPins.CreateTextInput(editor, "Hint", -214, function(entry, value) MapPins.SetText(entry, "hint", value) end),
+        icon = MapPins.CreateTextInput(editor, "Icon", -224, function(entry, value) MapPins.SetArg(entry, tonumber(value) or value) end),
+        label = MapPins.CreateTextInput(editor, "Text", -248, function(entry, value) MapPins.SetText(entry, "label", value) end),
+        tip = MapPins.CreateTextInput(editor, "Tooltip", -272, function(entry, value) MapPins.SetText(entry, "tip", value) end),
+        hint = MapPins.CreateTextInput(editor, "Hint", -224, function(entry, value) MapPins.SetText(entry, "hint", value) end),
     }
+
+    local patrol = CreateFrame("Frame", nil, editor)
+    patrol:SetSize(292, 92)
+    patrol:SetPoint("TOPLEFT", editor, "TOPLEFT", 10, -224)
+    patrol.div = patrol:CreateTexture(nil, "ARTWORK")
+    patrol.div:SetPoint("TOPLEFT", patrol, "TOPLEFT", 0, 0)
+    patrol.div:SetPoint("TOPRIGHT", patrol, "TOPRIGHT", 0, 0)
+    patrol.div:SetHeight(1)
+    patrol.div:SetColorTexture(0.48, 0.41, 0.27, 0.55)
+    patrol.status = patrol:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    patrol.status:SetPoint("TOPLEFT", patrol, "TOPLEFT", 0, -6)
+    patrol.status:SetWidth(292)
+    patrol.status:SetJustifyH("LEFT")
+    patrol.status:SetWordWrap(false)
+    patrol.editBtn = MapPins.CreateButton(patrol, "Edit Path", 84, function()
+        MapPins.patrolMode = not MapPins.patrolMode
+        MapPins.Update(compendium.mapView)
+    end)
+    patrol.editBtn:SetPoint("TOPLEFT", patrol, "TOPLEFT", 0, -22)
+    patrol.addBtn = MapPins.CreateButton(patrol, "+ Pt", 48, function() MapPins.AddPatrolPoint() end)
+    patrol.addBtn:SetPoint("LEFT", patrol.editBtn, "RIGHT", 4, 0)
+    patrol.delBtn = MapPins.CreateButton(patrol, "- Pt", 48, function() MapPins.RemovePatrolPoint() end)
+    patrol.delBtn:SetPoint("LEFT", patrol.addBtn, "RIGHT", 4, 0)
+    patrol.clearBtn = MapPins.CreateButton(patrol, "Clear", 52, MapPins.ClearPatrol)
+    patrol.clearBtn:SetPoint("LEFT", patrol.delBtn, "RIGHT", 4, 0)
+    patrol.pinBtn = MapPins.CreateButton(patrol, "Pin", 44, function()
+        MapPins.patrolPoint = nil
+        MapPins.Update(compendium.mapView)
+    end)
+    patrol.pinBtn:SetPoint("LEFT", patrol.clearBtn, "RIGHT", 4, 0)
+    patrol.loopBtn = MapPins.CreateButton(patrol, "Ping-Pong", 84, function()
+        local entry = MapPins.selected
+        if entry == nil or entry[1] ~= "boss" then return end
+        entry.loop = entry.loop ~= true or nil
+        MapPins.Edit(entry, entry.art, entry[2], entry[3])
+    end)
+    patrol.loopBtn:SetPoint("TOPLEFT", patrol, "TOPLEFT", 0, -48)
+    patrol.spdLabel = patrol:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    patrol.spdLabel:SetPoint("LEFT", patrol.loopBtn, "RIGHT", 8, 0)
+    patrol.spdLabel:SetText("Spd")
+    patrol.speed = CreateTemplated("EditBox", nil, patrol, {"InputBoxTemplate"})
+    patrol.speed:SetSize(48, 18)
+    patrol.speed:SetPoint("LEFT", patrol.spdLabel, "RIGHT", 6, 0)
+    patrol.speed:SetAutoFocus(false)
+    if patrol.speed:GetFontObject() == nil then patrol.speed:SetFontObject(ChatFontNormal) end
+    patrol.speed:SetScript("OnEnterPressed", function(sel)
+        local val = tonumber(sel:GetText():gsub(",", "."))
+        sel:ClearFocus()
+        local entry = MapPins.selected
+        if entry ~= nil and entry[1] == "boss" and val ~= nil and val >= 0.002 and val <= 0.5 then
+            entry.speed = floor(val * 1000 + 0.5) / 1000
+            MapPins.Edit(entry, entry.art, entry[2], entry[3])
+        else
+            MapPins.DebugRefresh()
+        end
+    end)
+    patrol.speed:SetScript("OnEscapePressed", function(sel)
+        sel:ClearFocus()
+        MapPins.DebugRefresh()
+    end)
+    patrol.previewBtn = MapPins.CreateButton(patrol, "Preview", 86, function()
+        MapPins.patrolPreview = not MapPins.patrolPreview
+        MapPins.Update(compendium.mapView)
+    end)
+    patrol.previewBtn:SetPoint("LEFT", patrol.speed, "RIGHT", 8, 0)
+    patrol.hint = patrol:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    patrol.hint:SetPoint("TOPLEFT", patrol, "TOPLEFT", 0, -74)
+    patrol.hint:SetWidth(292)
+    patrol.hint:SetJustifyH("LEFT")
+    patrol.hint:SetWordWrap(false)
+    patrol.hint:SetText("Shift+Click map: add point / move | R-Click dot: remove")
+    patrol:Hide()
+    editor.patrol = patrol
     MapPins.editor = editor
+
     local output = CreateFrame("Frame", "AzerothCompendiumMapPinDebug", compendium)
-    output:SetSize(1200, 190)
-    output:SetPoint("TOP", compendium, "BOTTOM", 0, -4)
+    output:SetSize(960, 236)
+    output:SetPoint("TOP", compendium, "BOTTOM", 0, -6)
     output:SetFrameStrata("DIALOG")
     output:SetClampedToScreen(true)
     output:EnableMouse(true)
@@ -9999,42 +10421,68 @@ function MapPins.CreateDebugUI()
     output:RegisterForDrag("LeftButton")
     output:SetScript("OnDragStart", output.StartMoving)
     output:SetScript("OnDragStop", output.StopMovingOrSizing)
-    output.bg = output:CreateTexture(nil, "BACKGROUND")
-    output.bg:SetAllPoints(output)
-    output.bg:SetColorTexture(0, 0, 0, 0.9)
-    output.title = output:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    output.title:SetPoint("TOPLEFT", output, "TOPLEFT", 8, -8)
+    MapPins.ApplyPanelStyle(output)
+    output.title = output:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    output.title:SetPoint("TOPLEFT", output, "TOPLEFT", 10, -6)
+    output.title:SetTextColor(1, 0.86, 0.4)
+    output.divider = output:CreateTexture(nil, "ARTWORK")
+    output.divider:SetPoint("TOPRIGHT", output, "TOPRIGHT", -300, -26)
+    output.divider:SetPoint("BOTTOMRIGHT", output, "BOTTOMRIGHT", -300, 62)
+    output.divider:SetWidth(1)
+    output.divider:SetColorTexture(0.48, 0.41, 0.27, 0.55)
     output.scroll = CreateTemplated("ScrollFrame", nil, output, {"UIPanelScrollFrameTemplate"})
-    output.scroll:SetPoint("TOPLEFT", output, "TOPLEFT", 8, -28)
-    output.scroll:SetPoint("BOTTOMRIGHT", output, "BOTTOMRIGHT", -328, 32)
-    output.openTitle = output:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    output.openTitle:SetPoint("TOPLEFT", output, "TOPLEFT", 660, -8)
+    output.scroll:SetPoint("TOPLEFT", output, "TOPLEFT", 10, -32)
+    output.scroll:SetPoint("BOTTOMRIGHT", output, "BOTTOMRIGHT", -326, 64)
+    output.openTitle = output:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    output.openTitle:SetPoint("TOPRIGHT", output, "TOPRIGHT", -10, -6)
+    output.openTitle:SetWidth(282)
+    output.openTitle:SetJustifyH("LEFT")
+    output.openTitle:SetTextColor(1, 0.86, 0.4)
     output.openScroll = CreateTemplated("ScrollFrame", nil, output, {"UIPanelScrollFrameTemplate"})
-    output.openScroll:SetPoint("TOPLEFT", output, "TOPLEFT", 660, -28)
-    output.openScroll:SetPoint("BOTTOMRIGHT", output, "BOTTOMRIGHT", -28, 32)
+    output.openScroll:SetPoint("TOPLEFT", output.divider, "TOPRIGHT", 8, -6)
+    output.openScroll:SetPoint("BOTTOMRIGHT", output, "BOTTOMRIGHT", -28, 64)
     output.openChild = CreateFrame("Frame", nil, output.openScroll)
-    output.openChild:SetSize(270, 10)
+    output.openChild:SetSize(256, 10)
     output.open = output.openChild:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     output.open:SetPoint("TOPLEFT", output.openChild, "TOPLEFT", 0, 0)
-    output.open:SetWidth(270)
+    output.open:SetWidth(256)
     output.open:SetJustifyH("LEFT")
     output.openScroll:SetScrollChild(output.openChild)
     output.edit = CreateFrame("EditBox", nil, output.scroll)
     output.edit:SetMultiLine(true)
     output.edit:SetAutoFocus(false)
+    output.edit:SetMaxLetters(0)
     output.edit:SetFontObject(ChatFontNormal)
-    output.edit:SetWidth(620)
+    output.edit:SetWidth(616)
     output.edit:SetScript("OnEscapePressed", function(sel) sel:ClearFocus() end)
+    MapPins.MakeReadOnly(output.edit)
     output.scroll:SetScrollChild(output.edit)
     output.scroll:EnableMouse(true)
     output.scroll:SetScript("OnMouseDown", function() output.edit:SetFocus() end)
-    output.select = MapPins.CreateButton(output, "Select all", 90, function()
+
+    output.toolbarLine = output:CreateTexture(nil, "ARTWORK")
+    output.toolbarLine:SetPoint("BOTTOMLEFT", output, "BOTTOMLEFT", 1, 60)
+    output.toolbarLine:SetPoint("BOTTOMRIGHT", output, "BOTTOMRIGHT", -1, 60)
+    output.toolbarLine:SetHeight(1)
+    output.toolbarLine:SetColorTexture(0.48, 0.41, 0.27, 0.5)
+
+    local lastAdd = nil
+    for _, def in ipairs({{"+ Entrance", 84, "entrance"}, {"+ Boss", 64, "boss"}, {"+ Quest item", 94, "item"}, {"+ Level up", 82, "level", true}, {"+ Level down", 94, "level"}, {"+ Quest start", 94, "queststart"}, {"+ Quest end", 84, "questend"}, {"+ Marker", 70, "marker"}}) do
+        local button = MapPins.CreateButton(output, def[1], def[2], function() MapPins.Add(def[3], def[4]) end)
+        if lastAdd == nil then
+            button:SetPoint("BOTTOMLEFT", output, "BOTTOMLEFT", 10, 34)
+        else
+            button:SetPoint("LEFT", lastAdd, "RIGHT", 6, 0)
+        end
+        lastAdd = button
+    end
+
+    output.select = MapPins.CreateButton(output, "Select all", 86, function()
         output.edit:SetFocus()
         output.edit:HighlightText()
     end)
-
-    output.select:SetPoint("BOTTOMLEFT", output, "BOTTOMLEFT", 8, 6)
-    output.reset = MapPins.CreateButton(output, "Reset all", 90, function()
+    output.select:SetPoint("BOTTOMLEFT", output, "BOTTOMLEFT", 10, 8)
+    output.reset = MapPins.CreateButton(output, "Reset all", 86, function()
         for index = #MapPins.entries, 1, -1 do
             local entry = MapPins.entries[index]
             if entry.added then
@@ -10043,6 +10491,9 @@ function MapPins.CreateDebugUI()
             elseif MapPins.IsChanged(entry) then
                 entry[4] = entry.orig[4]
                 entry[5] = entry.orig[5] or nil
+                entry.path = MapPins.ClonePath(entry.origPath)
+                entry.loop = entry.origLoop == true or nil
+                entry.speed = entry.origSpeed
                 MapPins.CopyTexts(entry.origText or {}, entry)
                 entry.deleted = nil
                 MapPins.Place(entry, entry.orig[1], entry.orig[2], entry.orig[3])
@@ -10052,19 +10503,17 @@ function MapPins.CreateDebugUI()
         ACOTAB["MAPPINEDITS"] = {}
         ACOTAB["MAPPINADDS"] = {}
         MapPins.selected = nil
+        MapPins.patrolPoint = nil
+        MapPins.patrolMode = false
+        MapPins.patrolPreview = false
         MapPins.Update(compendium.mapView)
+        if AzerothCompendiumAPI ~= nil and AzerothCompendiumAPI.RefreshInstanceMap ~= nil then AzerothCompendiumAPI.RefreshInstanceMap() end
     end)
-
     output.reset:SetPoint("LEFT", output.select, "RIGHT", 6, 0)
-    local last = output.reset
-    for _, def in ipairs({{"+ Entrance", 84, "entrance"}, {"+ Boss", 64, "boss"}, {"+ Quest item", 96, "item"}, {"+ Level up", 84, "level", true}, {"+ Level down", 96, "level"}, {"+ Quest start", 96, "queststart"}, {"+ Quest end", 86, "questend"}, {"+ Marker", 70, "marker"}}) do
-        local button = MapPins.CreateButton(output, def[1], def[2], function() MapPins.Add(def[3], def[4]) end)
-        button:SetPoint("LEFT", last, "RIGHT", 6, 0)
-        last = button
-    end
-
-    output.close = MapPins.CreateButton(output, "Close", 70, function() AzerothCompendium:ToggleMapPinDebug() end)
-    output.close:SetPoint("BOTTOMRIGHT", output, "BOTTOMRIGHT", -8, 6)
+    output.help = MapPins.CreateButton(output, "Help", 60, function() AzerothCompendium:PrintMapPinDebugHelp() end)
+    output.help:SetPoint("LEFT", output.reset, "RIGHT", 6, 0)
+    output.close = MapPins.CreateButton(output, "Close", 72, function() AzerothCompendium:ToggleMapPinDebug() end)
+    output.close:SetPoint("BOTTOMRIGHT", output, "BOTTOMRIGHT", -10, 8)
     MapPins.output = output
 end
 
@@ -10098,7 +10547,7 @@ function MapPins.DebugRefresh()
 
     table.sort(lines)
     MapPins.output.title:SetText(format("Map pin corrections (%d)", #lines))
-    MapPins.output.edit:SetText(table.concat(lines, "\n"))
+    if not MapPins.output.edit:HasFocus() then MapPins.SetReadOnlyText(MapPins.output.edit, table.concat(lines, "\n")) end
     MapPins.output:Show()
     local entry = MapPins.selected
     if entry == nil then
@@ -10106,13 +10555,23 @@ function MapPins.DebugRefresh()
         return
     end
 
+    local isBoss = entry[1] == "boss"
+    if not isBoss then
+        MapPins.patrolPoint = nil
+        MapPins.patrolMode = false
+    elseif MapPins.patrolPoint ~= nil and (type(entry.path) ~= "table" or entry.path[MapPins.patrolPoint] == nil) then
+        MapPins.patrolPoint = nil
+    end
+
     local maps = GetInstanceMaps() or {}
-    MapPins.editor.title:SetText(MapPins.GetEntryTitle(entry))
-    MapPins.editor.x:SetText(format("%.3f", entry[2]))
-    MapPins.editor.y:SetText(format("%.3f", entry[3]))
+    local ptTag = (isBoss and MapPins.patrolPoint ~= nil) and format(" [Pt %d]", MapPins.patrolPoint) or ""
+    MapPins.editor.title:SetText(MapPins.GetEntryTitle(entry) .. ptTag)
+    local ax, ay = MapPins.GetActivePos(entry)
+    if not MapPins.editor.x:HasFocus() then MapPins.editor.x:SetText(format("%.3f", ax)) end
+    if not MapPins.editor.y:HasFocus() then MapPins.editor.y:SetText(format("%.3f", ay)) end
     MapPins.editor.map:SetText(format("Map: %s (%d)", GetMapLevelLabel(maps, MapPins.FindLevel(maps, entry.art)), entry.art))
     MapPins.editor.arg:SetShown(entry[1] ~= "entrance")
-    if entry[1] == "boss" then
+    if isBoss then
         MapPins.editor.arg:SetText(format("Boss: %s (%d)", MapPins.GetNpcName(entry[4]) or "?", entry[4]))
     elseif entry[1] == "item" then
         MapPins.editor.arg:SetText(format("Item: %s (%d)", MapPins.GetItemName(entry[4]), entry[4]))
@@ -10131,8 +10590,27 @@ function MapPins.DebugRefresh()
         box.label:SetShown(shown)
         if shown and not box:HasFocus() then box:SetText(tostring((key == "icon" and entry[4] or entry[key]) or "")) end
     end
-    MapPins.editor:SetHeight((entry[1] == "marker" and 290) or (isQuest and 242) or 216)
 
+    local patrol = MapPins.editor.patrol
+    patrol:SetShown(isBoss)
+    if isBoss then
+        local pts = type(entry.path) == "table" and #entry.path or 0
+        local modeLabel = entry.loop == true and "Loop" or "Ping-Pong"
+        local spd = tonumber(entry.speed) or 0.035
+        local statusText = pts > 0 and format("Patrol: %d pts | %s | %.3f%s", pts, modeLabel, spd, MapPins.patrolPoint ~= nil and format(" | Pt %d", MapPins.patrolPoint) or "") or "Patrol: none"
+        if MapPins.patrolMode then statusText = "|cff40ff70[ADD PT]|r " .. statusText end
+        patrol.status:SetText(statusText)
+        patrol.editBtn:SetText(MapPins.patrolMode and "|cff40ff70Edit Path|r" or "Edit Path")
+        patrol.delBtn:SetEnabled(pts > 0)
+        patrol.clearBtn:SetEnabled(pts > 0)
+        patrol.pinBtn:SetEnabled(MapPins.patrolPoint ~= nil)
+        patrol.loopBtn:SetText(modeLabel)
+        if not patrol.speed:HasFocus() then patrol.speed:SetText(format("%.3f", spd)) end
+        patrol.previewBtn:SetText(MapPins.patrolPreview and "|cff40ff70Pause|r" or "Preview")
+        patrol.previewBtn:SetEnabled(pts >= 2)
+    end
+
+    MapPins.editor:SetHeight((isBoss and 322) or (entry[1] == "marker" and 300) or (isQuest and 252) or (entry[1] == "entrance" and 202) or 226)
     MapPins.editor.up:SetShown(entry[1] == "level")
     MapPins.editor.up:SetText(entry[5] == true and "Up" or "Down")
     MapPins.editor.delete:SetEnabled(not entry.deleted)
@@ -10142,13 +10620,16 @@ end
 function AzerothCompendium:ToggleMapPinDebug()
     MapPins.debug = not MapPins.debug
     MapPins.selected = nil
+    MapPins.patrolPoint = nil
+    MapPins.patrolMode = false
+    MapPins.patrolPreview = false
     AzerothCompendium:INFO(MapPins.debug and "Map pin debug enabled (/ac debug help)" or "Map pin debug disabled")
     if MapPins.debug then AzerothCompendium:OpenCompendium() end
     if compendium ~= nil then MapPins.Update(compendium.mapView) end
 end
 
 function AzerothCompendium:PrintMapPinDebugHelp()
-    for _, line in ipairs({"Map pin debug help:", "/ac debug - toggle the map pin editor (Map tab), /ac debug help - show this help", "While enabled every pin is shown, including unplaced and deleted ones (deleted are faded)", "Cursor on the map: map ID and coordinates, bottom right: map ID and unplaced pins of this map", "Right-click a pin: select it and open the editor (bottom left, movable)", "Editor X / Y: type a coordinate (0-1) and press Enter, Escape discards", "Editor Map button: move the pin to another map level", "Editor arrows: move the pin by 0.1, 0.01 or 0.001", "Editor Reset: restore the shipped pin, Delete: remove the pin", "Editor Up / Down: direction of a level change, Boss / Item / To button: boss, quest start item or target map of the pin", "Window below: changed pins as data rows, Select all then Ctrl+C to copy", "Window below: Unfinished maps lists the maps that still have unplaced pins", "Window below: + Entrance / + Boss / + Quest item / + Level up / + Level down / + Quest start / + Quest end / + Marker add a pin at the map center", "Quest start / end pins: Quest button picks the quest, Hint adds an extra tooltip line; outside debug a start pin shows until the quest is accepted (and only after its prerequisites), an end pin while it is in the quest log", "Marker pins: Icon presets or Icon field (atlas, texture path or file ID), Text is drawn on the icon (e.g. 1, 2, 3), Tooltip is the hover text; press Enter to apply", "Window below: Reset all discards every saved correction, Close leaves the debug mode",}) do
+    for _, line in ipairs({"Map pin debug help:", "/ac debug - toggle the map pin editor (Map tab), /ac debug help - show this help", "While enabled every pin is shown, including unplaced and deleted ones (deleted are faded)", "Cursor on the map: map ID and coordinates, bottom right: map ID and unplaced pins of this map", "Right-click a pin: select it and open the editor (bottom left, movable); Shift+Left-click map moves it", "Boss patrol path: select a boss -> click 'Edit Path' -> Shift+Left-click map adds waypoints; click a numbered dot to nudge it, Right-click a dot to remove it; toggle Loop/Ping-Pong, Speed and Preview", "Editor X / Y: type a coordinate (0-1) and press Enter, Escape discards", "Editor Map button: move the pin to another map level", "Editor arrows: move the pin (or selected patrol waypoint) by 0.1, 0.01 or 0.001", "Editor Reset: restore the shipped pin, Delete: remove the pin", "Editor Up / Down: direction of a level change, Boss / Item / To button: boss, quest start item or target map of the pin", "Window below: changed pins as data rows, Select all then Ctrl+C to copy", "Window below: Unfinished maps lists the maps that still have unplaced pins", "Window below: + Entrance / + Boss / + Quest item / + Level up / + Level down / + Quest start / + Quest end / + Marker add a pin at the map center", "Quest start / end pins: Quest button picks the quest, Hint adds an extra tooltip line; outside debug a start pin shows until the quest is accepted (and only after its prerequisites), an end pin while it is in the quest log", "Marker pins: Icon presets or Icon field (atlas, texture path or file ID), Text is drawn on the icon (e.g. 1, 2, 3), Tooltip is the hover text; press Enter to apply", "Window below: Reset all discards every saved correction, Close leaves the debug mode",}) do
         AzerothCompendium:INFO(line)
     end
 end

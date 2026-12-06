@@ -237,6 +237,7 @@ function MapWidget:ResetView()
     self.view.x = 0
     self.view.y = 0
     self.view.drag = nil
+    if self.followMember ~= nil then self.followWantZoom = true end
 end
 
 function MapWidget:GetCursorOffset()
@@ -930,6 +931,7 @@ end
 function MapWidget:IsFollowingMember(member)
     local followed = self.followMember
     if followed == nil or member == nil then return false end
+    if AzerothCompendium.IsSameInstanceMember ~= nil then return AzerothCompendium:IsSameInstanceMember(followed, member) end
     if followed.isPlayer or member.isPlayer then return followed.isPlayer == member.isPlayer end
 
     return followed.name == member.name
@@ -940,6 +942,7 @@ function MapWidget:SetFollowing(member)
         isPlayer = member.isPlayer,
         name = member.name
     } or nil
+    self.followWantZoom = member ~= nil
 
     self.groupListAt = nil
     if member == nil then
@@ -948,11 +951,16 @@ function MapWidget:SetFollowing(member)
         return
     end
 
-    if self.view.zoom <= 1 then
-        self.view.zoom = min(self.config.zoomMax, 2)
-        self:ApplyView()
+    if self:FindMemberPoint(self.followMember) ~= nil then
+        self.followWantZoom = false
+        if self.view.zoom <= 1 then
+            self.view.zoom = min(self.config.zoomMax, 2)
+            self:ApplyView()
+        else
+            self:UpdatePlayerArrow()
+        end
     else
-        self:UpdatePlayerArrow()
+        self:UpdateGroupList()
     end
 end
 
@@ -986,7 +994,19 @@ end
 function MapWidget:FollowTarget()
     if self.centering or self.followMember == nil or self.view.drag ~= nil then return end
     local ax, ay = self:FindMemberPoint(self.followMember)
-    if ax ~= nil then self:CenterOnArtPoint(ax, ay) end
+    if ax ~= nil then
+        if self.followWantZoom then
+            self.followWantZoom = false
+            if self.view.zoom <= 1 then
+                self.view.zoom = min(self.config.zoomMax, 2)
+                self.centering = true
+                self:ApplyView()
+                self.centering = nil
+                ax, ay = self:FindMemberPoint(self.followMember)
+            end
+        end
+        if ax ~= nil then self:CenterOnArtPoint(ax, ay) end
+    end
 end
 
 function MapWidget:FindMemberPoint(member)

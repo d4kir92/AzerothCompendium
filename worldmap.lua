@@ -231,7 +231,13 @@ function WorldMap.GetPins(level)
                 elseif boss ~= nil then
                     local npcID = boss.npcs and boss.npcs[1]
                     local rank = boss.classification or npcID and AzerothCompendium.BOSSRANKS and AzerothCompendium.BOSSRANKS[npcID] or DEFAULT_BOSS_RANK
-                    tinsert(rows, {"boss", entry[2], entry[3], entry[4], AzerothCompendium:GetBossName(boss), boss.level, boss.model, rank})
+                    local row = {"boss", entry[2], entry[3], entry[4], AzerothCompendium:GetBossName(boss), boss.level, boss.model, rank}
+                    if type(entry.path) == "table" and #entry.path >= 2 then
+                        row.path = entry.path
+                        row.loop = entry.loop == true
+                        row.speed = entry.speed
+                    end
+                    tinsert(rows, row)
                 end
             elseif kind == "level" then
                 tinsert(rows, {"level", entry[2], entry[3], entry[4], entry[5] == true})
@@ -280,7 +286,35 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["setLevelPanelCollapsed"] = function(collapsed) AzerothCompendium:SetConfig("WORLDMAPLEVELCOLLAPSED", collapsed) end,
     ["getToolbarPos"] = function() return AzerothCompendium:GetConfig("WORLDMAPTOOLBARPOS", nil) end,
     ["setToolbarPos"] = function(pos) AzerothCompendium:SetConfig("WORLDMAPTOOLBARPOS", pos) end,
-    ["getPins"] = WorldMap.GetPins,
+    ["getPins"] = function(level)
+        local hook = WorldMap.debugHook
+        if hook ~= nil and hook.isDebug ~= nil and hook.isDebug() and hook.getPins ~= nil then return hook.getPins(level) end
+        return WorldMap.GetPins(level)
+    end,
+    ["onPinClick"] = function(pin, button)
+        local hook = WorldMap.debugHook
+        if hook ~= nil and hook.isDebug ~= nil and hook.isDebug() and hook.onPinClick ~= nil then return hook.onPinClick(pin, button) end
+        return false
+    end,
+    ["onCanvasClick"] = function(info, u, v, button)
+        local hook = WorldMap.debugHook
+        if hook ~= nil and hook.isDebug ~= nil and hook.isDebug() and hook.onCanvasClick ~= nil then return hook.onCanvasClick(info, u, v, button) end
+        return false
+    end,
+    ["getPinAlpha"] = function(row)
+        local hook = WorldMap.debugHook
+        if hook ~= nil and hook.isDebug ~= nil and hook.isDebug() and hook.getPinAlpha ~= nil then return hook.getPinAlpha(row) end
+        return 1
+    end,
+    ["getPatrolDebug"] = function()
+        local hook = WorldMap.debugHook
+        if hook ~= nil and hook.isDebug ~= nil and hook.isDebug() and hook.getPatrolDebug ~= nil then return hook.getPatrolDebug() end
+        return nil
+    end,
+    ["onPatrolPointClick"] = function(index, button, entry)
+        local hook = WorldMap.debugHook
+        if hook ~= nil and hook.isDebug ~= nil and hook.isDebug() and hook.onPatrolPointClick ~= nil then hook.onPatrolPointClick(index, button, entry) end
+    end,
     ["getBossHint"] = function() return AzerothCompendium:Trans("LID_MAPPINBOSSHINT") end,
     ["getLevelHint"] = function() return AzerothCompendium:Trans("LID_MAPPINLEVELHINT") end,
     ["getCredit"] = function(level) return level.source and format(AzerothCompendium:Trans("LID_MAPSOURCE"), level.source) or nil end,
@@ -892,4 +926,13 @@ end
 
 function AzerothCompendiumAPI.ToggleInstanceMap()
     return WorldMap.map:Toggle()
+end
+
+function AzerothCompendiumAPI.SetInstanceMapDebugHook(hook)
+    WorldMap.debugHook = hook
+end
+
+function AzerothCompendiumAPI.RefreshInstanceMap()
+    wipe(WorldMap.pinCache)
+    if WorldMap.map ~= nil then WorldMap.map:Invalidate() end
 end
