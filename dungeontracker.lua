@@ -741,9 +741,36 @@ function Tracker:OnUnit(unit)
     end
 end
 
+function Tracker:ScanUnits()
+    if not self:IsTracking() then return end
+    self:OnUnit("target")
+    self:OnUnit("mouseover")
+    self:OnUnit("focus")
+    for index = 1, 5 do
+        self:OnUnit("boss" .. index)
+    end
+    for index = 1, 40 do
+        self:OnUnit("nameplate" .. index)
+    end
+    if IsInRaid ~= nil and IsInRaid() then
+        for index = 1, 40 do
+            self:OnUnit("raid" .. index .. "target")
+        end
+    elseif IsInGroup ~= nil and IsInGroup() then
+        for index = 1, 4 do
+            self:OnUnit("party" .. index .. "target")
+        end
+    end
+end
+
 function Tracker:OnUnitHealth(unit)
     if type(unit) ~= "string" or not self:IsTracking() then return end
-    if strfind(unit, "^nameplate") or strfind(unit, "^boss") or unit == "target" or unit == "mouseover" or unit == "focus" then self:OnUnit(unit) end
+    if strfind(unit, "^nameplate") or strfind(unit, "^boss") or strfind(unit, "^party%d+target$") or strfind(unit, "^raid%d+target$") or unit == "target" or unit == "mouseover" or unit == "focus" then self:OnUnit(unit) end
+end
+
+function Tracker:OnUnitTarget(unit)
+    if type(unit) ~= "string" or not self:IsTracking() then return end
+    if strfind(unit, "^party%d+$") or strfind(unit, "^raid%d+$") then self:OnUnit(unit .. "target") end
 end
 
 function Tracker:OnEncounterEnd(encounterName, success)
@@ -2490,6 +2517,8 @@ function Tracker:OnEvent(event, ...)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if self.pendingPost then self:PostToChat() end
         self:FlushKillSync()
+        self:ScanUnits()
+        if C_Timer and C_Timer.After then C_Timer.After(0.5, function() Tracker:ScanUnits() end) end
     elseif event == "CHAT_MSG_ADDON" then
         self:OnAddonMessage(...)
     elseif event == "PLAYER_REGEN_DISABLED" then
@@ -2522,6 +2551,8 @@ function Tracker:OnEvent(event, ...)
         self:OnLootOpened()
     elseif event == "PLAYER_TARGET_CHANGED" then
         self:OnUnit("target")
+    elseif event == "UNIT_TARGET" then
+        self:OnUnitTarget(...)
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
         self:OnUnit("mouseover")
     elseif event == "NAME_PLATE_UNIT_ADDED" then
@@ -2534,7 +2565,7 @@ function Tracker:OnEvent(event, ...)
 end
 
 Tracker.eventFrame = CreateFrame("Frame")
-for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_FACTION_CHANGE", "UPDATE_FACTION", "PLAYER_MONEY", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LEVEL_UP", "CHAT_MSG_ADDON"}) do
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "UNIT_TARGET", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_FACTION_CHANGE", "UPDATE_FACTION", "PLAYER_MONEY", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LEVEL_UP", "CHAT_MSG_ADDON"}) do
     pcall(Tracker.eventFrame.RegisterEvent, Tracker.eventFrame, event)
 end
 
