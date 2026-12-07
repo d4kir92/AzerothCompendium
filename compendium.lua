@@ -2770,16 +2770,85 @@ function MapPins.FindLevel(maps, artID)
     return nil
 end
 
+MapPins.questItemProviders = MapPins.questItemProviders or {}
+
+function MapPins.ParseItemArg(value)
+    if type(value) == "number" then
+        if value > 0 and floor(value) == value then return value end
+        return nil
+    end
+
+    if type(value) ~= "string" then return nil end
+    local id = tonumber(strmatch(value, "item:(%d+)") or strtrim(value))
+    if id ~= nil and id > 0 and floor(id) == id then return id end
+    return nil
+end
+
+function MapPins.IsBagSlotQuestItem(bag, slot, id, getQuestInfo, questClass)
+    if getQuestInfo ~= nil then
+        local ok, a, b = pcall(getQuestInfo, bag, slot)
+        if ok then
+            if type(a) == "table" then
+                if a.isQuestItem == true or a.questID ~= nil then return true end
+            elseif a == true or b ~= nil then
+                return true
+            end
+        end
+    end
+
+    local _, _, _, _, _, classID = AzerothCompendium:GetItemInfoInstant(id)
+    return classID == questClass
+end
+
+function MapPins.AddBagQuestItems(items, seen)
+    local getSlots = C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
+    local getItemID = C_Container and C_Container.GetContainerItemID or GetContainerItemID
+    local getQuestInfo = C_Container and C_Container.GetContainerItemQuestInfo or GetContainerItemQuestInfo
+    if getSlots == nil or getItemID == nil then return end
+    local questClass = Enum and Enum.ItemClass and Enum.ItemClass.Questitem or 12
+    local maxBag = NUM_BAG_SLOTS or 4
+    for bag = 0, maxBag do
+        local slots = getSlots(bag) or 0
+        for slot = 1, slots do
+            local id = getItemID(bag, slot)
+            if type(id) == "number" and id > 0 and not seen[id] and MapPins.IsBagSlotQuestItem(bag, slot, id, getQuestInfo, questClass) then
+                seen[id] = true
+                local name = AzerothCompendium:GetItemDisplay(id) or tostring(id)
+                tinsert(items, {format("%s (%d) - Bag", name, id), id})
+            end
+        end
+    end
+end
+
 function MapPins.GetQuestItems()
     local items = {}
     local seen = {}
+    local questSet = {}
+    local questNames = {}
     for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(selectedInstance)) do
         for _, step in ipairs(AzerothCompendium:GetQuestChain(quest[1])) do
+            questSet[step[1]] = true
+            if questNames[step[1]] == nil then questNames[step[1]] = step[2] end
             local item = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[step[1]]
             if item ~= nil and not seen[item[1]] then
                 seen[item[1]] = true
                 local name = AzerothCompendium:GetItemDisplay(item[1]) or item[2] or tostring(item[1])
                 tinsert(items, {format("%s (%d) - %s", name, item[1], step[2]), item[1]})
+            end
+        end
+    end
+
+    for _, provider in pairs(MapPins.questItemProviders) do
+        local ok, extra = pcall(provider, questSet)
+        if ok and type(extra) == "table" then
+            for _, pair in ipairs(extra) do
+                local itemID, questID = pair[1], pair[2]
+                if type(itemID) == "number" and itemID > 0 and not seen[itemID] then
+                    seen[itemID] = true
+                    local name = AzerothCompendium:GetItemDisplay(itemID) or tostring(itemID)
+                    local qname = questNames[questID] or AzerothCompendium:GetQuestNameByID(questID) or tostring(questID)
+                    tinsert(items, {format("%s (%d) - %s", name, itemID, qname), itemID})
+                end
             end
         end
     end
@@ -2790,8 +2859,29 @@ function MapPins.GetQuestItems()
         tinsert(items, {format("%s (%d) - %s", AzerothCompendium:GetItemDisplay(attunement.key) or tostring(attunement.key), attunement.key, AzerothCompendium:Trans("LID_QUESTTREEATTUNE")), attunement.key})
     end
 
+    MapPins.AddBagQuestItems(items, seen)
     table.sort(items, function(a, b) return a[1] < b[1] end)
     return items
+end
+
+function MapPins.FindQuestForItem(itemID, nodes)
+    local questSet = {}
+    for _, node in ipairs(nodes or {}) do
+        questSet[node.id] = true
+        local item = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[node.id]
+        if item ~= nil and item[1] == itemID then return node.id end
+    end
+
+    for _, provider in pairs(MapPins.questItemProviders) do
+        local ok, extra = pcall(provider, questSet)
+        if ok and type(extra) == "table" then
+            for _, pair in ipairs(extra) do
+                if pair[1] == itemID and questSet[pair[2]] then return pair[2] end
+            end
+        end
+    end
+
+    return nil
 end
 
 function MapPins.GetItemName(itemID)
@@ -3394,7 +3484,7 @@ function MapPins.Update(view)
         end
 
         local extra = kind == "marker" or (kind == "queststart" or kind == "questend") and MapPins.IsQuestPinVisible(entry)
-        if MapPins.IsEnabled(kind) and not MapPins.IsHidden(entry) and (kind == "entrance" or extra or kind == "item" and type(entry[4]) == "number" or boss ~= nil or level ~= nil) then
+        if MapPins.IsEnabled(kind) and not MapPins.IsHidden(entry) and (kind == "entrance" or extra or kind == "item" and type(entry[4]) == "number" and (entry[4] > 0 or MapPins.debug) or boss ~= nil or level ~= nil) then
             count = count + 1
             local pin = MapPins.pool[count]
             if pin == nil then
@@ -4137,17 +4227,15 @@ function MapPins.OnClick(pin, mouse)
     end
 
     if pin.kind == "item" then
-        for _, node in ipairs(AzerothCompendium:GetInstanceQuestGraph(selectedInstance)) do
-            local item = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[node.id]
-            if item ~= nil and item[1] == pin.entry[4] then
-                AzerothCompendium:HideGameTooltip()
-                middleKind = "quests"
-                if searchText ~= "" then compendium.search:SetText("") end
-                SaveNavigationState()
-                RefreshBosses()
-                compendium.questTree:FocusQuest(node.id)
-                return
-            end
+        local questID = MapPins.FindQuestForItem(pin.entry[4], AzerothCompendium:GetInstanceQuestGraph(selectedInstance))
+        if questID ~= nil then
+            AzerothCompendium:HideGameTooltip()
+            middleKind = "quests"
+            if searchText ~= "" then compendium.search:SetText("") end
+            SaveNavigationState()
+            RefreshBosses()
+            compendium.questTree:FocusQuest(questID)
+            return
         end
 
         local attunement = AzerothCompendium:GetAttunement(selectedInstance)
@@ -9511,7 +9599,7 @@ function MapPins.FormatPatrol(path, loop, speed)
     end
     local out = "path = {" .. table.concat(pts, ", ") .. "}"
     if loop == true then out = out .. ", loop = true" end
-    if type(speed) == "number" and abs(speed - 0.035) > 0.0005 then out = out .. format(", speed = %.3f", speed) end
+    if type(speed) == "number" and abs(speed - 0.015) > 0.0005 then out = out .. format(", speed = %.3f", speed) end
     return out
 end
 
@@ -9953,9 +10041,8 @@ function MapPins.SetArg(entry, value)
     if entry[1] == "marker" then valid = value ~= nil and value ~= "" end
     if entry[1] == "queststart" or entry[1] == "questend" then valid = type(value) == "number" and value > 0 end
     if entry[1] == "item" then
-        for _, item in ipairs(MapPins.GetQuestItems()) do
-            if item[2] == value then valid = true end
-        end
+        value = MapPins.ParseItemArg(value)
+        valid = value ~= nil
     end
 
     if not valid then
@@ -10052,12 +10139,7 @@ function MapPins.Add(kind, up)
         if arg == nil then return end
     elseif kind == "item" then
         local items = MapPins.GetQuestItems()
-        if #items == 0 then
-            AzerothCompendium:INFO("This instance has no quest start items")
-            return
-        end
-
-        arg = items[1][2]
+        arg = #items > 0 and items[1][2] or 0
     elseif kind == "queststart" or kind == "questend" then
         local quests = MapPins.GetQuestOptions()
         if #quests == 0 then
@@ -10092,7 +10174,15 @@ function MapPins.Add(kind, up)
     tinsert(ACOTAB["MAPPINADDS"], save)
     MapPins.selected = MapPins.Insert(save)
     MapPins.Update(view)
-    if kind == "item" or kind == "queststart" or kind == "questend" then MapPins.ShowArgMenu(MapPins.editor.arg, MapPins.selected) end
+    if kind == "item" then
+        if #MapPins.GetQuestItems() > 0 then
+            MapPins.ShowArgMenu(MapPins.editor.arg, MapPins.selected)
+        elseif MapPins.editor.texts and MapPins.editor.texts.itemId then
+            MapPins.editor.texts.itemId:SetFocus()
+        end
+    elseif kind == "queststart" or kind == "questend" then
+        MapPins.ShowArgMenu(MapPins.editor.arg, MapPins.selected)
+    end
 end
 
 function MapPins.GetNpcName(npcID)
@@ -10335,6 +10425,7 @@ function MapPins.CreateDebugUI()
         label = MapPins.CreateTextInput(editor, "Text", -248, function(entry, value) MapPins.SetText(entry, "label", value) end),
         tip = MapPins.CreateTextInput(editor, "Tooltip", -272, function(entry, value) MapPins.SetText(entry, "tip", value) end),
         hint = MapPins.CreateTextInput(editor, "Hint", -224, function(entry, value) MapPins.SetText(entry, "hint", value) end),
+        itemId = MapPins.CreateTextInput(editor, "Item ID", -224, function(entry, value) MapPins.SetArg(entry, value) end),
     }
 
     local patrol = CreateFrame("Frame", nil, editor)
@@ -10574,7 +10665,11 @@ function MapPins.DebugRefresh()
     if isBoss then
         MapPins.editor.arg:SetText(format("Boss: %s (%d)", MapPins.GetNpcName(entry[4]) or "?", entry[4]))
     elseif entry[1] == "item" then
-        MapPins.editor.arg:SetText(format("Item: %s (%d)", MapPins.GetItemName(entry[4]), entry[4]))
+        if type(entry[4]) == "number" and entry[4] > 0 then
+            MapPins.editor.arg:SetText(format("Item: %s (%d)", MapPins.GetItemName(entry[4]), entry[4]))
+        else
+            MapPins.editor.arg:SetText("Item: pick from list or enter ID")
+        end
     elseif entry[1] == "level" then
         MapPins.editor.arg:SetText(format("To: %s (%d)", GetMapLevelLabel(maps, MapPins.FindLevel(maps, entry[4])), entry[4]))
     elseif entry[1] == "queststart" or entry[1] == "questend" then
@@ -10584,11 +10679,15 @@ function MapPins.DebugRefresh()
     end
 
     local isQuest = entry[1] == "queststart" or entry[1] == "questend"
+    local isItem = entry[1] == "item"
     for key, box in pairs(MapPins.editor.texts) do
-        local shown = key == "hint" and isQuest or key ~= "hint" and entry[1] == "marker"
+        local shown = key == "hint" and isQuest or key == "itemId" and isItem or (key ~= "hint" and key ~= "itemId") and entry[1] == "marker"
         box:SetShown(shown)
         box.label:SetShown(shown)
-        if shown and not box:HasFocus() then box:SetText(tostring((key == "icon" and entry[4] or entry[key]) or "")) end
+        if shown and not box:HasFocus() then
+            local val = key == "icon" and entry[4] or key == "itemId" and (type(entry[4]) == "number" and entry[4] > 0 and entry[4] or "") or entry[key]
+            box:SetText(tostring(val or ""))
+        end
     end
 
     local patrol = MapPins.editor.patrol
@@ -10596,7 +10695,7 @@ function MapPins.DebugRefresh()
     if isBoss then
         local pts = type(entry.path) == "table" and #entry.path or 0
         local modeLabel = entry.loop == true and "Loop" or "Ping-Pong"
-        local spd = tonumber(entry.speed) or 0.035
+        local spd = tonumber(entry.speed) or 0.015
         local statusText = pts > 0 and format("Patrol: %d pts | %s | %.3f%s", pts, modeLabel, spd, MapPins.patrolPoint ~= nil and format(" | Pt %d", MapPins.patrolPoint) or "") or "Patrol: none"
         if MapPins.patrolMode then statusText = "|cff40ff70[ADD PT]|r " .. statusText end
         patrol.status:SetText(statusText)
@@ -10610,7 +10709,7 @@ function MapPins.DebugRefresh()
         patrol.previewBtn:SetEnabled(pts >= 2)
     end
 
-    MapPins.editor:SetHeight((isBoss and 322) or (entry[1] == "marker" and 300) or (isQuest and 252) or (entry[1] == "entrance" and 202) or 226)
+    MapPins.editor:SetHeight((isBoss and 322) or (entry[1] == "marker" and 300) or ((isQuest or isItem) and 252) or (entry[1] == "entrance" and 202) or 226)
     MapPins.editor.up:SetShown(entry[1] == "level")
     MapPins.editor.up:SetText(entry[5] == true and "Up" or "Down")
     MapPins.editor.delete:SetEnabled(not entry.deleted)
@@ -10732,6 +10831,11 @@ end
 
 AzerothCompendiumAPI = AzerothCompendiumAPI or {}
 AzerothCompendiumAPI.AddContentBorder = AddContentBorder
+function AzerothCompendiumAPI.RegisterQuestItemProvider(key, provider)
+    if key == nil or type(provider) ~= "function" then return false end
+    MapPins.questItemProviders[key] = provider
+    return true
+end
 function AzerothCompendiumAPI.ShowBossLoot(key, npcID)
     local inst = MapPins.GetArt(key)
     local boss = inst ~= nil and IsInstanceVisible(inst) and MapPins.FindBoss(npcID, inst) or nil
