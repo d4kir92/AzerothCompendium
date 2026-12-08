@@ -3560,6 +3560,7 @@ function MapPins.OnEnter(pin)
         GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPPINBOSSHINT"), 0.6, 0.6, 0.6)
     elseif pin.kind == "item" then
         GameTooltip:SetItemByID(pin.entry[4])
+        if pin.entry.hint ~= nil and pin.entry.hint ~= "" then GameTooltip:AddLine(pin.entry.hint, 0.6, 0.9, 1, true) end
     elseif pin.kind == "level" then
         local levelLabel = GetMapLevelLabel(GetInstanceMaps() or {}, pin.level) or ""
         local pairLabel = pin.entry ~= nil and AzerothCompendium.GetInstanceLevelPairLabel ~= nil and AzerothCompendium:GetInstanceLevelPairLabel(pin.entry[2], pin.entry[3]) or nil
@@ -10721,8 +10722,11 @@ function MapPins.DebugRefresh()
 
     local isQuest = entry[1] == "queststart" or entry[1] == "questend"
     local isItem = entry[1] == "item"
+    local hintBox = MapPins.editor.texts.hint
+    hintBox:ClearAllPoints()
+    hintBox:SetPoint("TOPLEFT", MapPins.editor, "TOPLEFT", 66, isItem and -248 or -224)
     for key, box in pairs(MapPins.editor.texts) do
-        local shown = key == "hint" and isQuest or key == "itemId" and isItem or (key ~= "hint" and key ~= "itemId") and entry[1] == "marker"
+        local shown = key == "hint" and (isQuest or isItem) or key == "itemId" and isItem or (key ~= "hint" and key ~= "itemId") and entry[1] == "marker"
         box:SetShown(shown)
         box.label:SetShown(shown)
         if shown and not box:HasFocus() then
@@ -10750,7 +10754,7 @@ function MapPins.DebugRefresh()
         patrol.previewBtn:SetEnabled(pts >= 2)
     end
 
-    MapPins.editor:SetHeight((isBoss and 322) or (entry[1] == "marker" and 300) or ((isQuest or isItem) and 252) or (entry[1] == "entrance" and 202) or 226)
+    MapPins.editor:SetHeight((isBoss and 322) or (entry[1] == "marker" and 300) or (isItem and 276) or (isQuest and 252) or (entry[1] == "entrance" and 202) or 226)
     MapPins.editor.up:SetShown(entry[1] == "level")
     MapPins.editor.up:SetText(entry[5] == true and "Up" or "Down")
     MapPins.editor.delete:SetEnabled(not entry.deleted)
@@ -10769,7 +10773,7 @@ function AzerothCompendium:ToggleMapPinDebug()
 end
 
 function AzerothCompendium:PrintMapPinDebugHelp()
-    for _, line in ipairs({"Map pin debug help:", "/ac debug - toggle the map pin editor (Map tab), /ac debug help - show this help", "While enabled every pin is shown, including unplaced and deleted ones (deleted are faded)", "Cursor on the map: map ID and coordinates, bottom right: map ID and unplaced pins of this map", "Right-click a pin: select it and open the editor (bottom left, movable); Shift+Left-click map moves it", "Boss patrol path: select a boss -> click 'Edit Path' -> Shift+Left-click map adds waypoints; click a numbered dot to nudge it, Right-click a dot to remove it; toggle Loop/Ping-Pong, Speed and Preview", "Editor X / Y: type a coordinate (0-1) and press Enter, Escape discards", "Editor Map button: move the pin to another map level", "Editor arrows: move the pin (or selected patrol waypoint) by 0.1, 0.01 or 0.001", "Editor Reset: restore the shipped pin, Delete: remove the pin", "Editor Up / Down: direction of a level change, Boss / Item / To button: boss, quest start item or target map of the pin", "Window below: changed pins as data rows, Select all then Ctrl+C to copy", "Window below: Unfinished maps lists the maps that still have unplaced pins", "Window below: + Entrance / + Boss / + Quest item / + Level up / + Level down / + Quest start / + Quest end / + Marker add a pin at the map center", "Quest start / end pins: Quest button picks the quest, Hint adds an extra tooltip line; outside debug a start pin shows until the quest is accepted (and only after its prerequisites), an end pin while it is in the quest log", "Marker pins: Icon presets or Icon field (atlas, texture path or file ID), Text is drawn on the icon (e.g. 1, 2, 3), Tooltip is the hover text; press Enter to apply", "Window below: Reset all discards every saved correction, Close leaves the debug mode",}) do
+    for _, line in ipairs({"Map pin debug help:", "/ac debug - toggle the map pin editor (Map tab), /ac debug help - show this help", "While enabled every pin is shown, including unplaced and deleted ones (deleted are faded)", "Cursor on the map: map ID and coordinates, bottom right: map ID and unplaced pins of this map", "Right-click a pin: select it and open the editor (bottom left, movable); Shift+Left-click map moves it", "Boss patrol path: select a boss -> click 'Edit Path' -> Shift+Left-click map adds waypoints; click a numbered dot to nudge it, Right-click a dot to remove it; toggle Loop/Ping-Pong, Speed and Preview", "Editor X / Y: type a coordinate (0-1) and press Enter, Escape discards", "Editor Map button: move the pin to another map level", "Editor arrows: move the pin (or selected patrol waypoint) by 0.1, 0.01 or 0.001", "Editor Reset: restore the shipped pin, Delete: remove the pin", "Editor Up / Down: direction of a level change, Boss / Item / To button: boss, quest start item or target map of the pin", "Window below: changed pins as data rows, Select all then Ctrl+C to copy", "Window below: Unfinished maps lists the maps that still have unplaced pins", "Window below: + Entrance / + Boss / + Quest item / + Level up / + Level down / + Quest start / + Quest end / + Marker add a pin at the map center", "Quest item / start / end pins: Quest or Item button picks the target, Hint adds an extra tooltip line; outside debug a start pin shows until the quest is accepted (and only after its prerequisites), an end pin while it is in the quest log", "Marker pins: Icon presets or Icon field (atlas, texture path or file ID), Text is drawn on the icon (e.g. 1, 2, 3), Tooltip is the hover text; press Enter to apply", "Window below: Reset all discards every saved correction, Close leaves the debug mode",}) do
         AzerothCompendium:INFO(line)
     end
 end

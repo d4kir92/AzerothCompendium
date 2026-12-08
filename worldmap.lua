@@ -246,9 +246,17 @@ function WorldMap.GetPins(level)
             elseif kind == "level" then
                 tinsert(rows, {"level", entry[2], entry[3], entry[4], entry[5] == true})
             elseif kind == "item" then
-                if type(entry[4]) == "number" then tinsert(rows, {"item", entry[2], entry[3], entry[4]}) end
+                if type(entry[4]) == "number" then
+                    local row = {"item", entry[2], entry[3], entry[4]}
+                    if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
+                    tinsert(rows, row)
+                end
             elseif kind == "queststart" or kind == "questend" then
-                if type(entry[4]) == "number" then tinsert(rows, {kind, entry[2], entry[3], entry[4], AzerothCompendium:GetQuestNameByID(entry[4])}) end
+                if type(entry[4]) == "number" then
+                    local row = {kind, entry[2], entry[3], entry[4], AzerothCompendium:GetQuestNameByID(entry[4])}
+                    if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
+                    tinsert(rows, row)
+                end
             elseif kind == "entrance" then
                 tinsert(rows, {"entrance", entry[2], entry[3], inst ~= nil and inst.type == "raid" and "raid" or nil})
             end

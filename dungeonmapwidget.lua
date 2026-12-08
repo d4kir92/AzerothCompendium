@@ -420,9 +420,11 @@ function MapWidget:OnPinEnter(pin)
         else
             GameTooltip:SetHyperlink("item:" .. row[4])
         end
+        if row.hint ~= nil and row.hint ~= "" then GameTooltip:AddLine(row.hint, 0.6, 0.9, 1, true) end
     elseif row[1] == "queststart" or row[1] == "questend" then
         GameTooltip:SetText(row[5] or "")
         GameTooltip:AddLine(AzerothCompendium:Trans(row[1] == "queststart" and "LID_MAPPINQUESTSTART" or "LID_MAPPINQUESTEND"), 1, 0.82, 0)
+        if row.hint ~= nil and row.hint ~= "" then GameTooltip:AddLine(row.hint, 0.6, 0.9, 1, true) end
     elseif row[1] == "level" then
         local target = self.levels and self.levels[pin.level]
         local wm = AzerothCompendium.WorldMap

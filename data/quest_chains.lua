@@ -17,6 +17,8 @@ AzerothCompendium.UNAVAILABLEQUESTS = {
 	[4299] = true,
 	[78916] = true,
 	[78917] = true,
+	[94969] = true,
+	[95056] = true,
 }
 
 AzerothCompendium.QUESTCHAINS = {
