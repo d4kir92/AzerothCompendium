@@ -1021,12 +1021,18 @@ function Tracker:OnLoot(msg, ...)
 
                 local quality = self:GetLinkQuality(link)
                 if self:IsAcceptedLoot(quality, link) then
-                    tinsert(self:GetRun().loot, 1, {
-                        link = link,
-                        winner = winner,
-                        class = self:GetUnitClass(winner, guid),
-                        quality = quality
-                    })
+                    local loot = self:GetRun().loot
+                    local addCount = max(1, count or 1)
+                    local class = self:GetUnitClass(winner, guid)
+                    if not self:MergeLoot(loot, link, winner, class, addCount) then
+                        tinsert(loot, 1, {
+                            link = link,
+                            winner = winner,
+                            class = class,
+                            quality = quality,
+                            count = addCount > 1 and addCount or nil
+                        })
+                    end
 
                     self:Refresh()
                 end
@@ -1093,6 +1099,32 @@ function Tracker:IsQuestItem(link)
     local classID = itemID and select(6, AzerothCompendium:GetItemInfoInstant(itemID))
 
     return classID == 12
+end
+
+function Tracker:GetLootKey(link, winner)
+    local itemID = type(link) == "string" and tonumber(strmatch(link, "item:(%d+)")) or nil
+    local name = type(link) == "string" and strmatch(link, "|h%[(.-)%]|h") or ""
+    local who = self:ShortName(winner) or winner or ""
+
+    return format("%s|%s|%s", tostring(itemID or link or ""), name, who)
+end
+
+function Tracker:MergeLoot(loot, link, winner, class, addCount)
+    local key = self:GetLootKey(link, winner)
+    for index, existing in ipairs(loot) do
+        if self:GetLootKey(existing.link, existing.winner) == key then
+            existing.count = (existing.count or 1) + addCount
+            if existing.class == nil and class ~= nil then existing.class = class end
+            if index > 1 then
+                tremove(loot, index)
+                tinsert(loot, 1, existing)
+            end
+
+            return true
+        end
+    end
+
+    return false
 end
 
 function Tracker:FormatTime(seconds)
@@ -1305,15 +1337,37 @@ function Tracker:GetEntryQuality(entry)
     return nil
 end
 
+function Tracker:AppendFilteredLoot(list, groups, entry, quality)
+    local key = self:GetLootKey(entry.link, entry.winner)
+    local grouped = groups[key]
+    if grouped then
+        grouped.count = grouped.count + max(1, entry.count or 1)
+        if grouped.class == nil and entry.class ~= nil then grouped.class = entry.class end
+
+        return
+    end
+
+    grouped = {
+        link = entry.link,
+        winner = entry.winner,
+        class = entry.class,
+        quality = quality,
+        count = max(1, entry.count or 1)
+    }
+    groups[key] = grouped
+    tinsert(list, grouped)
+end
+
 function Tracker:GetFilteredLoot(run)
     local list = {}
     local total = 0
+    local groups = {}
     if type(run) ~= "table" or type(run.loot) ~= "table" then return list, total end
     for _, entry in ipairs(run.loot) do
         local quality = self:GetEntryQuality(entry)
         if self:IsAcceptedLoot(quality, entry.link) then
             total = total + 1
-            if quality == nil or self:IsQualityEnabled(min(5, quality)) then tinsert(list, entry) end
+            if quality == nil or self:IsQualityEnabled(min(5, quality)) then self:AppendFilteredLoot(list, groups, entry, quality) end
         end
     end
 
@@ -2170,7 +2224,8 @@ function Tracker:CreateLootRow(parent)
     function row:Update(entry)
         self.link = entry.link
         self.icon:SetTexture(Tracker:GetItemTexture(entry.link) or Tracker.config.fallback)
-        self.text:SetText(entry.link)
+        local count = entry.count or 1
+        self.text:SetText(count > 1 and format("%dx %s", count, entry.link) or entry.link)
         if entry.class == nil then entry.class = Tracker:GetUnitClass(entry.winner) end
         self.winner:SetText(Tracker:ShortName(entry.winner) or "")
         local color = entry.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[entry.class]
