@@ -49,6 +49,17 @@ local instance = {
 			["maxLevel"] = 61,
 		},
 		{
+			["name"] = "Kormok",
+			["npcs"] = {16118},
+			["forever"] = true,
+			["level"] = 60,
+			["model"] = 16020,
+			["loot"] = {{21984, 15.12}, {22046, 3.41}, {22303, 15.61},},
+			["spells"] = {8269, 17228, 27687, 27688, 27689, 27695},
+			["minLevel"] = 60,
+			["maxLevel"] = 60,
+		},
+		{
 			["name"] = "Death Knight Darkreaver",
 			["npcs"] = {14516},
 			["level"] = 62,
@@ -802,48 +813,6 @@ local trash = {
 				["chance"] = 50,
 				["classification"] = 1,
 				["model"] = 11163,
-			},
-		},
-	},
-	{
-		[1] = 21984,
-		[2] = 15.12,
-		["itemClass"] = 12,
-		["mobs"] = {
-			{
-				["name"] = "Kormok",
-				["npcs"] = {16118},
-				["chance"] = 15.12,
-				["classification"] = 1,
-				["model"] = 16020,
-			},
-		},
-	},
-	{
-		[1] = 22046,
-		[2] = 3.41,
-		["itemClass"] = 12,
-		["mobs"] = {
-			{
-				["name"] = "Kormok",
-				["npcs"] = {16118},
-				["chance"] = 3.41,
-				["classification"] = 1,
-				["model"] = 16020,
-			},
-		},
-	},
-	{
-		[1] = 22303,
-		[2] = 15.61,
-		["itemClass"] = 4,
-		["mobs"] = {
-			{
-				["name"] = "Kormok",
-				["npcs"] = {16118},
-				["chance"] = 15.61,
-				["classification"] = 1,
-				["model"] = 16020,
 			},
 		},
 	},

@@ -27,6 +27,7 @@ local WorldMap = {
         [189] = {189001, 189002, 189003, 189004},
         [429] = {429003, 429002, 429001},
         [329] = {329001, 329002},
+        [229] = {229001, 229002},
     },
     entranceMaps = {
         [16544] = 2959,
@@ -206,8 +207,9 @@ end
 
 function WorldMap.GetPins(level)
     local inst = level.inst
+    local cacheKey = (inst and inst.id or 0) .. ":" .. tostring(level.key)
     local spoiler = type(ACOTABPC) == "table" and ACOTABPC.SPOILERFREE == true and not (inst ~= nil and inst.vendor)
-    local cached = WorldMap.pinCache[level.key]
+    local cached = WorldMap.pinCache[cacheKey]
     if cached ~= nil and cached.spoiler == spoiler then
         local revealed = false
         for _, boss in ipairs(cached.hidden) do
@@ -253,7 +255,7 @@ function WorldMap.GetPins(level)
         end
     end
 
-    WorldMap.pinCache[level.key] = {
+    WorldMap.pinCache[cacheKey] = {
         ["rows"] = rows,
         ["hidden"] = hidden,
         ["spoiler"] = spoiler,

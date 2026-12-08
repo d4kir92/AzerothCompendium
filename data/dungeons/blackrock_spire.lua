@@ -260,6 +260,17 @@ local instance = {
 			["loot"] = {{21984, 5.88}, {22046, 4.53}, {22306, 21.79},},
 			["model"] = 15997,
 		},
+		{
+			["name"] = "Lord Valthalak",
+			["npcs"] = {16042},
+			["forever"] = true,
+			["minLevel"] = 9999,
+			["maxLevel"] = 9999,
+			["spells"] = {27249, 27286, 27338, 27382},
+			["level"] = 9999,
+			["loot"] = {{22302, 22.76},},
+			["model"] = 14308,
+		},
 	},
 }
 local trash = {
@@ -1714,20 +1725,6 @@ local trash = {
 				["chance"] = 27.19,
 				["classification"] = 1,
 				["model"] = 8309,
-			},
-		},
-	},
-	{
-		[1] = 22302,
-		[2] = 22.76,
-		["itemClass"] = 4,
-		["mobs"] = {
-			{
-				["name"] = "Lord Valthalak",
-				["npcs"] = {16042},
-				["chance"] = 22.76,
-				["classification"] = 3,
-				["model"] = 14308,
 			},
 		},
 	},

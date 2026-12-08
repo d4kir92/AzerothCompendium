@@ -1,5 +1,26 @@
 local _, AzerothCompendium = ...
-local SPLITS = {}
+local SPLITS = {
+	[229] = {
+		{
+			["id"] = 229001,
+			["wing"] = "LID_WING_LOWER",
+			["minLevel"] = 55,
+			["maxLevel"] = 60,
+			["npcs"] = {9219, 9218, 9217, 9196, 9236, 9237, 10596, 10376, 10584, 9596, 9736, 10220, 10268, 9718, 9568},
+			["quests"] = {},
+			["trash"] = {},
+		},
+		{
+			["id"] = 229002,
+			["wing"] = "LID_WING_UPPER",
+			["minLevel"] = 58,
+			["maxLevel"] = 60,
+			["npcs"] = {9816, 10264, 10509, 10899, 10339, 10429, 10430, 10363},
+			["quests"] = {},
+			["trash"] = {},
+		},
+	},
+}
 local function FindBoss(inst, npcID)
 	for _, boss in ipairs(inst.bosses or {}) do
 		for _, id in ipairs(boss.npcs or {}) do
