@@ -3758,20 +3758,16 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             end
         end
 
-        local visible = {}
         local visibleSet = {}
         for _, node in ipairs(graph) do
             node.x = nil
             node.y = nil
             local box = self.boxes[node.section]
-            if not (box and box.collapsed) then
-                tinsert(visible, node)
-                visibleSet[node] = true
-            end
+            if not (box and box.collapsed) then visibleSet[node] = true end
         end
 
         ComputeLayers(graph)
-        local components = BuildComponents(visible, visibleSet)
+        local components = BuildComponents(graph)
         local connected = {}
         local loose = {}
         for _, component in ipairs(components) do
@@ -3802,7 +3798,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         local nodeH = 0
         for _, node in ipairs(graph) do
             node.h = GetNodeHeight(node)
-            if visibleSet[node] then nodeH = max(nodeH, node.h) end
+            nodeH = max(nodeH, node.h)
         end
 
         local viewCols = max(1, floor((viewW - 2 * PAD + GAP_X) / (NODE_MIN_W + GAP_X)))
@@ -3839,10 +3835,12 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         self.bottomBoxTop = self.boxTops[3]
         for _, component in ipairs(components) do
             for _, node in ipairs(component.nodes) do
-                node.x = PAD + (component.col + node.column) * colStep
-                local row = node.layer
-                if node.section <= 2 then row = rows[node.section] - component.layers[node.section] + node.layer end
-                node.y = self.boxTops[node.section] + HeaderHeight(node.section) + PAD + row * rowStep
+                if visibleSet[node] then
+                    node.x = PAD + (component.col + node.column) * colStep
+                    local row = node.layer
+                    if node.section <= 2 then row = rows[node.section] - component.layers[node.section] + node.layer end
+                    node.y = self.boxTops[node.section] + HeaderHeight(node.section) + PAD + row * rowStep
+                end
             end
         end
 
