@@ -3289,34 +3289,42 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         return 0.55, 0.55, 0.58, 0.8, 1
     end
 
+    local function AddArrow(cx, tipY, dirY, r, g, b, a)
+        for step = 1, 4 do
+            local width = step * 2
+            local y = dirY > 0 and (tipY - step) or (tipY + step - 1)
+            AddLine(cx - step, y, width, 1, r, g, b, a)
+        end
+    end
+
+    local function ReturnGutterX(parentNode, childNode, nodeW)
+        if childNode.x < parentNode.x then return parentNode.x - GAP_X / 2 end
+
+        return parentNode.x + nodeW + GAP_X / 2
+    end
+
     local function AddEdge(parentNode, childNode, nodeW, gapY)
+        if parentNode == childNode then return end
         local px = parentNode.x + nodeW / 2
         local py = parentNode.y + parentNode.h
         local cx = childNode.x + nodeW / 2
         local cy = childNode.y
+        local r, g, b, a = EdgeColor(parentNode, childNode)
+        local half = LINE_W / 2
         if cy <= py then
-            local root = parentNode
-            while #root.parents == 1 and root.parents[1].id == root.id do
-                root = root.parents[1]
-            end
-
-            if root == parentNode or root.y == nil or root.y > cy then return end
-            if root.y + root.h < cy then return AddEdge(root, childNode, nodeW, gapY) end
-            local rx = root.x + nodeW / 2
-            local firstRow = cy <= tree.boxTops[childNode.section] + HEADER_H + KEY_LINE_H + PAD
-            local topY = cy - (firstRow and PAD or gapY) / 2
-            local half = LINE_W / 2
-            local r, g, b, a = 0.55, 0.55, 0.58, 0.8
-            if AzerothCompendium:IsQuestCompleted(parentNode.id) then r, g, b, a = 0.2, 0.75, 0.2, 0.85 end
-            AddLine(rx - half, topY, LINE_W, root.y - topY, r, g, b, a)
-            AddLine(min(rx, cx) - half, topY - half, math.abs(cx - rx) + LINE_W, LINE_W, r, g, b, a)
-            AddLine(cx - half, topY, LINE_W, cy - topY, r, g, b, a)
+            local gutterX = ReturnGutterX(parentNode, childNode, nodeW)
+            local exitY = py + PAD / 2
+            local entryY = cy - PAD + 3
+            AddLine(px - half, py, LINE_W, exitY - py, r, g, b, a)
+            AddLine(min(px, gutterX) - half, exitY - half, math.abs(gutterX - px) + LINE_W, LINE_W, r, g, b, a)
+            AddLine(gutterX - half, entryY, LINE_W, exitY - entryY, r, g, b, a)
+            AddLine(min(gutterX, cx) - half, entryY - half, math.abs(cx - gutterX) + LINE_W, LINE_W, r, g, b, a)
+            AddLine(cx - half, entryY, LINE_W, cy - entryY, r, g, b, a)
+            AddArrow(cx, cy, 1, r, g, b, a)
 
             return
         end
 
-        local r, g, b, a = EdgeColor(parentNode, childNode)
-        local half = LINE_W / 2
         if px == cx then
             AddLine(px - half, py, LINE_W, cy - py, r, g, b, a)
 
@@ -3331,7 +3339,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
     end
 
     local function AddCollapsedEdges(node, visibleSet, IsBoxVisible, nodeW)
-        local incoming, outgoing = {}, {}
+        local incoming, outgoing, returnIn, returnOut = {}, {}, {}, {}
         for _, parentNode in ipairs(node.parents) do
             if visibleSet[parentNode] then
                 AddEdge(parentNode, node, nodeW, GAP_Y)
@@ -3339,19 +3347,35 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
                 local r, g, b, a, prio = EdgeColor(parentNode, node)
                 local cur = incoming[parentNode.section]
                 if cur == nil or prio > cur[5] then incoming[parentNode.section] = {r, g, b, a, prio} end
+            elseif parentNode.section > node.section and parentNode.x ~= nil and IsBoxVisible(parentNode.section) then
+                local r, g, b, a, prio = EdgeColor(parentNode, node)
+                local gutterX = ReturnGutterX(parentNode, node, nodeW)
+                local key = parentNode.section .. ":" .. gutterX
+                local cur = returnIn[key]
+                if cur == nil or prio > cur[5] then returnIn[key] = {r, g, b, a, prio, parentNode.section, gutterX} end
             end
         end
 
         for _, childNode in ipairs(node.children) do
             local childBox = tree.boxes[childNode.section]
-            if childBox and childBox.collapsed and childNode.section > node.section and IsBoxVisible(childNode.section) then
-                local r, g, b, a, prio = EdgeColor(node, childNode)
-                local cur = outgoing[childNode.section]
-                if cur == nil or prio > cur[5] then outgoing[childNode.section] = {r, g, b, a, prio} end
+            if childBox and childBox.collapsed and IsBoxVisible(childNode.section) then
+                if childNode.section > node.section then
+                    local r, g, b, a, prio = EdgeColor(node, childNode)
+                    local cur = outgoing[childNode.section]
+                    if cur == nil or prio > cur[5] then outgoing[childNode.section] = {r, g, b, a, prio} end
+                elseif childNode.section < node.section and childNode.x ~= nil then
+                    local r, g, b, a, prio = EdgeColor(node, childNode)
+                    local gutterX = ReturnGutterX(node, childNode, nodeW)
+                    local key = childNode.section .. ":" .. gutterX
+                    local cur = returnOut[key]
+                    if cur == nil or prio > cur[5] then returnOut[key] = {r, g, b, a, prio, childNode.section, gutterX} end
+                end
             end
         end
 
-        local cx = node.x + nodeW / 2 - LINE_W / 2
+        local half = LINE_W / 2
+        local centerX = node.x + nodeW / 2
+        local cx = centerX - half
         for section = 1, SECTION_COUNT do
             local inColor = incoming[section]
             if inColor then
@@ -3364,6 +3388,31 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
                 local startY = node.y + node.h
                 local endY = tree.boxTops[section]
                 if endY > startY then AddLine(cx, startY, LINE_W, endY - startY, outColor[1], outColor[2], outColor[3], outColor[4]) end
+            end
+        end
+
+        local entryY = node.y - PAD + 3
+        for _, entry in pairs(returnIn) do
+            local startY = tree.boxTops[entry[6]]
+            local gutterX = entry[7]
+            if startY > entryY then
+                AddLine(gutterX - half, entryY, LINE_W, startY - entryY, entry[1], entry[2], entry[3], entry[4])
+                AddLine(min(gutterX, centerX) - half, entryY - half, math.abs(centerX - gutterX) + LINE_W, LINE_W, entry[1], entry[2], entry[3], entry[4])
+                AddLine(cx, entryY, LINE_W, node.y - entryY, entry[1], entry[2], entry[3], entry[4])
+                AddArrow(centerX, node.y, 1, entry[1], entry[2], entry[3], entry[4])
+            end
+        end
+
+        local py = node.y + node.h
+        local exitY = py + PAD / 2
+        for _, entry in pairs(returnOut) do
+            local endY = tree.boxTops[entry[6]] + HEADER_H
+            local gutterX = entry[7]
+            if exitY > endY then
+                AddLine(cx, py, LINE_W, exitY - py, entry[1], entry[2], entry[3], entry[4])
+                AddLine(min(centerX, gutterX) - half, exitY - half, math.abs(gutterX - centerX) + LINE_W, LINE_W, entry[1], entry[2], entry[3], entry[4])
+                AddLine(gutterX - half, endY, LINE_W, exitY - endY, entry[1], entry[2], entry[3], entry[4])
+                AddArrow(gutterX, endY, -1, entry[1], entry[2], entry[3], entry[4])
             end
         end
     end
@@ -3835,8 +3884,8 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         self.bottomBoxTop = self.boxTops[3]
         for _, component in ipairs(components) do
             for _, node in ipairs(component.nodes) do
+                node.x = PAD + (component.col + node.column) * colStep
                 if visibleSet[node] then
-                    node.x = PAD + (component.col + node.column) * colStep
                     local row = node.layer
                     if node.section <= 2 then row = rows[node.section] - component.layers[node.section] + node.layer end
                     node.y = self.boxTops[node.section] + HeaderHeight(node.section) + PAD + row * rowStep
