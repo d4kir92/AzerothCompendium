@@ -81,6 +81,8 @@ AzerothCompendium:AddTrans("zhTW", "LID_DUNGEONTRACKER_ENABLED", "在地城和�
 AzerothCompendium:AddTrans("zhTW", "LID_DUNGEONVISIBILITY", "編輯可見性")
 AzerothCompendium:AddTrans("zhTW", "LID_DUNGEONVISIBILITYDONE", "完成")
 AzerothCompendium:AddTrans("zhTW", "LID_ENTRANCE", "副本入口")
+AzerothCompendium:AddTrans("zhTW", "LID_EXPANDALLSECTIONS", "展開所有階段")
+AzerothCompendium:AddTrans("zhTW", "LID_EXPANDALLSECTIONSHINT", "樹狀檢視：預設展開所有任務階段，而不僅僅展開目前階段。為此角色單獨儲存。")
 AzerothCompendium:AddTrans("zhTW", "LID_FACTIONCAT_ARGENT", "銀色聯賽")
 AzerothCompendium:AddTrans("zhTW", "LID_FACTIONCAT_DAILY", "每日任務")
 AzerothCompendium:AddTrans("zhTW", "LID_FACTIONCAT_DUNGEON", "地城與團隊副本")

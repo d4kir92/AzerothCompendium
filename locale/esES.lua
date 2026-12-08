@@ -81,6 +81,8 @@ AzerothCompendium:AddTrans("esES", "LID_DUNGEONTRACKER_ENABLED", "Mostrar la ven
 AzerothCompendium:AddTrans("esES", "LID_DUNGEONVISIBILITY", "Editar visibilidad")
 AzerothCompendium:AddTrans("esES", "LID_DUNGEONVISIBILITYDONE", "Listo")
 AzerothCompendium:AddTrans("esES", "LID_ENTRANCE", "Entrada de la instancia")
+AzerothCompendium:AddTrans("esES", "LID_EXPANDALLSECTIONS", "Expandir todas las secciones")
+AzerothCompendium:AddTrans("esES", "LID_EXPANDALLSECTIONSHINT", "Vista de árbol: expande todas las secciones de misiones por defecto en lugar de solo tu sección actual. Se guarda para este personaje.")
 AzerothCompendium:AddTrans("esES", "LID_FACTIONCAT_ARGENT", "Torneo Argenta")
 AzerothCompendium:AddTrans("esES", "LID_FACTIONCAT_DAILY", "Misiones diarias")
 AzerothCompendium:AddTrans("esES", "LID_FACTIONCAT_DUNGEON", "Mazmorras y bandas")

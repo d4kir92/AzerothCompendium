@@ -81,6 +81,8 @@ AzerothCompendium:AddTrans("deDE", "LID_DUNGEONTRACKER_ENABLED", "Tracker-Fenste
 AzerothCompendium:AddTrans("deDE", "LID_DUNGEONVISIBILITY", "Sichtbarkeit bearbeiten")
 AzerothCompendium:AddTrans("deDE", "LID_DUNGEONVISIBILITYDONE", "Fertig")
 AzerothCompendium:AddTrans("deDE", "LID_ENTRANCE", "Instanzeingang")
+AzerothCompendium:AddTrans("deDE", "LID_EXPANDALLSECTIONS", "Alle Abschnitte aufklappen")
+AzerothCompendium:AddTrans("deDE", "LID_EXPANDALLSECTIONSHINT", "Baum-Ansicht: klappt standardmäßig alle Quest-Abschnitte auf statt nur den aktuellen Abschnitt. Wird für diesen Charakter gespeichert.")
 AzerothCompendium:AddTrans("deDE", "LID_FACTIONCAT_ARGENT", "Argentumturnier")
 AzerothCompendium:AddTrans("deDE", "LID_FACTIONCAT_DAILY", "Tägliche Quests")
 AzerothCompendium:AddTrans("deDE", "LID_FACTIONCAT_DUNGEON", "Dungeons & Schlachtzüge")

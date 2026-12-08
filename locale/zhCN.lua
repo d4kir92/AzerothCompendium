@@ -81,6 +81,8 @@ AzerothCompendium:AddTrans("zhCN", "LID_DUNGEONTRACKER_ENABLED", "在地下城�
 AzerothCompendium:AddTrans("zhCN", "LID_DUNGEONVISIBILITY", "编辑可见性")
 AzerothCompendium:AddTrans("zhCN", "LID_DUNGEONVISIBILITYDONE", "完成")
 AzerothCompendium:AddTrans("zhCN", "LID_ENTRANCE", "副本入口")
+AzerothCompendium:AddTrans("zhCN", "LID_EXPANDALLSECTIONS", "展开所有阶段")
+AzerothCompendium:AddTrans("zhCN", "LID_EXPANDALLSECTIONSHINT", "树状视图：默认展开所有任务阶段，而不仅仅展开当前阶段。为此角色单独保存。")
 AzerothCompendium:AddTrans("zhCN", "LID_FACTIONCAT_ARGENT", "银色锦标赛")
 AzerothCompendium:AddTrans("zhCN", "LID_FACTIONCAT_DAILY", "日常任务")
 AzerothCompendium:AddTrans("zhCN", "LID_FACTIONCAT_DUNGEON", "地下城与团队副本")

@@ -81,6 +81,8 @@ AzerothCompendium:AddTrans("frFR", "LID_DUNGEONTRACKER_ENABLED", "Afficher la fe
 AzerothCompendium:AddTrans("frFR", "LID_DUNGEONVISIBILITY", "Modifier la visibilité")
 AzerothCompendium:AddTrans("frFR", "LID_DUNGEONVISIBILITYDONE", "Terminé")
 AzerothCompendium:AddTrans("frFR", "LID_ENTRANCE", "Entrée de l'instance")
+AzerothCompendium:AddTrans("frFR", "LID_EXPANDALLSECTIONS", "Déplier toutes les sections")
+AzerothCompendium:AddTrans("frFR", "LID_EXPANDALLSECTIONSHINT", "Vue arbre : déplie toutes les sections de quêtes par défaut au lieu de seulement votre section actuelle. Enregistré pour ce personnage.")
 AzerothCompendium:AddTrans("frFR", "LID_FACTIONCAT_ARGENT", "Tournoi d'argent")
 AzerothCompendium:AddTrans("frFR", "LID_FACTIONCAT_DAILY", "Quêtes journalières")
 AzerothCompendium:AddTrans("frFR", "LID_FACTIONCAT_DUNGEON", "Donjons et raids")

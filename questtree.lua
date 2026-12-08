@@ -3282,6 +3282,13 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         line:Show()
     end
 
+    local function EdgeColor(parentNode, childNode)
+        if AzerothCompendium:IsQuestCompleted(parentNode.id) then return 0.2, 0.75, 0.2, 0.85, 3 end
+        if parentNode.id == childNode.id then return 0.35, 0.65, 1, 0.9, 2 end
+
+        return 0.55, 0.55, 0.58, 0.8, 1
+    end
+
     local function AddEdge(parentNode, childNode, nodeW, gapY)
         local px = parentNode.x + nodeW / 2
         local py = parentNode.y + parentNode.h
@@ -3308,10 +3315,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             return
         end
 
-        local completed = AzerothCompendium:IsQuestCompleted(parentNode.id)
-        local r, g, b, a = 0.55, 0.55, 0.58, 0.8
-        if parentNode.id == childNode.id then r, g, b, a = 0.35, 0.65, 1, 0.9 end
-        if completed then r, g, b, a = 0.2, 0.75, 0.2, 0.85 end
+        local r, g, b, a = EdgeColor(parentNode, childNode)
         local half = LINE_W / 2
         if px == cx then
             AddLine(px - half, py, LINE_W, cy - py, r, g, b, a)
@@ -3324,6 +3328,44 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         AddLine(px - half, py, LINE_W, midY - py, r, g, b, a)
         AddLine(min(px, cx) - half, midY - half, math.abs(cx - px) + LINE_W, LINE_W, r, g, b, a)
         AddLine(cx - half, midY, LINE_W, cy - midY, r, g, b, a)
+    end
+
+    local function AddCollapsedEdges(node, visibleSet, IsBoxVisible, nodeW)
+        local incoming, outgoing = {}, {}
+        for _, parentNode in ipairs(node.parents) do
+            if visibleSet[parentNode] then
+                AddEdge(parentNode, node, nodeW, GAP_Y)
+            elseif parentNode.section < node.section and IsBoxVisible(parentNode.section) then
+                local r, g, b, a, prio = EdgeColor(parentNode, node)
+                local cur = incoming[parentNode.section]
+                if cur == nil or prio > cur[5] then incoming[parentNode.section] = {r, g, b, a, prio} end
+            end
+        end
+
+        for _, childNode in ipairs(node.children) do
+            local childBox = tree.boxes[childNode.section]
+            if childBox and childBox.collapsed and childNode.section > node.section and IsBoxVisible(childNode.section) then
+                local r, g, b, a, prio = EdgeColor(node, childNode)
+                local cur = outgoing[childNode.section]
+                if cur == nil or prio > cur[5] then outgoing[childNode.section] = {r, g, b, a, prio} end
+            end
+        end
+
+        local cx = node.x + nodeW / 2 - LINE_W / 2
+        for section = 1, SECTION_COUNT do
+            local inColor = incoming[section]
+            if inColor then
+                local startY = tree.boxTops[section] + HEADER_H
+                if node.y > startY then AddLine(cx, startY, LINE_W, node.y - startY, inColor[1], inColor[2], inColor[3], inColor[4]) end
+            end
+
+            local outColor = outgoing[section]
+            if outColor then
+                local startY = node.y + node.h
+                local endY = tree.boxTops[section]
+                if endY > startY then AddLine(cx, startY, LINE_W, endY - startY, outColor[1], outColor[2], outColor[3], outColor[4]) end
+            end
+        end
     end
 
     function tree:SetGraph(graph)
@@ -3705,12 +3747,13 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             self.collapseOverride = {}
         end
 
+        local expandAll = type(ACOTABPC) == "table" and ACOTABPC.QUESTTREEEXPANDALL == true
         for section, box in ipairs(self.boxes) do
             box.collapsible = box.progress.total > 0
             box.collapsed = false
             if box.collapsible then
                 local override = self.collapseOverride[section]
-                if override == nil then override = section ~= activeSection end
+                if override == nil then override = not expandAll and section ~= activeSection end
                 box.collapsed = override
             end
         end
@@ -3844,10 +3887,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
                 button:ClearAllPoints()
                 button:SetPoint("TOPLEFT", canvas, "TOPLEFT", node.x, -node.y)
                 UpdateNode(button, node, nodeW)
-                for _, parentNode in ipairs(node.parents) do
-                    local parentBox = self.boxes[parentNode.section]
-                    if not (parentBox and parentBox.collapsed) then AddEdge(parentNode, node, nodeW, GAP_Y) end
-                end
+                AddCollapsedEdges(node, visibleSet, IsBoxVisible, nodeW)
             end
         end
 

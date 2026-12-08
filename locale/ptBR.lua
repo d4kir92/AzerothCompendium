@@ -81,6 +81,8 @@ AzerothCompendium:AddTrans("ptBR", "LID_DUNGEONTRACKER_ENABLED", "Mostrar a jane
 AzerothCompendium:AddTrans("ptBR", "LID_DUNGEONVISIBILITY", "Editar visibilidade")
 AzerothCompendium:AddTrans("ptBR", "LID_DUNGEONVISIBILITYDONE", "Concluir")
 AzerothCompendium:AddTrans("ptBR", "LID_ENTRANCE", "Entrada da instância")
+AzerothCompendium:AddTrans("ptBR", "LID_EXPANDALLSECTIONS", "Expandir todas as seções")
+AzerothCompendium:AddTrans("ptBR", "LID_EXPANDALLSECTIONSHINT", "Visão em árvore: expande todas as seções de missões por padrão em vez de apenas a sua seção atual. Salvo para este personagem.")
 AzerothCompendium:AddTrans("ptBR", "LID_FACTIONCAT_ARGENT", "Torneio Argênteo")
 AzerothCompendium:AddTrans("ptBR", "LID_FACTIONCAT_DAILY", "Missões diárias")
 AzerothCompendium:AddTrans("ptBR", "LID_FACTIONCAT_DUNGEON", "Masmorras e raides")

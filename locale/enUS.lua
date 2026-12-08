@@ -81,6 +81,8 @@ AzerothCompendium:AddTrans("enUS", "LID_DUNGEONTRACKER_ENABLED", "Show the track
 AzerothCompendium:AddTrans("enUS", "LID_DUNGEONVISIBILITY", "Edit visibility")
 AzerothCompendium:AddTrans("enUS", "LID_DUNGEONVISIBILITYDONE", "Done")
 AzerothCompendium:AddTrans("enUS", "LID_ENTRANCE", "Instance entrance")
+AzerothCompendium:AddTrans("enUS", "LID_EXPANDALLSECTIONS", "Expand all sections")
+AzerothCompendium:AddTrans("enUS", "LID_EXPANDALLSECTIONSHINT", "Tree view: expands all quest sections by default instead of only your current section. Saved for this character.")
 AzerothCompendium:AddTrans("enUS", "LID_FACTIONCAT_ARGENT", "Argent Tournament")
 AzerothCompendium:AddTrans("enUS", "LID_FACTIONCAT_DAILY", "Daily Quests")
 AzerothCompendium:AddTrans("enUS", "LID_FACTIONCAT_DUNGEON", "Dungeons & Raids")

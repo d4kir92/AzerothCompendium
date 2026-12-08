@@ -3265,8 +3265,20 @@ function AzerothCompendium:GetCurrencySubText(currencyID)
     return format("|T%s:14:14:0:0|t %s", icon, name)
 end
 
+function AzerothCompendium:IsPlayerSide(side)
+    if side ~= 1 and side ~= 2 then return true end
+
+    return not IsOpposingQuestSide(side)
+end
+
 function AzerothCompendium:IsBossForPlayer(boss)
-    if boss.side and not AzerothCompendium:IsQuestSideVisible(boss.side) then return false end
+    if boss.side then
+        if boss.npcs ~= nil then
+            if not AzerothCompendium:IsPlayerSide(boss.side) then return false end
+        elseif not AzerothCompendium:IsQuestSideVisible(boss.side) then
+            return false
+        end
+    end
     if boss.classMask and bit and AzerothCompendium:IsClassFilterOn() == true then
         local classID = select(3, UnitClass("player"))
         if type(classID) == "number" and bit.band(boss.classMask, 2 ^ (classID - 1)) == 0 then return false end

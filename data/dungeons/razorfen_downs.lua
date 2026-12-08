@@ -68,17 +68,6 @@ local instance = {
 			["minLevel"] = 41,
 			["maxLevel"] = 41,
 		},
-		{
-			["name"] = "Henry Stern",
-			["npcs"] = {8696},
-			["forever"] = true,
-			["minLevel"] = 36,
-			["maxLevel"] = 36,
-			["spells"] = {},
-			["level"] = 36,
-			["loot"] = {},
-			["model"] = 8029,
-		},
 	},
 }
 local trash = {

@@ -194,7 +194,7 @@ function Tracker:IndexCandidates()
     self.npcWing = {}
     for _, inst in ipairs(self.candidates or {}) do
         for _, boss in ipairs(inst.bosses or {}) do
-            if not boss.trash and not boss.all and type(boss.npcs) == "table" then
+            if not boss.trash and not boss.all and type(boss.npcs) == "table" and AzerothCompendium:IsBossForPlayer(boss) then
                 for _, npcID in ipairs(boss.npcs) do
                     local known = self.npcWing[npcID]
                     if known == nil then
@@ -296,7 +296,7 @@ function Tracker:GetBosses(run)
     for _, inst in ipairs(self:GetRunCandidates(run)) do
         if run.wing == nil or run.wing == inst.id then
             for index, boss in ipairs(inst.bosses or {}) do
-                local npcID = not boss.trash and not boss.all and type(boss.npcs) == "table" and boss.npcs[1]
+                local npcID = not boss.trash and not boss.all and type(boss.npcs) == "table" and AzerothCompendium:IsBossForPlayer(boss) and boss.npcs[1]
                 if npcID and not seen[npcID] then
                     seen[npcID] = true
                     local rank = self:GetBossRank(boss)
@@ -342,7 +342,7 @@ function Tracker:IsBossKilled(target)
     if run.killed[target] then return true end
     for _, inst in ipairs(self:GetRunCandidates(run)) do
         for _, boss in ipairs(inst.bosses or {}) do
-            if not boss.trash and not boss.all and type(boss.npcs) == "table" then
+            if not boss.trash and not boss.all and type(boss.npcs) == "table" and AzerothCompendium:IsBossForPlayer(boss) then
                 for _, npcID in ipairs(boss.npcs) do
                     if npcID == target and self:IsKilled(run, boss) then return true end
                 end

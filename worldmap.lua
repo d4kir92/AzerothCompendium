@@ -226,7 +226,9 @@ function WorldMap.GetPins(level)
             local kind = entry[1]
             if kind == "boss" then
                 local boss = MapPins.FindBoss(entry[4], inst)
-                if boss ~= nil and spoiler and not AzerothCompendium:IsBossFound(boss) then
+                if boss ~= nil and not AzerothCompendium:IsBossForPlayer(boss) then
+                    boss = nil
+                elseif boss ~= nil and spoiler and not AzerothCompendium:IsBossFound(boss) then
                     tinsert(hidden, boss)
                 elseif boss ~= nil then
                     local npcID = boss.npcs and boss.npcs[1]

@@ -81,6 +81,8 @@ AzerothCompendium:AddTrans("ruRU", "LID_DUNGEONTRACKER_ENABLED", "Показыв
 AzerothCompendium:AddTrans("ruRU", "LID_DUNGEONVISIBILITY", "Настроить видимость")
 AzerothCompendium:AddTrans("ruRU", "LID_DUNGEONVISIBILITYDONE", "Готово")
 AzerothCompendium:AddTrans("ruRU", "LID_ENTRANCE", "Вход в подземелье")
+AzerothCompendium:AddTrans("ruRU", "LID_EXPANDALLSECTIONS", "Развернуть все разделы")
+AzerothCompendium:AddTrans("ruRU", "LID_EXPANDALLSECTIONSHINT", "Дерево: разворачивает все разделы заданий по умолчанию вместо только текущего раздела. Сохраняется для этого персонажа.")
 AzerothCompendium:AddTrans("ruRU", "LID_FACTIONCAT_ARGENT", "Турнир Серебряного Авангарда")
 AzerothCompendium:AddTrans("ruRU", "LID_FACTIONCAT_DAILY", "Ежедневные задания")
 AzerothCompendium:AddTrans("ruRU", "LID_FACTIONCAT_DUNGEON", "Подземелья и рейды")

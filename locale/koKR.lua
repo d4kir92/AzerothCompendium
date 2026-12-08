@@ -81,6 +81,8 @@ AzerothCompendium:AddTrans("koKR", "LID_DUNGEONTRACKER_ENABLED", "던전과 공�
 AzerothCompendium:AddTrans("koKR", "LID_DUNGEONVISIBILITY", "표시 설정 편집")
 AzerothCompendium:AddTrans("koKR", "LID_DUNGEONVISIBILITYDONE", "완료")
 AzerothCompendium:AddTrans("koKR", "LID_ENTRANCE", "인스턴스 입구")
+AzerothCompendium:AddTrans("koKR", "LID_EXPANDALLSECTIONS", "모든 섹션 펼치기")
+AzerothCompendium:AddTrans("koKR", "LID_EXPANDALLSECTIONSHINT", "트리 보기: 현재 섹션만이 아니라 모든 퀘스트 섹션을 기본적으로 펼칩니다. 이 캐릭터에 저장됩니다.")
 AzerothCompendium:AddTrans("koKR", "LID_FACTIONCAT_ARGENT", "은빛 마상시합")
 AzerothCompendium:AddTrans("koKR", "LID_FACTIONCAT_DAILY", "일일 퀘스트")
 AzerothCompendium:AddTrans("koKR", "LID_FACTIONCAT_DUNGEON", "던전 및 공격대")

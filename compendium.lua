@@ -312,7 +312,7 @@ local function GetAllLoot(inst, countOnly, recipesOnly)
     local seen = {}
     if inst == nil then return list end
     for _, boss in ipairs(inst.bosses or {}) do
-        for _, entry in ipairs(AzerothCompendium:GetBossLoot(boss)) do
+        for _, entry in ipairs(AzerothCompendium:IsBossForPlayer(boss) and AzerothCompendium:GetBossLoot(boss) or {}) do
             local itemID = entry[1]
             if IsItemVisible(itemID) and (not recipesOnly or (entry.itemClass or select(6, AzerothCompendium:GetItemInfoInstant(itemID))) == 9) then
                 local row = seen[itemID]
@@ -381,7 +381,7 @@ local function GetSharedLootSources(itemID)
             for _, inst in ipairs(AzerothCompendium:GetInstances(kind)) do
                 if not inst.vendor and IsInstanceVisible(inst) then
                     for _, boss in ipairs(inst.bosses or {}) do
-                        if not boss.trash then
+                        if not boss.trash and AzerothCompendium:IsBossForPlayer(boss) then
                             local seen = {}
                             for _, drop in ipairs(boss.loot or {}) do
                                 local id = drop[1]
@@ -427,7 +427,7 @@ local function InstanceMatches(inst)
     if Matches(inst.name) then return true end
     if inst.currencyID and Matches(AzerothCompendium:GetCostCurrencyName(inst.currencyID)) then return true end
     for _, boss in ipairs(inst.bosses or {}) do
-        if BossMatches(boss) then return true end
+        if AzerothCompendium:IsBossForPlayer(boss) and BossMatches(boss) then return true end
     end
 
     for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(inst)) do
@@ -2072,11 +2072,12 @@ local function GetBossList()
     local found, total = 0, 0
     for index, boss in ipairs(selectedInstance.bosses or {}) do
         order[boss] = index
-        if not selectedInstance.vendor and not boss.trash then
+        local forPlayer = AzerothCompendium:IsBossForPlayer(boss)
+        if not selectedInstance.vendor and not boss.trash and forPlayer then
             total = total + 1
             if AzerothCompendium:IsBossFound(boss) then found = found + 1 end
         end
-        if (not selectedInstance.vendor or VisibleLootCount(boss) > 0) and BossMatches(boss) and not AzerothCompendium:IsBossSpoilerHidden(boss) and AzerothCompendium:IsBossForPlayer(boss) then tinsert(list, boss) end
+        if (not selectedInstance.vendor or VisibleLootCount(boss) > 0) and BossMatches(boss) and not AzerothCompendium:IsBossSpoilerHidden(boss) and forPlayer then tinsert(list, boss) end
     end
     compendium.bossesFound, compendium.bossesTotal = found, total
 
@@ -3475,7 +3476,9 @@ function MapPins.Update(view)
         local level = nil
         if kind == "boss" then
             boss = MapPins.FindBoss(entry[4])
-            if boss ~= nil and AzerothCompendium:IsBossSpoilerHidden(boss) then
+            if boss ~= nil and not MapPins.debug and not AzerothCompendium:IsBossForPlayer(boss) then
+                boss = nil
+            elseif boss ~= nil and AzerothCompendium:IsBossSpoilerHidden(boss) then
                 boss = nil
                 spoilerHidden = spoilerHidden + 1
             end
@@ -3719,7 +3722,8 @@ local function RefreshDetail(keepLootScroll)
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         compendium.detailCount:ClearAllPoints()
-        compendium.detailCount:SetPoint("RIGHT", compendium.questTree.viewMode == "flow" and compendium.factionToggle.lockedFilter or compendium.factionToggle.completedFilter, "LEFT", -12, 0)
+        local leftFilter = compendium.questTree.viewMode == "flow" and compendium.factionToggle.lockedFilter or compendium.questTree.viewMode == "tree" and compendium.factionToggle.expandAllFilter or compendium.factionToggle.completedFilter
+        compendium.detailCount:SetPoint("RIGHT", leftFilter, "LEFT", -12, 0)
         local countText = AzerothCompendium:Trans("LID_QUESTCOUNT", nil, CountInstanceQuests(compendium.questTree.graph))
         local masked = AzerothCompendium:CountMaskedQuests(compendium.questTree.graph)
         if masked > 0 then countText = countText .. " · " .. AzerothCompendium:Trans("LID_QUESTSPOILERCOUNT", nil, masked) end
@@ -3773,7 +3777,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.factionToggle:LayoutButtons(true)
         compendium.factionToggle:UpdateLockedFilter()
         compendium.detailCount:ClearAllPoints()
-        compendium.detailCount:SetPoint("RIGHT", compendium.factionToggle.lockedFilter:IsShown() and compendium.factionToggle.lockedFilter or compendium.factionToggle.completedFilter, "LEFT", -12, 0)
+        compendium.detailCount:SetPoint("RIGHT", compendium.factionToggle:GetLeftmostFilter(), "LEFT", -12, 0)
         compendium.detailCount:SetText(AzerothCompendium:Trans("LID_QUESTCOUNT", nil, CountInstanceQuests(graph)))
         compendium.detailCount:Show()
         UpdateTabs(compendium.detailTabs, detailKind)
@@ -6721,12 +6725,13 @@ function SearchSuggest.Build()
                 tinsert(instances, {kind = kind, inst = inst, name = name, lower = Lower(name)})
                 if journal then tinsert(questInstances, {kind, inst}) end
                 for _, boss in ipairs(inst.bosses or {}) do
-                    if journal and not boss.trash and not boss.all and not boss.recipes then
+                    local forPlayer = AzerothCompendium:IsBossForPlayer(boss)
+                    if journal and forPlayer and not boss.trash and not boss.all and not boss.recipes then
                         local bossName = AzerothCompendium:GetBossName(boss) or ""
                         tinsert(bosses, {kind = kind, inst = inst, boss = boss, name = bossName, lower = Lower(bossName), alt = boss.name and Lower(boss.name) or nil})
                     end
 
-                    for _, loot in ipairs(boss.loot or {}) do
+                    for _, loot in ipairs(forPlayer and boss.loot or {}) do
                         AddItem(loot[1], {kind = kind, inst = inst, boss = boss})
                     end
                 end
@@ -9192,6 +9197,28 @@ local function CreateJournal()
 
     compendium.factionToggle.lockedFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
     compendium.factionToggle.lockedFilter:Hide()
+    compendium.factionToggle.expandAllFilter = CreateFrame("CheckButton", nil, compendium.factionToggle, "UICheckButtonTemplate")
+    compendium.factionToggle.expandAllFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.QUESTTREEEXPANDALL == true)
+    compendium.factionToggle.expandAllFilter:SetScript("OnClick", function(owner)
+        ACOTABPC = ACOTABPC or {}
+        ACOTABPC.QUESTTREEEXPANDALL = owner:GetChecked() == true
+        compendium.questTree.collapseOverride = {}
+        compendium.questTree:Layout()
+        if compendium.detailQuestTree and compendium.detailQuestTree:IsShown() then
+            compendium.detailQuestTree.collapseOverride = {}
+            compendium.detailQuestTree:Layout()
+        end
+    end)
+
+    compendium.factionToggle.expandAllFilter:SetScript("OnEnter", function(owner)
+        GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_EXPANDALLSECTIONS")))
+        GameTooltip:AddLine(AzerothCompendium:Trans("LID_EXPANDALLSECTIONSHINT"), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+
+    compendium.factionToggle.expandAllFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    compendium.factionToggle.expandAllFilter:Hide()
     do
         local toggle = compendium.factionToggle
         local _, playerClass = UnitClass("player")
@@ -9199,12 +9226,20 @@ local function CreateJournal()
         AzerothCompendium:MakeIconToggle(toggle.classHeader, classCoords and "Interface\\TargetingFrame\\UI-Classes-Circles" or "Interface\\Icons\\INV_Misc_QuestionMark", classCoords)        AzerothCompendium:MakeIconToggle(toggle.completedFilter, "Interface\\RaidFrame\\ReadyCheck-Ready")
         AzerothCompendium:MakeIconToggle(toggle.spoilerFilter, "Interface\\Icons\\Ability_Stealth")
         AzerothCompendium:MakeIconToggle(toggle.lockedFilter, "Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
+        AzerothCompendium:MakeIconToggle(toggle.expandAllFilter, "Interface\\Buttons\\UI-PlusButton-Up", {0.14, 0.86, 0.14, 0.86})
         toggle.separator = toggle:CreateTexture(nil, "ARTWORK")
         toggle.separator:SetSize(1, 20)
         toggle.separator:SetColorTexture(1, 1, 1, 0.2)
         toggle.factionSeparator = toggle:CreateTexture(nil, "ARTWORK")
         toggle.factionSeparator:SetSize(1, 20)
         toggle.factionSeparator:SetColorTexture(1, 1, 1, 0.2)
+        function toggle:GetLeftmostFilter()
+            if self.lockedFilter:IsShown() then return self.lockedFilter end
+            if self.expandAllFilter:IsShown() then return self.expandAllFilter end
+
+            return self.completedFilter
+        end
+
         function toggle:LayoutButtons(questMode)
             local alliance, horde = self.buttons[1], self.buttons[2]
             for _, region in ipairs({self.classHeader, self.spoilerFilter, self.separator, self.factionSeparator, self.completedFilter, alliance, horde}) do
@@ -9214,6 +9249,8 @@ local function CreateJournal()
             self.separator:SetShown(questMode)
             self.factionSeparator:Show()
             if not questMode then
+                self.lockedFilter:Hide()
+                self.expandAllFilter:Hide()
                 alliance:SetPoint("LEFT", self, "LEFT", 0, 0)
                 horde:SetPoint("LEFT", self, "LEFT", 34, 0)
                 self.factionSeparator:SetPoint("RIGHT", alliance, "LEFT", -8, 0)
@@ -9232,16 +9269,20 @@ local function CreateJournal()
             self.completedFilter:SetPoint("RIGHT", self.spoilerFilter:IsShown() and self.spoilerFilter or self.classHeader, "LEFT", -6, 0)
             self.lockedFilter:ClearAllPoints()
             self.lockedFilter:SetPoint("RIGHT", self.completedFilter, "LEFT", -6, 0)
+            self.expandAllFilter:ClearAllPoints()
+            self.expandAllFilter:SetPoint("RIGHT", self.completedFilter, "LEFT", -6, 0)
         end
 
         function toggle:UpdateLockedFilter()
             local activeTree = compendium.detailQuestTree and compendium.detailQuestTree:IsShown() and compendium.detailQuestTree or compendium.questTree
-            local flow = activeTree.viewMode == "flow"
-            self.lockedFilter:SetShown(flow and self:IsShown() and self.completedFilter:IsShown())
+            local visible = self:IsShown() and self.completedFilter:IsShown()
+            self.lockedFilter:SetShown(activeTree.viewMode == "flow" and visible)
             self.lockedFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.QUESTHIDELOCKED == true)
+            self.expandAllFilter:SetShown(activeTree.viewMode == "tree" and visible)
+            self.expandAllFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.QUESTTREEEXPANDALL == true)
             if (middleKind == "quests" and (listKind == "dungeon" or listKind == "raid") or listKind == "sets" and detailKind == "quests") and not compendium.overviewActive then
                 compendium.detailCount:ClearAllPoints()
-                compendium.detailCount:SetPoint("RIGHT", self.lockedFilter:IsShown() and self.lockedFilter or self.completedFilter, "LEFT", -12, 0)
+                compendium.detailCount:SetPoint("RIGHT", self:GetLeftmostFilter(), "LEFT", -12, 0)
             end
         end
 
