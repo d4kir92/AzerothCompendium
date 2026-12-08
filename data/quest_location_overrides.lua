@@ -1,7 +1,7 @@
 local _, AzerothCompendium = ...
 local OVERRIDES = {
 	inside = {92456, 92457, 92458, 92489, 96984, 96986, 96987, 96988},
-	startInside = {96987},
+	startInside = {96987, 94973, 94980},
 	endInside = {
 		[92459] = 16544,
 	},
