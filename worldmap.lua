@@ -316,7 +316,7 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["getPinAlpha"] = function(row)
         local hook = WorldMap.debugHook
         if hook ~= nil and hook.isDebug ~= nil and hook.isDebug() and hook.getPinAlpha ~= nil then return hook.getPinAlpha(row) end
-        return 1
+        return nil
     end,
     ["getPatrolDebug"] = function()
         local hook = WorldMap.debugHook

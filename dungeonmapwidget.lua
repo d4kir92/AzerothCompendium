@@ -1251,12 +1251,12 @@ function MapWidget:Toggle()
 end
 
 MapWidget.eventFrame = CreateFrame("Frame")
-for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE"}) do
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN"}) do
     pcall(MapWidget.eventFrame.RegisterEvent, MapWidget.eventFrame, event)
 end
 
 MapWidget.eventFrame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("mapwidget OnEvent", function(_, event)
-    if event == "QUEST_LOG_UPDATE" then
+    if event == "QUEST_LOG_UPDATE" or event == "QUEST_TURNED_IN" then
         MapWidget:RefreshPins()
     else
         MapWidget:CheckZone()

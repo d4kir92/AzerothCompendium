@@ -3510,7 +3510,8 @@ function MapPins.Update(view)
             pin.level = level
             pin.up = entry[5] == true
             pin.entry = entry
-            pin:SetAlpha(entry.deleted and 0.25 or MapPins.debug and MapPins.selected ~= nil and MapPins.selected ~= entry and 0.5 or 1)
+            local itemDone = not MapPins.debug and kind == "item" and AzerothCompendium.IsInstanceItemQuestCompleted ~= nil and AzerothCompendium:IsInstanceItemQuestCompleted(entry[4])
+            pin:SetAlpha(entry.deleted and 0.25 or MapPins.debug and MapPins.selected ~= nil and MapPins.selected ~= entry and 0.5 or itemDone and 0.5 or 1)
             MapPins.Style(pin)
             pin:Show()
         end

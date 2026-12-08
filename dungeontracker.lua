@@ -1780,6 +1780,7 @@ function Tracker:CreateFrame()
     if ButtonFrameTemplate_HidePortrait then pcall(ButtonFrameTemplate_HidePortrait, frame) end
     if type(frame.Inset) == "table" then frame.Inset:Hide() end
     AzerothCompendium:ApplyWidgetLayer(frame, "tracker")
+    frame:SetFrameStrata("HIGH")
     frame:SetToplevel(false)
     frame:SetMovable(true)
     frame:SetResizable(true)
@@ -2278,7 +2279,9 @@ end
 function Tracker:ShowRuns()
     self.listMode = true
     self.forced = true
-    self:CreateFrame():Show()
+    local frame = self:CreateFrame()
+    frame:Show()
+    frame:Raise()
     self:Refresh()
 end
 
@@ -2288,6 +2291,7 @@ function Tracker:ShowRun(run)
     self.lastViewed = run
     self.forced = true
     self:UpdateVisibility()
+    if self.frame then self.frame:Raise() end
 end
 
 function Tracker:RefreshRuns()
