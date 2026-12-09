@@ -1481,7 +1481,7 @@ end
 local function BuildListTree(graph)
     local quests, roots, objectiveSection = {}, {}, {}
     for _, node in ipairs(graph) do
-        if node.phases and node.phases.objective then objectiveSection[node.id] = node.section end
+        if node.phases and node.phases.objective and not node.extra then objectiveSection[node.id] = node.section end
     end
 
     local function GetListSection(node)
@@ -1495,7 +1495,7 @@ local function BuildListTree(graph)
             if node.instance or #node.children == 0 or IsListPrepEnd(node) then tinsert(roots, {node = node, section = GetListSection(node), key = "quest:" .. node.id, prerequisites = true}) end
         end
 
-        if node.phases and node.section ~= GetListSection(node) then
+        if node.phases and (node.extra or node.section ~= GetListSection(node)) then
             tinsert(roots, {node = node, section = node.section, key = "phase:" .. node.section .. ":" .. node.id, prerequisites = node.phases.accept == true})
         end
     end
