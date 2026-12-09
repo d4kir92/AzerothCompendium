@@ -2394,6 +2394,22 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         return groups
     end
 
+    local leadsToInstance = {}
+    local function LeadsToInstance(node, stack)
+        if leadsToInstance[node] ~= nil then return leadsToInstance[node] end
+        if stack[node] then return false end
+        stack[node] = true
+        local result = false
+        for _, child in ipairs(node.children) do
+            if child.instance or LeadsToInstance(child, stack) then result = true end
+        end
+
+        stack[node] = nil
+        leadsToInstance[node] = result
+
+        return result
+    end
+
     local isSet = inst ~= nil and inst.type == "sets"
     for _, node in ipairs(list) do
         IsBottom(node, {})
@@ -2414,6 +2430,8 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         elseif startInside[node.id] then
             node.section = 3
         elseif HasInstanceAncestor(node, instanceAncestors, {}) then
+            node.section = 4
+        elseif node.bottom and not LeadsToInstance(node, {}) then
             node.section = 4
         else
             node.section = 2
