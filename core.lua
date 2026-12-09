@@ -1606,8 +1606,7 @@ function AzerothCompendium:GetQuestVariants(questID)
     return variants
 end
 
-local function IsSingleQuestCompleted(questID)
-    if IsQuestForOpposingFaction(questID) then return false end
+function AzerothCompendium:IsQuestFlaggedDone(questID)
     if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
         local ok, completed = pcall(C_QuestLog.IsQuestFlaggedCompleted, questID)
         if ok then return completed == true end
@@ -1619,6 +1618,40 @@ local function IsSingleQuestCompleted(questID)
 
     return false
 end
+
+function AzerothCompendium:IsQuestTurnedInBefore(questID)
+    local turnedIn = type(ACOTABPC) == "table" and ACOTABPC["QUESTSTURNEDIN"]
+    return type(turnedIn) == "table" and turnedIn[questID] == true
+end
+
+local function IsSingleQuestCompleted(questID)
+    if IsQuestForOpposingFaction(questID) then return false end
+    return AzerothCompendium:IsQuestFlaggedDone(questID) or AzerothCompendium:IsQuestTurnedInBefore(questID)
+end
+
+AzerothCompendium.QuestTurnIns = {
+    frame = CreateFrame("Frame"),
+}
+
+AzerothCompendium.QuestTurnIns.frame:RegisterEvent("PLAYER_LOGIN")
+AzerothCompendium.QuestTurnIns.frame:RegisterEvent("QUEST_TURNED_IN")
+AzerothCompendium.QuestTurnIns.frame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("core QuestTurnIns", function(_, event, questID)
+    ACOTABPC = ACOTABPC or {}
+    if type(ACOTABPC["QUESTSTURNEDIN"]) ~= "table" then ACOTABPC["QUESTSTURNEDIN"] = {} end
+    local turnedIn = ACOTABPC["QUESTSTURNEDIN"]
+    if event == "PLAYER_LOGIN" then
+        for id in pairs(turnedIn) do
+            if AzerothCompendium:IsQuestFlaggedDone(id) then turnedIn[id] = nil end
+        end
+
+        return
+    end
+
+    questID = tonumber(questID)
+    if questID == nil or questID <= 0 then return end
+    turnedIn[questID] = true
+    AzerothCompendium.PerfCache.qCompleted[questID] = nil
+end))
 
 function AzerothCompendium:IsQuestCompleted(questID)
     local c = AzerothCompendium.PerfCache
