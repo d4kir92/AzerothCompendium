@@ -52,6 +52,7 @@ AzerothCompendium.LOADINGSCREENS = {
 	[568] = 131884,
 	[580] = 131873,
 	[585] = 131874,
+	[2981] = 131847,
 }
 
 AzerothCompendium.LOADINGSCREENS_WIDE = {
@@ -64,8 +65,6 @@ AzerothCompendium.LOADINGSCREENS_WIDE = {
 	[900003] = 7963734,
 	[900004] = 7963784,
 	[900005] = 7963783,
-	[2981] = 7963778,
-	[3052] = 7963774,
 }
 
 AzerothCompendium.LOADINGSCREENS_VENDOR = {
