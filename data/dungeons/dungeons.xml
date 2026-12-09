@@ -28,6 +28,8 @@
 	<Script file="scholomance.lua"/>
 	<Script file="the_shapers_terrace.lua"/>
 	<Script file="molten_core.lua"/>
+	<Script file="the_barrow_deeps.lua"/>
+	<Script file="hyjal_summit.lua"/>
 	<Script file="onyxias_lair.lua"/>
 	<Script file="blackwing_lair.lua"/>
 	<Script file="zulgurub.lua"/>

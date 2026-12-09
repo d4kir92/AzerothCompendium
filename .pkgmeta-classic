@@ -21,6 +21,7 @@ ignore:
   - data/cata/quest_rewards.lua
   - data/cata/sets.lua
   - data/cata/trash.lua
+  - data/currencies.lua
   - data/dungeons/ahnqiraj.lua
   - data/dungeons/alcaz_prison.lua
   - data/dungeons/blackfathom_deeps.lua
@@ -33,6 +34,7 @@ ignore:
   - data/dungeons/dungeons.xml
   - data/dungeons/excavation_site_wetlands.lua
   - data/dungeons/gnomeregan.lua
+  - data/dungeons/hyjal_summit.lua
   - data/dungeons/kroldok_stronghold.lua
   - data/dungeons/maraudon.lua
   - data/dungeons/molten_core.lua
@@ -47,6 +49,7 @@ ignore:
   - data/dungeons/scholomance.lua
   - data/dungeons/shadowfang_keep.lua
   - data/dungeons/stratholme.lua
+  - data/dungeons/the_barrow_deeps.lua
   - data/dungeons/the_deadmines.lua
   - data/dungeons/the_drowned_city.lua
   - data/dungeons/the_hall_of_thanes.lua
@@ -57,7 +60,9 @@ ignore:
   - data/dungeons/wailing_caverns.lua
   - data/dungeons/zulfarrak.lua
   - data/dungeons/zulgurub.lua
+  - data/forever_sets.lua
   - data/instances.lua
+  - data/instance_achievements_forever.lua
   - data/instance_entrances.lua
   - data/instance_entrances_forever.lua
   - data/instance_wings.lua

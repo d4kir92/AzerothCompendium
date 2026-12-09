@@ -615,6 +615,8 @@ AzerothCompendium.RAIDSIZES = {
     [564] = 25,
     [565] = 25,
     [580] = 25,
+    [2981] = 20,
+    [3052] = 10,
 }
 
 AzerothCompendium.FOREVER_HIDDEN_INSTANCES = {
@@ -1007,6 +1009,11 @@ function AzerothCompendium:GetInstanceBaseName(inst)
         if info and info.name and info.name ~= "" then return info.name end
     end
 
+    if not inst.vendor and not inst.factionID and type(inst.id) == "number" and inst.id < 10000 and GetRealZoneText then
+        local name = GetRealZoneText(inst.id)
+        if type(name) == "string" and name ~= "" then return name end
+    end
+
     return inst.name
 end
 
@@ -1314,8 +1321,8 @@ function AzerothCompendium:GetBossName(boss)
     end
 
     local names = AzerothCompendium:GetLanguage() == "deDE" and AzerothCompendium.BOSSNAMES or nil
-    if names and boss.npcs and boss.npcs[1] then
-        local localized = names[boss.npcs[1]]
+    if names then
+        local localized = boss.npcs and boss.npcs[1] and names[boss.npcs[1]] or boss.name and names[boss.name]
         if localized then return localized end
     end
 
