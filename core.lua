@@ -2606,18 +2606,22 @@ end
 local function AddQuestPrerequisiteTooltip(tooltip, questID)
     local lines = {}
     for _, inst in ipairs(FindTooltipQuestInstances(tooltip, GetQuestInstancesByQuestID(), questID)) do
-        tinsert(lines, AzerothCompendium:Trans(inst.type == "raid" and "LID_RAIDQUESTFOR" or "LID_DUNGEONQUESTFOR", nil, AzerothCompendium:GetInstanceName(inst)))
+        tinsert(lines, {AzerothCompendium:Trans(inst.type == "raid" and "LID_RAIDQUESTFOR" or "LID_DUNGEONQUESTFOR", nil, AzerothCompendium:GetInstanceName(inst)), inst.type == "raid"})
     end
 
     for _, inst in ipairs(FindTooltipQuestInstances(tooltip, GetPrerequisiteInstancesByQuestID(), questID)) do
-        tinsert(lines, AzerothCompendium:Trans("LID_PREREQUISITEFOR", nil, AzerothCompendium:GetInstanceName(inst)))
+        tinsert(lines, {AzerothCompendium:Trans("LID_PREREQUISITEFOR", nil, AzerothCompendium:GetInstanceName(inst)), inst.type == "raid"})
     end
 
     local added = false
     for _, line in ipairs(lines) do
-        local text = AzerothCompendium:GetCompendiumTooltipLabel(line)
+        local text = AzerothCompendium:GetCompendiumTooltipLabel(line[1])
         if not TooltipContainsLine(tooltip, text) then
-            tooltip:AddLine(text, 1, 0.82, 0, true)
+            if line[2] then
+                tooltip:AddLine(text, 0.3, 0.85, 0.21, true)
+            else
+                tooltip:AddLine(text, 0.4, 0.88, 1, true)
+            end
             added = true
         end
     end
