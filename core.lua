@@ -1448,6 +1448,8 @@ AzerothCompendium.EVENTQUESTS = {
 
 AzerothCompendium.HolidayEvents = {
     active = nil,
+    lastCalendarActive = nil,
+    lastCalendarDay = nil,
     calendarReady = false,
     checkedAt = nil,
     CACHE_SECONDS = 30,
@@ -1455,18 +1457,65 @@ AzerothCompendium.HolidayEvents = {
     frame = CreateFrame("Frame"),
 }
 
-function AzerothCompendium.HolidayEvents.TimeValue(info)
-    if type(info) ~= "table" then return nil end
-    local year, month, day = tonumber(info.year), tonumber(info.month), tonumber(info.monthDay)
+function AzerothCompendium.HolidayEvents.CanRead(...)
+    local isSecret = issecretvalue
+    local canAccess = canaccessvalue
+    local isSecretTable = issecrettable
+    local canAccessTable = canaccesstable
+    if isSecret == nil and isSecretTable == nil then return true end
+    for i = 1, select("#", ...) do
+        local value = select(i, ...)
+        if value ~= nil then
+            if type(value) == "table" and isSecretTable ~= nil then
+                local ok, secret = pcall(isSecretTable, value)
+                if not ok or secret == true then
+                    if canAccessTable == nil then return false end
+                    local okAccess, accessible = pcall(canAccessTable, value)
+                    if not okAccess or accessible ~= true then return false end
+                end
+            end
+
+            if isSecret ~= nil then
+                local ok, secret = pcall(isSecret, value)
+                if not ok or secret == true then
+                    if canAccess == nil then return false end
+                    local okAccess, accessible = pcall(canAccess, value)
+                    if not okAccess or accessible ~= true then return false end
+                end
+            end
+        end
+    end
+
+    return true
+end
+
+function AzerothCompendium.HolidayEvents.DayKey(info)
+    local he = AzerothCompendium.HolidayEvents
+    if type(info) ~= "table" or not he.CanRead(info) then return nil end
+    local rawYear, rawMonth, rawDay = info.year, info.month, info.monthDay
+    if not he.CanRead(rawYear, rawMonth, rawDay) then return nil end
+    local year, month, day = tonumber(rawYear), tonumber(rawMonth), tonumber(rawDay)
     if not year or not month or not day then return nil end
 
-    return ((year * 100 + month) * 100 + day) * 10000 + (tonumber(info.hour) or 0) * 100 + (tonumber(info.minute) or 0)
+    return year * 10000 + month * 100 + day
+end
+
+function AzerothCompendium.HolidayEvents.TimeValue(info)
+    local he = AzerothCompendium.HolidayEvents
+    if type(info) ~= "table" or not he.CanRead(info) then return nil end
+    local rawYear, rawMonth, rawDay, rawHour, rawMinute = info.year, info.month, info.monthDay, info.hour, info.minute
+    if not he.CanRead(rawYear, rawMonth, rawDay, rawHour, rawMinute) then return nil end
+    local year, month, day = tonumber(rawYear), tonumber(rawMonth), tonumber(rawDay)
+    if not year or not month or not day then return nil end
+
+    return ((year * 100 + month) * 100 + day) * 10000 + (tonumber(rawHour) or 0) * 100 + (tonumber(rawMinute) or 0)
 end
 
 function AzerothCompendium.HolidayEvents.GetNow()
+    local he = AzerothCompendium.HolidayEvents
     if C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime then
         local ok, now = pcall(C_DateAndTime.GetCurrentCalendarTime)
-        if ok and type(now) == "table" and now.year then return now end
+        if ok and type(now) == "table" and he.CanRead(now) and he.CanRead(now.year, now.month, now.monthDay, now.hour, now.minute) and now.year then return now end
     end
 
     if date then
@@ -1480,9 +1529,12 @@ function AzerothCompendium.HolidayEvents.GetNow()
 end
 
 function AzerothCompendium.HolidayEvents.MatchHoliday(event)
-    local eventID = tonumber(event.eventID)
-    local title = type(event.title) == "string" and event.title or nil
-    for _, key in ipairs(AzerothCompendium.HolidayEvents.order) do
+    local he = AzerothCompendium.HolidayEvents
+    if type(event) ~= "table" or not he.CanRead(event) then return nil end
+    local rawID, rawTitle = event.eventID, event.title
+    local eventID = he.CanRead(rawID) and tonumber(rawID) or nil
+    local title = he.CanRead(rawTitle) and type(rawTitle) == "string" and rawTitle or nil
+    for _, key in ipairs(he.order) do
         local holiday = AzerothCompendium.HOLIDAYS[key]
         if holiday then
             if eventID and holiday.ids and holiday.ids[eventID] then return key end
@@ -1498,8 +1550,11 @@ function AzerothCompendium.HolidayEvents.MatchHoliday(event)
 end
 
 function AzerothCompendium.HolidayEvents.IsInFixedWindow(fixed, now)
-    if not fixed or not now or not now.month or not now.monthDay then return false end
-    local value = now.month * 100 + now.monthDay
+    local he = AzerothCompendium.HolidayEvents
+    if not fixed or type(now) ~= "table" or not he.CanRead(now) then return false end
+    local month, day = now.month, now.monthDay
+    if not he.CanRead(month, day) or not month or not day then return false end
+    local value = month * 100 + day
     local startValue = fixed.startMonth * 100 + fixed.startDay
     local endValue = fixed.endMonth * 100 + fixed.endDay
     if startValue <= endValue then return value >= startValue and value <= endValue end
@@ -1507,51 +1562,86 @@ function AzerothCompendium.HolidayEvents.IsInFixedWindow(fixed, now)
     return value >= startValue or value <= endValue
 end
 
+function AzerothCompendium.HolidayEvents.ReadEvent(event, nowValue)
+    local he = AzerothCompendium.HolidayEvents
+    if type(event) ~= "table" then return nil, nil end
+    if not he.CanRead(event) then return false, nil end
+    local seqType, calType, evType = event.sequenceType, event.calendarType, event.eventType
+    if not he.CanRead(seqType, calType, evType) then return false, nil end
+    if seqType == "INFO" then return true, nil end
+    local isHoliday = calType == "HOLIDAY" or (Enum and Enum.CalendarEventType and evType == Enum.CalendarEventType.Holiday)
+    if not isHoliday then return true, nil end
+    if not he.CanRead(event.eventID) and not he.CanRead(event.title) then return false, nil end
+    local key = he.MatchHoliday(event)
+    if not key then return true, nil end
+    local startValue = he.TimeValue(event.startTime)
+    local endValue = he.TimeValue(event.endTime)
+    if (not startValue or nowValue >= startValue) and (not endValue or nowValue <= endValue) then return true, key end
+
+    return true, nil
+end
+
 function AzerothCompendium.HolidayEvents.ScanCalendar(now)
-    if now == nil then return nil end
+    local he = AzerothCompendium.HolidayEvents
+    if type(now) ~= "table" or not he.CanRead(now) then return nil end
+    local nowYear, nowMonth, nowDay = now.year, now.month, now.monthDay
+    if not he.CanRead(nowYear, nowMonth, nowDay) or not nowYear or not nowMonth or not nowDay then return nil end
     if not (C_Calendar and C_Calendar.GetMonthInfo and C_Calendar.GetNumDayEvents and C_Calendar.GetDayEvent) then return nil end
     local okInfo, info = pcall(C_Calendar.GetMonthInfo, 0)
-    if not okInfo or type(info) ~= "table" or not info.year or not info.month then return nil end
-    local offset = (now.year - info.year) * 12 + (now.month - info.month)
-    local okCount, count = pcall(C_Calendar.GetNumDayEvents, offset, now.monthDay)
-    if not okCount or type(count) ~= "number" then return nil end
-    if count == 0 and not AzerothCompendium.HolidayEvents.calendarReady then return nil end
+    if not okInfo or type(info) ~= "table" or not he.CanRead(info) then return nil end
+    local infoYear, infoMonth = info.year, info.month
+    if not he.CanRead(infoYear, infoMonth) or not infoYear or not infoMonth then return nil end
+    local offset = (nowYear - infoYear) * 12 + (nowMonth - infoMonth)
+    local okCount, count = pcall(C_Calendar.GetNumDayEvents, offset, nowDay)
+    if not okCount or not he.CanRead(count) or type(count) ~= "number" then return nil end
+    if count == 0 and not he.calendarReady then return nil end
 
     local active = {}
-    for _, key in ipairs(AzerothCompendium.HolidayEvents.order) do
+    for _, key in ipairs(he.order) do
         active[key] = false
     end
 
-    local nowValue = AzerothCompendium.HolidayEvents.TimeValue(now)
+    local nowValue = he.TimeValue(now)
     if not nowValue then return nil end
+    local sawSecret = false
+    local readableCount = 0
     for index = 1, count do
-        local okEvent, event = pcall(C_Calendar.GetDayEvent, offset, now.monthDay, index)
-        if okEvent and type(event) == "table" and event.sequenceType ~= "INFO" then
-            local isHoliday = event.calendarType == "HOLIDAY" or (Enum and Enum.CalendarEventType and event.eventType == Enum.CalendarEventType.Holiday)
-            if isHoliday then
-                local key = AzerothCompendium.HolidayEvents.MatchHoliday(event)
-                if key then
-                    local startValue = AzerothCompendium.HolidayEvents.TimeValue(event.startTime)
-                    local endValue = AzerothCompendium.HolidayEvents.TimeValue(event.endTime)
-                    if (not startValue or nowValue >= startValue) and (not endValue or nowValue <= endValue) then active[key] = true end
-                end
+        local okEvent, event = pcall(C_Calendar.GetDayEvent, offset, nowDay, index)
+        if okEvent then
+            local readable, key = he.ReadEvent(event, nowValue)
+            if readable == false then
+                sawSecret = true
+            elseif readable == true then
+                readableCount = readableCount + 1
+                if key then active[key] = true end
             end
         end
     end
 
-    return active
+    if sawSecret and readableCount == 0 then return nil end
+
+    return active, sawSecret
 end
 
 function AzerothCompendium.HolidayEvents.Evaluate()
     local he = AzerothCompendium.HolidayEvents
     local now = he.GetNow()
-    local active = he.ScanCalendar(now)
-    if active == nil then
-        active = {}
-        for _, key in ipairs(he.order) do
-            local holiday = AzerothCompendium.HOLIDAYS[key]
-            active[key] = holiday and holiday.fixed and he.IsInFixedWindow(holiday.fixed, now) or false
+    local dayKey = he.DayKey(now)
+    local active, sawSecret = he.ScanCalendar(now)
+    if active ~= nil then
+        if not sawSecret and dayKey ~= nil then
+            he.lastCalendarActive = active
+            he.lastCalendarDay = dayKey
         end
+
+        return active
+    end
+
+    if he.lastCalendarActive ~= nil and dayKey ~= nil and he.lastCalendarDay == dayKey then return he.lastCalendarActive end
+    active = {}
+    for _, key in ipairs(he.order) do
+        local holiday = AzerothCompendium.HOLIDAYS[key]
+        active[key] = holiday and holiday.fixed and he.IsInFixedWindow(holiday.fixed, now) or false
     end
 
     return active
