@@ -513,12 +513,18 @@ function AzerothCompendium:IsFlavorLocked()
 end
 
 AzerothCompendium.FlavorMaxLevels = {
+    forever = 60,
     classic_era = 60,
     tbc = 70,
     wrath = 80,
     cata = 85,
     mists = 90
 }
+
+function AzerothCompendium:GetFlavorMaxLevel(flavor)
+    flavor = flavor or AzerothCompendium:GetFlavor()
+    return AzerothCompendium.FlavorMaxLevels[flavor] or AzerothCompendium.FlavorMaxLevels.classic_era
+end
 
 function AzerothCompendium:IsInstanceInFlavor(inst)
     if inst == nil or AzerothCompendium:GetExpansionClientFlavor() == nil then return true end
@@ -1348,6 +1354,264 @@ AzerothCompendium.ITEMGATEDQUESTS = {
     [7944] = 19443,
 }
 
+AzerothCompendium.HOLIDAYS = {
+    winterveil = {
+        ids = {[141] = true},
+        fixed = {startMonth = 12, startDay = 15, endMonth = 1, endDay = 2},
+        titles = {"Winter Veil", "Winterhauch"},
+    },
+    lunar = {
+        ids = {[327] = true},
+        fixed = {startMonth = 1, startDay = 15, endMonth = 3, endDay = 6},
+        titles = {"Lunar Festival", "Mondfest"},
+    },
+    love = {
+        ids = {[335] = true, [423] = true},
+        fixed = {startMonth = 2, startDay = 1, endMonth = 2, endDay = 28},
+        titles = {"Love is in the Air", "Liebe liegt in der Luft"},
+    },
+    midsummer = {
+        ids = {[341] = true},
+        fixed = {startMonth = 6, startDay = 21, endMonth = 7, endDay = 5},
+        titles = {"Midsummer", "Sonnenwendfest"},
+    },
+    brewfest = {
+        ids = {[372] = true},
+        fixed = {startMonth = 9, startDay = 20, endMonth = 10, endDay = 6},
+        titles = {"Brewfest", "Braufest"},
+    },
+    hallows = {
+        ids = {[324] = true},
+        fixed = {startMonth = 10, startDay = 18, endMonth = 11, endDay = 1},
+        titles = {"Hallow's End", "Schlotternächte"},
+    },
+}
+
+AzerothCompendium.EVENTQUESTS = {
+    [8619] = "lunar",
+    [8635] = "lunar",
+    [8644] = "lunar",
+    [8676] = "lunar",
+    [8713] = "lunar",
+    [8727] = "lunar",
+    [13017] = "lunar",
+    [13021] = "lunar",
+    [13022] = "lunar",
+    [13023] = "lunar",
+    [13065] = "lunar",
+    [13066] = "lunar",
+    [13067] = "lunar",
+    [11135] = "hallows",
+    [11220] = "hallows",
+    [11242] = "hallows",
+    [11392] = "hallows",
+    [11401] = "hallows",
+    [11403] = "hallows",
+    [11404] = "hallows",
+    [11405] = "hallows",
+    [11691] = "midsummer",
+    [11696] = "midsummer",
+    [11886] = "midsummer",
+    [11891] = "midsummer",
+    [11955] = "midsummer",
+    [11972] = "midsummer",
+    [11976] = "midsummer",
+    [12012] = "midsummer",
+    [11441] = "brewfest",
+    [11442] = "brewfest",
+    [11446] = "brewfest",
+    [11447] = "brewfest",
+    [12062] = "brewfest",
+    [12318] = "brewfest",
+    [12491] = "brewfest",
+    [12492] = "brewfest",
+    [14483] = "love",
+    [14488] = "love",
+    [24536] = "love",
+    [24541] = "love",
+    [24576] = "love",
+    [24655] = "love",
+    [24656] = "love",
+    [24657] = "love",
+    [24745] = "love",
+    [24792] = "love",
+    [24793] = "love",
+    [24804] = "love",
+    [24805] = "love",
+    [24848] = "love",
+    [24849] = "love",
+    [24850] = "love",
+    [24851] = "love",
+    [29054] = "love",
+    [29144] = "love",
+}
+
+AzerothCompendium.HolidayEvents = {
+    active = nil,
+    calendarReady = false,
+    checkedAt = nil,
+    CACHE_SECONDS = 30,
+    order = {"winterveil", "lunar", "love", "midsummer", "brewfest", "hallows"},
+    frame = CreateFrame("Frame"),
+}
+
+function AzerothCompendium.HolidayEvents.TimeValue(info)
+    if type(info) ~= "table" then return nil end
+    local year, month, day = tonumber(info.year), tonumber(info.month), tonumber(info.monthDay)
+    if not year or not month or not day then return nil end
+
+    return ((year * 100 + month) * 100 + day) * 10000 + (tonumber(info.hour) or 0) * 100 + (tonumber(info.minute) or 0)
+end
+
+function AzerothCompendium.HolidayEvents.GetNow()
+    if C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime then
+        local ok, now = pcall(C_DateAndTime.GetCurrentCalendarTime)
+        if ok and type(now) == "table" and now.year then return now end
+    end
+
+    if date then
+        local stamp = date("*t")
+        if type(stamp) == "table" then
+            return {year = stamp.year, month = stamp.month, monthDay = stamp.day, hour = stamp.hour, minute = stamp.min}
+        end
+    end
+
+    return nil
+end
+
+function AzerothCompendium.HolidayEvents.MatchHoliday(event)
+    local eventID = tonumber(event.eventID)
+    local title = type(event.title) == "string" and event.title or nil
+    for _, key in ipairs(AzerothCompendium.HolidayEvents.order) do
+        local holiday = AzerothCompendium.HOLIDAYS[key]
+        if holiday then
+            if eventID and holiday.ids and holiday.ids[eventID] then return key end
+            if title and holiday.titles then
+                for _, needle in ipairs(holiday.titles) do
+                    if title:find(needle, 1, true) then return key end
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
+function AzerothCompendium.HolidayEvents.IsInFixedWindow(fixed, now)
+    if not fixed or not now or not now.month or not now.monthDay then return false end
+    local value = now.month * 100 + now.monthDay
+    local startValue = fixed.startMonth * 100 + fixed.startDay
+    local endValue = fixed.endMonth * 100 + fixed.endDay
+    if startValue <= endValue then return value >= startValue and value <= endValue end
+
+    return value >= startValue or value <= endValue
+end
+
+function AzerothCompendium.HolidayEvents.ScanCalendar(now)
+    if now == nil then return nil end
+    if not (C_Calendar and C_Calendar.GetMonthInfo and C_Calendar.GetNumDayEvents and C_Calendar.GetDayEvent) then return nil end
+    local okInfo, info = pcall(C_Calendar.GetMonthInfo, 0)
+    if not okInfo or type(info) ~= "table" or not info.year or not info.month then return nil end
+    local offset = (now.year - info.year) * 12 + (now.month - info.month)
+    local okCount, count = pcall(C_Calendar.GetNumDayEvents, offset, now.monthDay)
+    if not okCount or type(count) ~= "number" then return nil end
+    if count == 0 and not AzerothCompendium.HolidayEvents.calendarReady then return nil end
+
+    local active = {}
+    for _, key in ipairs(AzerothCompendium.HolidayEvents.order) do
+        active[key] = false
+    end
+
+    local nowValue = AzerothCompendium.HolidayEvents.TimeValue(now)
+    if not nowValue then return nil end
+    for index = 1, count do
+        local okEvent, event = pcall(C_Calendar.GetDayEvent, offset, now.monthDay, index)
+        if okEvent and type(event) == "table" and event.sequenceType ~= "INFO" then
+            local isHoliday = event.calendarType == "HOLIDAY" or (Enum and Enum.CalendarEventType and event.eventType == Enum.CalendarEventType.Holiday)
+            if isHoliday then
+                local key = AzerothCompendium.HolidayEvents.MatchHoliday(event)
+                if key then
+                    local startValue = AzerothCompendium.HolidayEvents.TimeValue(event.startTime)
+                    local endValue = AzerothCompendium.HolidayEvents.TimeValue(event.endTime)
+                    if (not startValue or nowValue >= startValue) and (not endValue or nowValue <= endValue) then active[key] = true end
+                end
+            end
+        end
+    end
+
+    return active
+end
+
+function AzerothCompendium.HolidayEvents.Evaluate()
+    local he = AzerothCompendium.HolidayEvents
+    local now = he.GetNow()
+    local active = he.ScanCalendar(now)
+    if active == nil then
+        active = {}
+        for _, key in ipairs(he.order) do
+            local holiday = AzerothCompendium.HOLIDAYS[key]
+            active[key] = holiday and holiday.fixed and he.IsInFixedWindow(holiday.fixed, now) or false
+        end
+    end
+
+    return active
+end
+
+function AzerothCompendium.HolidayEvents.GetActive()
+    local he = AzerothCompendium.HolidayEvents
+    local stamp = GetTime and GetTime() or 0
+    if he.active == nil or he.checkedAt == nil or stamp - he.checkedAt >= he.CACHE_SECONDS then
+        he.active = he.Evaluate()
+        he.checkedAt = stamp
+    end
+
+    return he.active
+end
+
+function AzerothCompendium.HolidayEvents.StatesDiffer(a, b)
+    for _, key in ipairs(AzerothCompendium.HolidayEvents.order) do
+        if (a and a[key]) ~= (b and b[key]) then return true end
+    end
+
+    return false
+end
+
+function AzerothCompendium:RefreshHolidayEvents(calendarReady)
+    local he = AzerothCompendium.HolidayEvents
+    if calendarReady then he.calendarReady = true end
+    local previous = he.active
+    he.active = he.Evaluate()
+    he.checkedAt = GetTime and GetTime() or 0
+    if not he.StatesDiffer(previous, he.active) then return false end
+    AzerothCompendium:InvalidateInstanceQuests()
+    if AzerothCompendium.OnHolidayEventsChanged then AzerothCompendium:OnHolidayEventsChanged() end
+
+    return true
+end
+
+function AzerothCompendium:GetQuestEventKey(questID)
+    return questID and AzerothCompendium.EVENTQUESTS and AzerothCompendium.EVENTQUESTS[questID] or nil
+end
+
+function AzerothCompendium:IsHolidayActive(key)
+    if key == nil or AzerothCompendium.HOLIDAYS[key] == nil then return true end
+
+    return AzerothCompendium.HolidayEvents.GetActive()[key] == true
+end
+
+for _, event in ipairs({"PLAYER_LOGIN", "CALENDAR_UPDATE_EVENT_LIST"}) do
+    pcall(AzerothCompendium.HolidayEvents.frame.RegisterEvent, AzerothCompendium.HolidayEvents.frame, event)
+end
+
+AzerothCompendium.HolidayEvents.frame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("core HolidayEvents", function(_, event)
+    if event == "PLAYER_LOGIN" then
+        if C_Calendar and C_Calendar.OpenCalendar then pcall(C_Calendar.OpenCalendar) end
+        AzerothCompendium:RefreshHolidayEvents(false)
+    else
+        AzerothCompendium:RefreshHolidayEvents(true)
+    end
+end))
+
 AzerothCompendium.QUESTREQUIREDITEMS = AzerothCompendium.QUESTREQUIREDITEMS or {}
 
 AzerothCompendium.QUESTNOTES = {
@@ -1416,6 +1680,8 @@ end
 
 function AzerothCompendium:IsQuestUnavailable(questID)
     if AzerothCompendium.UNAVAILABLEQUESTS and AzerothCompendium.UNAVAILABLEQUESTS[questID] then return true end
+    local holidayKey = AzerothCompendium.EVENTQUESTS and AzerothCompendium.EVENTQUESTS[questID]
+    if holidayKey ~= nil and not AzerothCompendium:IsHolidayActive(holidayKey) and not AzerothCompendium:IsQuestActive(questID) then return true end
     local itemID = AzerothCompendium.ITEMGATEDQUESTS[questID]
     if itemID == nil or AzerothCompendium:IsQuestActive(questID) then return false end
     local getCount = C_Item and C_Item.GetItemCount or GetItemCount
@@ -1438,13 +1704,60 @@ function AzerothCompendium:GetItemGatedQuestState()
     return mask
 end
 
+function AzerothCompendium:GetHolidayQuestState()
+    local c = AzerothCompendium.PerfCache
+    local now = GetTime and GetTime() or 0
+    if c.holidayState ~= nil and (now - (c.holidayTime or 0)) < 0.25 then return c.holidayState end
+    local active = AzerothCompendium.HolidayEvents.GetActive()
+    local mask = 0
+    local bitVal = 1
+    for _, key in ipairs(AzerothCompendium.HolidayEvents.order) do
+        if active[key] == true then mask = mask + bitVal end
+        bitVal = bitVal * 2
+    end
+
+    local activeExtra = nil
+    for questID, holidayKey in pairs(AzerothCompendium.EVENTQUESTS) do
+        if active[holidayKey] ~= true and AzerothCompendium:IsQuestActive(questID) then
+            activeExtra = activeExtra or {}
+            tinsert(activeExtra, questID)
+        end
+    end
+
+    local state = tostring(mask)
+    if activeExtra then
+        table.sort(activeExtra)
+        state = state .. ":" .. table.concat(activeExtra, ",")
+    end
+
+    c.holidayState = state
+    c.holidayTime = now
+    return state
+end
+
 local instanceQuestCache = {lists = {}}
 function AzerothCompendium:InvalidateInstanceQuests()
     instanceQuestCache.key = nil
     if instanceQuestCache.player then instanceQuestCache.player.key = nil end
     local c = AzerothCompendium.PerfCache
     c.gatedState = nil
+    c.holidayState = nil
     c.questStatusTime = 0
+    c.prerequisiteInstancesByQuestID = nil
+    c.questInstancesByQuestID = nil
+end
+
+function AzerothCompendium:IsMaxLevelDungeonQuestLocked(inst, quest)
+    if inst == nil or inst.type ~= "dungeon" or quest == nil then return false end
+    local maxLevel = AzerothCompendium:GetFlavorMaxLevel()
+    local playerLevel = UnitLevel and UnitLevel("player") or 0
+    if playerLevel <= 0 or playerLevel >= maxLevel then return false end
+    local questID = type(quest) == "table" and quest[1] or quest
+    if AzerothCompendium:IsQuestActive(questID) then return false end
+    local recLevel = AzerothCompendium:GetQuestRecommendedLevel(quest)
+    local reqLevel = AzerothCompendium:GetQuestRequiredLevel(quest)
+
+    return recLevel >= maxLevel and reqLevel >= maxLevel
 end
 
 function AzerothCompendium:GetInstanceQuests(inst, playerOnly)
@@ -1462,10 +1775,15 @@ function AzerothCompendium:GetInstanceQuests(inst, playerOnly)
     local horde = playerOnly and not IsOpposingQuestSide(2) or not playerOnly and AzerothCompendium:IsQuestSideVisible(2)
     local flavor = AzerothCompendium:GetFlavor()
     local gated = AzerothCompendium:GetItemGatedQuestState()
-    if cache.key ~= true or cache.flavor ~= flavor or cache.alliance ~= alliance or cache.horde ~= horde or cache.onlyOwnClass ~= onlyOwnClass or cache.onlyOwnProfession ~= onlyOwnProfession or cache.profKey ~= profKey or cache.gated ~= gated then
+    local holidayState = AzerothCompendium:GetHolidayQuestState()
+    local playerLevel = UnitLevel and UnitLevel("player") or 0
+    local atMaxLevel = playerLevel <= 0 or playerLevel >= AzerothCompendium:GetFlavorMaxLevel(flavor)
+    if cache.key ~= true or cache.flavor ~= flavor or cache.alliance ~= alliance or cache.horde ~= horde or cache.onlyOwnClass ~= onlyOwnClass or cache.onlyOwnProfession ~= onlyOwnProfession or cache.profKey ~= profKey or cache.gated ~= gated or cache.holidayState ~= holidayState or cache.atMaxLevel ~= atMaxLevel then
         wipe(cache.lists)
         cache.key = true
         cache.gated = gated
+        cache.holidayState = holidayState
+        cache.atMaxLevel = atMaxLevel
         cache.flavor = flavor
         cache.alliance = alliance
         cache.horde = horde
@@ -1480,7 +1798,7 @@ function AzerothCompendium:GetInstanceQuests(inst, playerOnly)
     local available = {}
     for _, quest in ipairs(quests) do
         local sideVisible = playerOnly and not IsOpposingQuestSide(quest[3]) or not playerOnly and AzerothCompendium:IsQuestSideVisible(quest[3])
-        if AzerothCompendium:IsQuestForFlavor(quest[1]) and not AzerothCompendium:IsQuestUnavailable(quest[1]) and sideVisible and not AzerothCompendium:IsPlaceholderQuest(quest[1]) and (not onlyOwnClass or AzerothCompendium:IsQuestForPlayerClass(quest[1])) and (not onlyOwnProfession or AzerothCompendium:IsQuestForPlayerProfession(quest[1])) then
+        if AzerothCompendium:IsQuestForFlavor(quest[1]) and not AzerothCompendium:IsQuestUnavailable(quest[1]) and not AzerothCompendium:IsMaxLevelDungeonQuestLocked(inst, quest) and sideVisible and not AzerothCompendium:IsPlaceholderQuest(quest[1]) and (not onlyOwnClass or AzerothCompendium:IsQuestForPlayerClass(quest[1])) and (not onlyOwnProfession or AzerothCompendium:IsQuestForPlayerProfession(quest[1])) then
             tinsert(available, quest)
         end
     end
@@ -2298,7 +2616,8 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         end
 
         local profHidden = onlyOwnProfession and not AzerothCompendium:IsQuestForPlayerProfession(questID)
-        local hidden = IsQuestHidden(questID, playerOnly) or classHidden or profHidden
+        local maxLevelHidden = customQuests == nil and AzerothCompendium:IsMaxLevelDungeonQuestLocked(inst, questID)
+        local hidden = IsQuestHidden(questID, playerOnly) or classHidden or profHidden or maxLevelHidden
         hiddenCache[questID] = hidden
         return hidden
     end
@@ -2740,11 +3059,11 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     return list
 end
 
-local prerequisiteInstancesByQuestID = nil
-
 local function GetPrerequisiteInstancesByQuestID()
-    if prerequisiteInstancesByQuestID ~= nil then return prerequisiteInstancesByQuestID end
-    prerequisiteInstancesByQuestID = {}
+    local c = AzerothCompendium.PerfCache
+    if c.prerequisiteInstancesByQuestID ~= nil then return c.prerequisiteInstancesByQuestID end
+    local map = {}
+    c.prerequisiteInstancesByQuestID = map
     local prereqsMap = AzerothCompendium.QUESTPREREQUISITES or {}
     local chainsMap = AzerothCompendium.QUESTCHAINS or {}
     local eligible = {}
@@ -2762,10 +3081,10 @@ local function GetPrerequisiteInstancesByQuestID()
         if visited[id] or not IsEligible(id) then return end
         visited[id] = true
         if id ~= rootID then
-            local list = prerequisiteInstancesByQuestID[id]
+            local list = map[id]
             if list == nil then
                 list = {}
-                prerequisiteInstancesByQuestID[id] = list
+                map[id] = list
                 seen[id] = {}
             end
             if not seen[id][inst.id] then
@@ -2804,7 +3123,7 @@ local function GetPrerequisiteInstancesByQuestID()
         end
     end
 
-    return prerequisiteInstancesByQuestID
+    return map
 end
 
 local function GetTooltipQuestTitle(tooltip)
@@ -2825,19 +3144,19 @@ local function TooltipContainsLine(tooltip, text)
     return false
 end
 
-local questInstancesByQuestID = nil
-
 local function GetQuestInstancesByQuestID()
-    if questInstancesByQuestID ~= nil then return questInstancesByQuestID end
-    questInstancesByQuestID = {}
+    local c = AzerothCompendium.PerfCache
+    if c.questInstancesByQuestID ~= nil then return c.questInstancesByQuestID end
+    local map = {}
+    c.questInstancesByQuestID = map
     for _, inst in ipairs(AzerothCompendium.INSTANCES or {}) do
         for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(inst)) do
-            questInstancesByQuestID[quest[1]] = questInstancesByQuestID[quest[1]] or {}
-            tinsert(questInstancesByQuestID[quest[1]], inst)
+            map[quest[1]] = map[quest[1]] or {}
+            tinsert(map[quest[1]], inst)
         end
     end
 
-    return questInstancesByQuestID
+    return map
 end
 
 local function FindTooltipQuestInstances(tooltip, destinations, questID)

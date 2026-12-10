@@ -11201,6 +11201,16 @@ function AzerothCompendiumAPI.ShowBossLoot(key, npcID)
     return true
 end
 
+function AzerothCompendium:OnHolidayEventsChanged()
+    if compendium == nil then return end
+    if not compendium:IsShown() then
+        compendium.viewDirty = true
+        return
+    end
+
+    AzerothCompendium:RefreshCompendium()
+end
+
 local loader = CreateFrame("Frame")
 AzerothCompendium:RegisterEvent(loader, "PLAYER_LOGIN")
 AzerothCompendium:RegisterEvent(loader, "PLAYER_LEVEL_UP")
@@ -11307,11 +11317,19 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
     end
 
     if event == "PLAYER_LEVEL_UP" then
+        AzerothCompendium:InvalidateInstanceQuests()
         if compendium ~= nil and not compendium:IsShown() then
             compendium.viewDirty = true
             return
         end
-        AzerothCompendium:After(0, function() if compendium ~= nil and listKind == "dungeon" then RefreshInstances() end end, "AzerothCompendium:RelevantLevel")
+        AzerothCompendium:After(0, function()
+            AzerothCompendium:InvalidateInstanceQuests()
+            if compendium == nil or not compendium:IsShown() then return end
+            if listKind == "dungeon" then
+                RefreshInstances()
+                if middleKind == "quests" and compendium.questTree ~= nil then compendium.questTree:SetGraph(GetQuestGraph()) end
+            end
+        end, "AzerothCompendium:RelevantLevel")
         return
     end
 
