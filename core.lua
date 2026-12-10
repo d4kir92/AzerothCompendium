@@ -3521,7 +3521,7 @@ end
 
 function AzerothCompendium:SetOnlyMyProfessions(value)
     AzerothCompendium:SetConfig("ONLYMYPROFESSIONS", value == true)
-    AzerothCompendium:ResetQuestCache()
+    AzerothCompendium:InvalidateInstanceQuests()
     if AzerothCompendium.SyncCompendiumProfessionFilter then AzerothCompendium:SyncCompendiumProfessionFilter() end
 end
 

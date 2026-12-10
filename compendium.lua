@@ -1951,7 +1951,6 @@ function AzerothCompendium:SetScopedProfessionFilter(value)
     ACOTAB = ACOTAB or {}
     ACOTAB.PROFESSIONFILTERS = ACOTAB.PROFESSIONFILTERS or {}
     ACOTAB.PROFESSIONFILTERS[scope] = value == true
-    self:ResetQuestCache()
     self:RefreshCompendium()
 end
 
@@ -11136,7 +11135,7 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
 
     if event == "SKILL_LINES_CHANGED" then
         AzerothCompendium.professionCache = nil
-        AzerothCompendium:ResetQuestCache()
+        AzerothCompendium:InvalidateInstanceQuests()
         if compendium ~= nil and not compendium:IsShown() then
             compendium.viewDirty = true
             return
