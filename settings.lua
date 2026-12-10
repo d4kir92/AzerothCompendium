@@ -433,6 +433,24 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
             AzerothCompendium.DungeonTracker:NotifyMapChange()
         end
     end, "LID_DUNGEONTRACKER_ENABLED", "2026-11-14")
+    AddTooltip(AddCheckbox("DUNGEONTRACKER_AUTOPOST", false, nil, "LID_DUNGEONTRACKER_AUTOPOST", "2026-12-10"), "LID_DUNGEONTRACKER_AUTOPOST", "LID_DUNGEONTRACKER_AUTOPOSTDESC")
+    acoset.trackerChatLang = acoset:AddDropdown({
+        ["label"] = "LID_DUNGEONTRACKER_CHATLANG",
+        ["search"] = "DUNGEONTRACKER_CHATLANG",
+        ["choices"] = languageChoices,
+        ["value"] = AzerothCompendium:GetConfig("DUNGEONTRACKER_CHATLANG", "enUS"),
+        ["added"] = "2026-12-10",
+        ["func"] = function(value)
+            AzerothCompendium:SV(ACOTAB, "DUNGEONTRACKER_CHATLANG", value)
+            if AzerothCompendium.DungeonTracker and AzerothCompendium.DungeonTracker.RefreshPostPrompt then
+                AzerothCompendium.DungeonTracker:RefreshPostPrompt()
+            end
+        end,
+    })
+    acoset.trackerChatLang:EnableMouse(true)
+    AddTooltip(acoset.trackerChatLang, "LID_DUNGEONTRACKER_CHATLANG", "LID_DUNGEONTRACKER_CHATLANGDESC")
+    if acoset.trackerChatLang.control then AddTooltip(acoset.trackerChatLang.control, "LID_DUNGEONTRACKER_CHATLANG", "LID_DUNGEONTRACKER_CHATLANGDESC") end
+    tinsert(labels, {acoset.trackerChatLang.Label, acoset.trackerChatLang.uiElement, "LID_DUNGEONTRACKER_CHATLANG"})
     AddCategory("DUNGEONMAPWIDGET", nil, "2026-11-24")
     AddCheckbox("DUNGEONMAPWIDGET", true, function() if AzerothCompendium.DungeonMapWidget then AzerothCompendium.DungeonMapWidget:UpdateVisibility() end end, "LID_DUNGEONMAPWIDGET_ENABLED", "2026-11-24")
     AddCategory("QUESTWIDGET", nil, "2026-11-23")

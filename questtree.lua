@@ -113,6 +113,39 @@ local STATUS_TEXT = {
     ["locked"] = "LID_QUESTLOCKED"
 }
 
+local TREE_METRICS = {
+    normal = {
+        minW = NODE_MIN_W,
+        maxW = NODE_MAX_W,
+        padTop = NODE_PAD_TOP,
+        padBottom = NODE_PAD_BOTTOM,
+        gapX = GAP_X,
+        gapY = GAP_Y,
+        pad = PAD,
+        headerH = HEADER_H,
+        boxGap = BOX_GAP,
+        compact = false,
+    },
+    compact = {
+        minW = 140,
+        maxW = 195,
+        padTop = 4,
+        padBottom = 4,
+        gapX = 10,
+        gapY = 12,
+        pad = 8,
+        headerH = 26,
+        boxGap = 14,
+        compact = true,
+    },
+}
+
+local function GetTreeMetrics()
+    if AzerothCompendium:GetConfig("QUESTTREECOMPACT", false) == true then return TREE_METRICS.compact end
+
+    return TREE_METRICS.normal
+end
+
 local function IsQuestLocked(node)
     while node and node.parents and #node.parents == 1 and node.parents[1].id == node.id do
         node = node.parents[1]
@@ -740,8 +773,10 @@ local function IsCompactNode(node)
     return node.phases ~= nil and not node.phases.turnin
 end
 
-local function GetNodeHeight(node)
-    local height = NODE_PAD_TOP + TITLE_H + NODE_PAD_BOTTOM
+local function GetNodeHeight(node, metrics)
+    metrics = metrics or TREE_METRICS.normal
+    local height = metrics.padTop + TITLE_H + metrics.padBottom
+    if metrics.compact then return height end
     if GetPhaseText(node) then height = height + TEXT_LINE_H end
     if node.id == 959 and not Spoiler.IsMasked(node) then height = height + 2 * TEXT_LINE_H end
     if GetProvidedItem(node.id) then height = height + REWARD_LINE_H end
@@ -760,9 +795,15 @@ local function PlaceLine(region, button, y, height)
     region:SetHeight(height)
 end
 
-local function UpdateNode(button, node, width)
+local function UpdateNode(button, node, width, metrics)
+    metrics = metrics or TREE_METRICS.normal
+    local padTop = metrics.padTop
     button.node = node
     button:SetSize(width, node.h)
+    button.statusIcon:ClearAllPoints()
+    button.statusIcon:SetPoint("TOPLEFT", button, "TOPLEFT", NODE_PAD_X - 1, -padTop)
+    button.outsideIcon:ClearAllPoints()
+    button.outsideIcon:SetPoint("TOPRIGHT", button, "TOPRIGHT", -NODE_PAD_X + 1, -padTop)
     local status = GetQuestStatus(node.id, node)
     local statusIcon = STATUS_ICON[status]
     button.statusIcon:SetTexture(statusIcon[1])
@@ -786,7 +827,7 @@ local function UpdateNode(button, node, width)
     local groupCount, groupTotal = GetGroupQuestCount(node.id)
     if groupCount then
         button.groupText:ClearAllPoints()
-        button.groupText:SetPoint("RIGHT", button, "TOPRIGHT", -rightInset, -(NODE_PAD_TOP + STATUS_ICON_SIZE / 2))
+        button.groupText:SetPoint("RIGHT", button, "TOPRIGHT", -rightInset, -(padTop + STATUS_ICON_SIZE / 2))
         button.groupText:SetText(format("%d/%d", groupCount, groupTotal))
         if groupCount >= groupTotal then
             button.groupText:SetTextColor(0.4, 0.9, 0.4)
@@ -807,7 +848,29 @@ local function UpdateNode(button, node, width)
     local border = STATUS_BORDER[status]
     button.border:SetColor(border[1], border[2], border[3], border[4])
     AzerothCompendium.Theme:Paint(button.accent, border)
-    local y = NODE_PAD_TOP + TITLE_H
+    if metrics.compact then
+        button.levelText:Hide()
+        button.classText:Hide()
+        button.professionText:Hide()
+        button.soloText:Hide()
+        button.phaseText:Hide()
+        button.providedLabel:Hide()
+        button.providedIcon:Hide()
+        button.providedName:Hide()
+        button.rewardLabel:Hide()
+        button.overflow:Hide()
+        button.xpText:Hide()
+        button.moneyText:Hide()
+        for _, icon in ipairs(button.icons) do
+            icon:Hide()
+        end
+
+        button:Show()
+
+        return
+    end
+
+    local y = padTop + TITLE_H
     local requiredLevel = GetNodeRequiredLevel(node)
     local classText = AzerothCompendium:GetQuestClassText(node.id)
     if requiredLevel then
@@ -1479,7 +1542,8 @@ local function GetKeyLineInfo(attunement)
     return icon or 134400, AzerothCompendium:HasAttunementKey(attunement.key) and KEY_OWNED_ICON or KEY_MISSING_ICON, name .. "  |cffa0a0a0" .. GetAttunementDetail(attunement) .. "|r"
 end
 
-local function UpdateKeyLine(line, attunement, box)
+local function UpdateKeyLine(line, attunement, box, headerH)
+    headerH = headerH or HEADER_H
     line.attunement = attunement
     if attunement == nil or attunement.key == nil then
         line:Hide()
@@ -1487,12 +1551,10 @@ local function UpdateKeyLine(line, attunement, box)
         return
     end
 
-    if line:GetParent() ~= box then
-        line:SetParent(box)
-        line:ClearAllPoints()
-        line:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -HEADER_H)
-        line:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, -HEADER_H)
-    end
+    if line:GetParent() ~= box then line:SetParent(box) end
+    line:ClearAllPoints()
+    line:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -headerH)
+    line:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, -headerH)
 
     line:SetFrameLevel(box:GetFrameLevel() + 1)
     local icon, status, text = GetKeyLineInfo(attunement)
@@ -3336,13 +3398,13 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         end
     end
 
-    local function ReturnGutterX(parentNode, childNode, nodeW)
-        if childNode.x < parentNode.x then return parentNode.x - GAP_X / 2 end
+    local function ReturnGutterX(parentNode, childNode, nodeW, gapX)
+        if childNode.x < parentNode.x then return parentNode.x - gapX / 2 end
 
-        return parentNode.x + nodeW + GAP_X / 2
+        return parentNode.x + nodeW + gapX / 2
     end
 
-    local function AddEdge(parentNode, childNode, nodeW, gapY)
+    local function AddEdge(parentNode, childNode, nodeW, metrics)
         if parentNode == childNode then return end
         local px = parentNode.x + nodeW / 2
         local py = parentNode.y + parentNode.h
@@ -3351,9 +3413,9 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         local r, g, b, a = EdgeColor(parentNode, childNode)
         local half = LINE_W / 2
         if cy <= py then
-            local gutterX = ReturnGutterX(parentNode, childNode, nodeW)
-            local exitY = py + PAD / 2
-            local entryY = cy - PAD + 3
+            local gutterX = ReturnGutterX(parentNode, childNode, nodeW, metrics.gapX)
+            local exitY = py + metrics.pad / 2
+            local entryY = cy - metrics.pad + 3
             AddLine(px - half, py, LINE_W, exitY - py, r, g, b, a)
             AddLine(min(px, gutterX) - half, exitY - half, math.abs(gutterX - px) + LINE_W, LINE_W, r, g, b, a)
             AddLine(gutterX - half, entryY, LINE_W, exitY - entryY, r, g, b, a)
@@ -3370,25 +3432,25 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             return
         end
 
-        local midY = cy - gapY / 2
-        if parentNode.section ~= childNode.section then midY = tree.boxTops[childNode.section] - BOX_GAP / 2 end
+        local midY = cy - metrics.gapY / 2
+        if parentNode.section ~= childNode.section then midY = tree.boxTops[childNode.section] - metrics.boxGap / 2 end
         AddLine(px - half, py, LINE_W, midY - py, r, g, b, a)
         AddLine(min(px, cx) - half, midY - half, math.abs(cx - px) + LINE_W, LINE_W, r, g, b, a)
         AddLine(cx - half, midY, LINE_W, cy - midY, r, g, b, a)
     end
 
-    local function AddCollapsedEdges(node, visibleSet, IsBoxVisible, nodeW)
+    local function AddCollapsedEdges(node, visibleSet, IsBoxVisible, nodeW, metrics)
         local incoming, outgoing, returnIn, returnOut = {}, {}, {}, {}
         for _, parentNode in ipairs(node.parents) do
             if visibleSet[parentNode] then
-                AddEdge(parentNode, node, nodeW, GAP_Y)
+                AddEdge(parentNode, node, nodeW, metrics)
             elseif parentNode.section < node.section and IsBoxVisible(parentNode.section) then
                 local r, g, b, a, prio = EdgeColor(parentNode, node)
                 local cur = incoming[parentNode.section]
                 if cur == nil or prio > cur[5] then incoming[parentNode.section] = {r, g, b, a, prio} end
             elseif parentNode.section > node.section and parentNode.x ~= nil and IsBoxVisible(parentNode.section) then
                 local r, g, b, a, prio = EdgeColor(parentNode, node)
-                local gutterX = ReturnGutterX(parentNode, node, nodeW)
+                local gutterX = ReturnGutterX(parentNode, node, nodeW, metrics.gapX)
                 local key = parentNode.section .. ":" .. gutterX
                 local cur = returnIn[key]
                 if cur == nil or prio > cur[5] then returnIn[key] = {r, g, b, a, prio, parentNode.section, gutterX} end
@@ -3404,7 +3466,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
                     if cur == nil or prio > cur[5] then outgoing[childNode.section] = {r, g, b, a, prio} end
                 elseif childNode.section < node.section and childNode.x ~= nil then
                     local r, g, b, a, prio = EdgeColor(node, childNode)
-                    local gutterX = ReturnGutterX(node, childNode, nodeW)
+                    local gutterX = ReturnGutterX(node, childNode, nodeW, metrics.gapX)
                     local key = childNode.section .. ":" .. gutterX
                     local cur = returnOut[key]
                     if cur == nil or prio > cur[5] then returnOut[key] = {r, g, b, a, prio, childNode.section, gutterX} end
@@ -3418,7 +3480,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         for section = 1, SECTION_COUNT do
             local inColor = incoming[section]
             if inColor then
-                local startY = tree.boxTops[section] + HEADER_H
+                local startY = tree.boxTops[section] + metrics.headerH
                 if node.y > startY then AddLine(cx, startY, LINE_W, node.y - startY, inColor[1], inColor[2], inColor[3], inColor[4]) end
             end
 
@@ -3430,7 +3492,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             end
         end
 
-        local entryY = node.y - PAD + 3
+        local entryY = node.y - metrics.pad + 3
         for _, entry in pairs(returnIn) do
             local startY = tree.boxTops[entry[6]]
             local gutterX = entry[7]
@@ -3443,9 +3505,9 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         end
 
         local py = node.y + node.h
-        local exitY = py + PAD / 2
+        local exitY = py + metrics.pad / 2
         for _, entry in pairs(returnOut) do
-            local endY = tree.boxTops[entry[6]] + HEADER_H
+            local endY = tree.boxTops[entry[6]] + metrics.headerH
             local gutterX = entry[7]
             if exitY > endY then
                 AddLine(cx, py, LINE_W, exitY - py, entry[1], entry[2], entry[3], entry[4])
@@ -3801,8 +3863,14 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             box:SetFrameLevel(baseLevel + 1)
         end
         lineLayer:SetFrameLevel(baseLevel + 2)
+        local metrics = GetTreeMetrics()
+        local pad = metrics.pad
+        local gapX = metrics.gapX
+        local gapY = metrics.gapY
+        local headerH = metrics.headerH
+        local boxGap = metrics.boxGap
         local viewW = (scroll:GetWidth() or 0) / self.zoom
-        if viewW <= 0 then viewW = NODE_MIN_W + 2 * PAD end
+        if viewW <= 0 then viewW = metrics.minW + 2 * pad end
         local attunement = graph.attunement
         local keySection = attunement ~= nil and attunement.key ~= nil and (attunement.opens ~= nil and 3 or 1) or nil
         local function IsBoxVisible(section)
@@ -3885,54 +3953,54 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
 
         local nodeH = 0
         for _, node in ipairs(graph) do
-            node.h = GetNodeHeight(node)
+            node.h = GetNodeHeight(node, metrics)
             nodeH = max(nodeH, node.h)
         end
 
-        local viewCols = max(1, floor((viewW - 2 * PAD + GAP_X) / (NODE_MIN_W + GAP_X)))
+        local viewCols = max(1, floor((viewW - 2 * pad + gapX) / (metrics.minW + gapX)))
         local cols = max(viewCols, totalCols)
-        local nodeW = NODE_MIN_W
-        if cols == viewCols then nodeW = max(NODE_MIN_W, min(NODE_MAX_W, floor((viewW - 2 * PAD - (cols - 1) * GAP_X) / cols))) end
-        local rowStep = nodeH + GAP_Y
-        local colStep = nodeW + GAP_X
+        local nodeW = metrics.minW
+        if cols == viewCols then nodeW = max(metrics.minW, min(metrics.maxW, floor((viewW - 2 * pad - (cols - 1) * gapX) / cols))) end
+        local rowStep = nodeH + gapY
+        local colStep = nodeW + gapX
         local function HeaderHeight(section)
-            if section == keySection and not self.boxes[section].collapsed then return HEADER_H + KEY_LINE_H end
+            if section == keySection and not self.boxes[section].collapsed then return headerH + KEY_LINE_H end
 
-            return HEADER_H
+            return headerH
         end
 
         local function BoxHeight(section, count)
-            if self.boxes[section].collapsed then return HEADER_H end
+            if self.boxes[section].collapsed then return headerH end
             if count <= 0 then
                 if section == 1 then return HeaderHeight(section) + 4 end
 
                 return HeaderHeight(section) + EMPTY_H
             end
 
-            return HeaderHeight(section) + PAD + count * nodeH + (count - 1) * GAP_Y + PAD
+            return HeaderHeight(section) + pad + count * nodeH + (count - 1) * gapY + pad
         end
 
-        local canvasW = max(viewW, 2 * PAD + cols * nodeW + (cols - 1) * GAP_X)
+        local canvasW = max(viewW, 2 * pad + cols * nodeW + (cols - 1) * gapX)
         local canvasH = 0
         for section = 1, SECTION_COUNT do
             self.boxTops[section] = canvasH
-            if IsBoxVisible(section) then canvasH = canvasH + BoxHeight(section, rows[section]) + BOX_GAP end
+            if IsBoxVisible(section) then canvasH = canvasH + BoxHeight(section, rows[section]) + boxGap end
         end
 
-        canvasH = canvasH - BOX_GAP
+        canvasH = canvasH - boxGap
         self.bottomBoxTop = self.boxTops[3]
         for _, component in ipairs(components) do
             for _, node in ipairs(component.nodes) do
-                node.x = PAD + (component.col + node.column) * colStep
+                node.x = pad + (component.col + node.column) * colStep
                 if visibleSet[node] then
                     local row = node.layer
                     if node.section <= 2 then row = rows[node.section] - component.layers[node.section] + node.layer end
-                    node.y = self.boxTops[node.section] + HeaderHeight(node.section) + PAD + row * rowStep
+                    node.y = self.boxTops[node.section] + HeaderHeight(node.section) + pad + row * rowStep
                 end
             end
         end
 
-        UpdateKeyLine(self.keyLine, attunement, self.boxes[keySection or 1])
+        UpdateKeyLine(self.keyLine, attunement, self.boxes[keySection or 1], headerH)
         if keySection and self.boxes[keySection].collapsed then self.keyLine:Hide() end
         if #graph == 0 and attunement == nil then
             for _, box in ipairs(self.boxes) do
@@ -3945,6 +4013,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             self.empty:Hide()
             for section, box in ipairs(self.boxes) do
                 self:UpdateBoxTitle(section)
+                box.header:SetHeight(headerH - 2)
                 box.header.toggle:SetTexture(box.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
                 box.header.toggle:SetShown(box.collapsible)
                 box.title:SetPoint("LEFT", box.header, "LEFT", box.collapsible and 30 or 8, 0)
@@ -3972,8 +4041,8 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             else
                 button:ClearAllPoints()
                 button:SetPoint("TOPLEFT", canvas, "TOPLEFT", node.x, -node.y)
-                UpdateNode(button, node, nodeW)
-                AddCollapsedEdges(node, visibleSet, IsBoxVisible, nodeW)
+                UpdateNode(button, node, nodeW, metrics)
+                AddCollapsedEdges(node, visibleSet, IsBoxVisible, nodeW, metrics)
             end
         end
 

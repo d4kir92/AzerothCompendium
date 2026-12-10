@@ -3082,6 +3082,7 @@ function MapPins.Style(pin)
 end
 
 MapPins.extraKinds = {queststart = true, questend = true, marker = true}
+MapPins.tier = {boss = 2, item = 3, queststart = 4, questend = 4}
 MapPins.questIcons = {
     queststart = {{"QuestNormal", "Quest-Available"}, "Interface\\GossipFrame\\AvailableQuestIcon"},
     questend = {{"QuestTurnin", "Quest-Complete"}, "Interface\\GossipFrame\\ActiveQuestIcon"},
@@ -3140,6 +3141,14 @@ function MapPins.IsQuestPinVisible(entry)
     for _, prerequisiteID in ipairs(AzerothCompendium.QUESTPREREQUISITES and AzerothCompendium.QUESTPREREQUISITES[questID] or {}) do
         if not AzerothCompendium:IsQuestCompleted(prerequisiteID) then return false end
     end
+    return true
+end
+
+function MapPins.IsItemPinVisible(entry)
+    if MapPins.debug then return true end
+    local itemID = entry[4]
+    if type(itemID) ~= "number" or itemID <= 0 then return false end
+    if AzerothCompendium.IsInstanceItemPinVisible ~= nil then return AzerothCompendium:IsInstanceItemPinVisible(itemID) end
     return true
 end
 
@@ -3518,7 +3527,8 @@ function MapPins.Update(view)
         end
 
         local extra = kind == "marker" or (kind == "queststart" or kind == "questend") and MapPins.IsQuestPinVisible(entry)
-        if MapPins.IsEnabled(kind) and not MapPins.IsHidden(entry) and (kind == "entrance" or extra or kind == "item" and type(entry[4]) == "number" and (entry[4] > 0 or MapPins.debug) or boss ~= nil or level ~= nil) then
+        local itemVisible = kind == "item" and type(entry[4]) == "number" and MapPins.IsItemPinVisible(entry)
+        if MapPins.IsEnabled(kind) and not MapPins.IsHidden(entry) and (kind == "entrance" or extra or itemVisible or boss ~= nil or level ~= nil) then
             count = count + 1
             local pin = MapPins.pool[count]
             if pin == nil then
@@ -3526,14 +3536,6 @@ function MapPins.Update(view)
                 MapPins.pool[count] = pin
             end
 
-            local pinFrameLevel = view.viewport:GetFrameLevel() + 2 + count * 3
-            if kind == "boss" then
-                pinFrameLevel = pinFrameLevel + #data * 3
-            elseif kind == "queststart" or kind == "questend" then
-                pinFrameLevel = pinFrameLevel + #data * 6
-            end
-            pin:SetFrameLevel(pinFrameLevel)
-            pin.levelBadge:SetFrameLevel(pinFrameLevel + 2)
             pin.kind = kind
             pin.x = entry[2]
             pin.y = entry[3]
@@ -3545,6 +3547,20 @@ function MapPins.Update(view)
             pin:SetAlpha(entry.deleted and 0.25 or MapPins.debug and MapPins.selected ~= nil and MapPins.selected ~= entry and 0.5 or itemDone and 0.5 or 1)
             MapPins.Style(pin)
             pin:Show()
+        end
+    end
+
+    local baseLevel = view.viewport:GetFrameLevel()
+    local order = 0
+    for tier = 1, 4 do
+        for i = 1, count do
+            local pin = MapPins.pool[i]
+            if (MapPins.tier[pin.kind] or 1) == tier then
+                order = order + 1
+                local pinFrameLevel = baseLevel + 2 + order * 3
+                pin:SetFrameLevel(pinFrameLevel)
+                pin.levelBadge:SetFrameLevel(pinFrameLevel + 2)
+            end
         end
     end
 
@@ -3566,10 +3582,10 @@ function MapPins.Update(view)
         view.spoilerNotice.text:SetPoint("RIGHT", view.spoilerNotice, "RIGHT", -8, 0)
         view.spoilerNotice.text:SetWordWrap(false)
     end
-    view.spoilerNotice:SetFrameLevel(view.viewport:GetFrameLevel() + 8 + #(data or {}) * 9)
+    view.pinTopLevel = baseLevel + 6 + count * 3
+    view.spoilerNotice:SetFrameLevel(view.pinTopLevel + 4)
     view.spoilerNotice.text:SetText(AzerothCompendium:Trans("LID_SPOILERFREEMAP", nil, spoilerHidden))
     view.spoilerNotice:SetShown(spoilerHidden > 0 and view.info ~= nil)
-    view.pinTopLevel = view.viewport:GetFrameLevel() + 4 + #(data or {}) * 9
     if compendium.mapLevel and compendium.mapLevel:IsShown() then compendium.mapLevel:SetFrameLevel(view.pinTopLevel + 5) end
     MapPins.UpdateToggle(view)
     MapPins.Layout(view)
@@ -9305,6 +9321,25 @@ local function CreateJournal()
 
     compendium.factionToggle.expandAllFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
     compendium.factionToggle.expandAllFilter:Hide()
+    compendium.factionToggle.compactTreeFilter = CreateFrame("CheckButton", nil, compendium.factionToggle, "UICheckButtonTemplate")
+    compendium.factionToggle.compactTreeFilter:SetChecked(AzerothCompendium:GetConfig("QUESTTREECOMPACT", false) == true)
+    compendium.factionToggle.compactTreeFilter:SetScript("OnClick", function(owner)
+        AzerothCompendium:SetConfig("QUESTTREECOMPACT", owner:GetChecked() == true)
+        compendium.questTree:Layout()
+        if compendium.detailQuestTree and compendium.detailQuestTree:IsShown() then
+            compendium.detailQuestTree:Layout()
+        end
+    end)
+
+    compendium.factionToggle.compactTreeFilter:SetScript("OnEnter", function(owner)
+        GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_COMPACTTREEVIEW")))
+        GameTooltip:AddLine(AzerothCompendium:Trans("LID_COMPACTTREEVIEWHINT"), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+
+    compendium.factionToggle.compactTreeFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    compendium.factionToggle.compactTreeFilter:Hide()
     do
         local toggle = compendium.factionToggle
         local _, playerClass = UnitClass("player")
@@ -9315,6 +9350,7 @@ local function CreateJournal()
         AzerothCompendium:MakeIconToggle(toggle.spoilerFilter, "Interface\\Icons\\Ability_Stealth")
         AzerothCompendium:MakeIconToggle(toggle.lockedFilter, "Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
         AzerothCompendium:MakeIconToggle(toggle.expandAllFilter, "Interface\\Buttons\\UI-PlusButton-Up", {0.14, 0.86, 0.14, 0.86})
+        AzerothCompendium:MakeIconToggle(toggle.compactTreeFilter, "Interface\\Icons\\INV_Misc_Note_01")
         toggle.separator = toggle:CreateTexture(nil, "ARTWORK")
         toggle.separator:SetSize(1, 20)
         toggle.separator:SetColorTexture(1, 1, 1, 0.2)
@@ -9323,6 +9359,7 @@ local function CreateJournal()
         toggle.factionSeparator:SetColorTexture(1, 1, 1, 0.2)
         function toggle:GetLeftmostFilter()
             if self.lockedFilter:IsShown() then return self.lockedFilter end
+            if self.compactTreeFilter:IsShown() then return self.compactTreeFilter end
             if self.expandAllFilter:IsShown() then return self.expandAllFilter end
 
             return self.completedFilter
@@ -9339,6 +9376,7 @@ local function CreateJournal()
             if not questMode then
                 self.lockedFilter:Hide()
                 self.expandAllFilter:Hide()
+                self.compactTreeFilter:Hide()
                 alliance:SetPoint("LEFT", self, "LEFT", 0, 0)
                 horde:SetPoint("LEFT", self, "LEFT", 34, 0)
                 self.factionSeparator:SetPoint("RIGHT", alliance, "LEFT", -8, 0)
@@ -9362,6 +9400,8 @@ local function CreateJournal()
             self.lockedFilter:SetPoint("RIGHT", self.completedFilter, "LEFT", -6, 0)
             self.expandAllFilter:ClearAllPoints()
             self.expandAllFilter:SetPoint("RIGHT", self.completedFilter, "LEFT", -6, 0)
+            self.compactTreeFilter:ClearAllPoints()
+            self.compactTreeFilter:SetPoint("RIGHT", self.expandAllFilter, "LEFT", -6, 0)
         end
 
         function toggle:UpdateLockedFilter()
@@ -9371,6 +9411,8 @@ local function CreateJournal()
             self.lockedFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.QUESTHIDELOCKED == true)
             self.expandAllFilter:SetShown(activeTree.viewMode == "tree" and visible)
             self.expandAllFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.QUESTTREEEXPANDALL == true)
+            self.compactTreeFilter:SetShown(activeTree.viewMode == "tree" and visible)
+            self.compactTreeFilter:SetChecked(AzerothCompendium:GetConfig("QUESTTREECOMPACT", false) == true)
             if (middleKind == "quests" and (listKind == "dungeon" or listKind == "raid") or listKind == "sets" and detailKind == "quests") and not compendium.overviewActive then
                 compendium.detailCount:ClearAllPoints()
                 compendium.detailCount:SetPoint("RIGHT", self:GetLeftmostFilter(), "LEFT", -12, 0)

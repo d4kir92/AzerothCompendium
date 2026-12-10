@@ -92,6 +92,20 @@ Tracker.qualityNames = {
     [5] = "Legendary",
 }
 
+Tracker.moneySymbols = {
+    ["enUS"] = {"g", "s", "c"},
+    ["deDE"] = {"g", "s", "k"},
+    ["esES"] = {"o", "p", "c"},
+    ["esMX"] = {"o", "p", "c"},
+    ["frFR"] = {"o", "a", "c"},
+    ["itIT"] = {"o", "a", "r"},
+    ["koKR"] = {"g", "s", "c"},
+    ["ptBR"] = {"o", "p", "c"},
+    ["ruRU"] = {"з", "с", "м"},
+    ["zhCN"] = {"金", "银", "铜"},
+    ["zhTW"] = {"金", "銀", "銅"},
+}
+
 Tracker.icons = {}
 Tracker.elapsed = 0
 local function IsSecret(value)
@@ -100,6 +114,17 @@ end
 
 function Tracker:IsEnabled()
     return AzerothCompendium:GetConfig("DUNGEONTRACKER", true) == true
+end
+
+function Tracker:IsAutoPostEnabled()
+    return AzerothCompendium:GetConfig("DUNGEONTRACKER_AUTOPOST", false) == true
+end
+
+function Tracker:GetChatLanguage()
+    local lang = AzerothCompendium:GetConfig("DUNGEONTRACKER_CHATLANG", "enUS")
+    if type(lang) == "string" and lang ~= "" then return lang end
+
+    return "enUS"
 end
 
 function Tracker:GetRun()
@@ -529,6 +554,7 @@ function Tracker:ControlRun(action)
             run.paused = run.paused or now
         elseif action == "end" then
             run.ended = now
+            self:OnRunEnded(run, true)
         end
     end
 
@@ -568,6 +594,8 @@ function Tracker:ResetRun()
     self:LockRanked(run)
     self:EndRun(run)
     self:ArchiveRun(run)
+    self:HidePostPrompt()
+    self.pendingPostRun = nil
     ACOTABPC = ACOTABPC or {}
     ACOTABPC.DUNGEONRUN = nil
     self.viewRun = nil
@@ -625,6 +653,7 @@ function Tracker:CheckFinished(run)
     if #bosses > 0 and self:CountKilled(run, bosses) == #bosses then
         run.finished = time()
         self:UpdateBest(run)
+        if run.mode ~= "unranked" then self:OnRunEnded(run, false) end
     end
 end
 
@@ -1163,49 +1192,169 @@ function Tracker:FormatMoney(amount)
     return format("%dg %ds %dc", floor(amount / 10000), floor(amount % 10000 / 100), amount % 100)
 end
 
-function Tracker:FormatPlainMoney(amount)
+function Tracker:FormatPlainMoney(amount, lang)
     amount = max(0, floor(amount or 0))
+    local symbols = self.moneySymbols[lang or self:GetChatLanguage()] or self.moneySymbols.enUS
     local parts = {}
-    local units = {{floor(amount / 10000), GOLD_AMOUNT_SYMBOL or "g"}, {floor(amount % 10000 / 100), SILVER_AMOUNT_SYMBOL or "s"}, {amount % 100, COPPER_AMOUNT_SYMBOL or "c"}}
+    local units = {{floor(amount / 10000), symbols[1]}, {floor(amount % 10000 / 100), symbols[2]}, {amount % 100, symbols[3]}}
     for _, unit in ipairs(units) do
         if unit[1] > 0 or #parts > 0 then tinsert(parts, unit[1] .. unit[2]) end
     end
 
-    if #parts == 0 then return "0" .. (COPPER_AMOUNT_SYMBOL or "c") end
+    if #parts == 0 then return "0" .. symbols[3] end
 
     return table.concat(parts, " ")
 end
 
-function Tracker:PostToChat()
-    local run = self:GetShownRun()
+function Tracker:FormatChatMessage(run, richMoney)
+    local lang = self:GetChatLanguage()
+    local secondText = self:ShowsXP() and format(" %s: %s", AzerothCompendium:Trans("LID_DT_XP", lang), self:FormatNumber(run.xp or 0)) or format(" %s: %s", AzerothCompendium:Trans("LID_REPUTATION", lang), self:FormatNumber(run.rep or 0))
+    local moneyText = richMoney and self:FormatMoney(self:GetTotalGold(run)) or self:FormatPlainMoney(self:GetTotalGold(run), lang)
+
+    return format("[%s] %s: %s%s %s: %s", AzerothCompendium:Trans("LID_TITLE", lang), AzerothCompendium:Trans("LID_DT_TIME", lang), self:FormatTime(self:GetElapsed(run)), secondText, AzerothCompendium:Trans("LID_LOOT", lang), moneyText)
+end
+
+function Tracker:GetPostChannel()
+    if IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+    if IsInRaid and IsInRaid() then return "RAID" end
+    if (IsInGroup and IsInGroup()) or (GetNumPartyMembers and GetNumPartyMembers() > 0) then return "PARTY" end
+
+    return nil
+end
+
+function Tracker:IsChatLocked()
+    return (InCombatLockdown and InCombatLockdown()) or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) == true
+end
+
+function Tracker:NeedsChatHardwareInput(channel)
+    if channel == nil then return false end
+    local interface = GetBuildInfo and select(4, GetBuildInfo()) or 0
+
+    return type(interface) == "number" and interface >= 120000
+end
+
+function Tracker:CreatePostPrompt()
+    if self.postPrompt ~= nil then return self.postPrompt end
+    local frame = AzerothCompendium:CreateCompendiumDialog("AzerothCompendiumDungeonPostPrompt", AzerothCompendium:Trans("LID_TITLE"))
+    if ButtonFrameTemplate_HidePortrait then pcall(ButtonFrameTemplate_HidePortrait, frame) end
+    if type(frame.Inset) == "table" then frame.Inset:Hide() end
+    frame:SetFrameStrata("DIALOG")
+    frame:SetSize(360, 112)
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    frame.titleText = self:GetTitleRegion(frame)
+    frame.preview = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.preview:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
+    frame.preview:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -34)
+    frame.preview:SetJustifyH("CENTER")
+    frame.preview:SetWordWrap(true)
+    frame.send = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.send:SetSize(180, 26)
+    frame.send:SetPoint("BOTTOM", frame, "BOTTOM", 0, 14)
+    frame.send:SetScript("OnClick", function() Tracker:PostToChat(frame.run, true) end)
+    frame:Hide()
+    self.postPrompt = frame
+    AzerothCompendium:OnLanguage(function() Tracker:RefreshPostPrompt() end)
+
+    return frame
+end
+
+function Tracker:RefreshPostPrompt()
+    local frame = self.postPrompt
+    if frame == nil or not frame:IsShown() or frame.run == nil then return end
+    if frame.titleText then frame.titleText:SetText(AzerothCompendium:Trans("LID_TITLE")) end
+    frame.preview:SetText(self:FormatChatMessage(frame.run, false))
+    frame.send:SetText(AzerothCompendium:Trans("LID_DT_POSTCHAT"))
+    local textHeight = frame.preview.GetStringHeight and frame.preview:GetStringHeight() or 14
+    frame:SetHeight(max(106, ceil(textHeight) + 86))
+end
+
+function Tracker:ShowPostPrompt(run)
+    run = run or self:GetShownRun()
     if run == nil then return end
-    local secondText = self:ShowsXP() and format(" %s: %s", XP or "XP", self:FormatNumber(run.xp or 0)) or format(" %s: %s", AzerothCompendium:Trans("LID_REPUTATION"), self:FormatNumber(run.rep or 0))
-    local msg = format("[%s] %s: %s%s %s: %s", AzerothCompendium:Trans("LID_TITLE"), AzerothCompendium:Trans("LID_DT_TIME"), self:FormatTime(self:GetElapsed(run)), secondText, AzerothCompendium:Trans("LID_LOOT"), self:FormatPlainMoney(self:GetTotalGold(run)))
-    local channel = nil
-    if IsInGroup and LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
-        channel = "INSTANCE_CHAT"
-    elseif IsInRaid and IsInRaid() then
-        channel = "RAID"
-    elseif (IsInGroup and IsInGroup()) or (GetNumPartyMembers and GetNumPartyMembers() > 0) then
-        channel = "PARTY"
+    local frame = self:CreatePostPrompt()
+    frame.run = run
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    frame:Show()
+    frame:Raise()
+    self:RefreshPostPrompt()
+end
+
+function Tracker:HidePostPrompt()
+    if self.postPrompt ~= nil then
+        self.postPrompt.run = nil
+        self.postPrompt:Hide()
+    end
+end
+
+function Tracker:SchedulePendingPostRetry()
+    if self.pendingPostTimer or C_Timer == nil or C_Timer.After == nil then return end
+    self.pendingPostTimer = true
+    C_Timer.After(1, function()
+        Tracker.pendingPostTimer = nil
+        Tracker:FlushPendingPost()
+    end)
+end
+
+function Tracker:FlushPendingPost()
+    local run = self.pendingPostRun
+    if run == nil then return end
+    if self:IsChatLocked() then
+        self:SchedulePendingPostRetry()
+
+        return
     end
 
+    self.pendingPostRun = nil
+    self:PostToChat(run, false)
+end
+
+function Tracker:OnRunEnded(run, fromHardware)
+    if run == nil or run.autoPosted or not self:IsAutoPostEnabled() then return end
+    run.autoPosted = true
+    self:PostToChat(run, fromHardware == true)
+end
+
+function Tracker:PostToChat(run, fromHardware)
+    run = run or self:GetShownRun()
+    if run == nil then return end
+    local channel = self:GetPostChannel()
     if channel == nil then
-        DEFAULT_CHAT_FRAME:AddMessage(format("[%s] %s: %s%s %s: %s", AzerothCompendium:Trans("LID_TITLE"), AzerothCompendium:Trans("LID_DT_TIME"), self:FormatTime(self:GetElapsed(run)), secondText, AzerothCompendium:Trans("LID_LOOT"), self:FormatMoney(self:GetTotalGold(run))))
+        DEFAULT_CHAT_FRAME:AddMessage(self:FormatChatMessage(run, true))
+        self:HidePostPrompt()
 
         return
     end
 
-    local locked = (InCombatLockdown and InCombatLockdown()) or (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown())
-    if locked then
-        self.pendingPost = true
+    if self:IsChatLocked() then
+        self.pendingPostRun = run
+        self:SchedulePendingPostRetry()
 
         return
     end
 
-    self.pendingPost = nil
+    self.pendingPostRun = nil
+    if not fromHardware and self:NeedsChatHardwareInput(channel) then
+        self:ShowPostPrompt(run)
+
+        return
+    end
+
+    local msg = self:FormatChatMessage(run, false)
     local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
-    send(msg, channel)
+    if send == nil then return end
+    self.autoPostBlocked = false
+    self.tryingAutoPost = not fromHardware
+    local ok = pcall(send, msg, channel)
+    self.tryingAutoPost = nil
+    if not ok or self.autoPostBlocked then
+        if not fromHardware then self:ShowPostPrompt(run) end
+
+        return
+    end
+
+    self:HidePostPrompt()
 end
 
 function Tracker:FormatNumber(value)
@@ -1821,7 +1970,7 @@ function Tracker:CreateFrame()
     frame.post:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIcon-Chat-Up")
     frame.post:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-Chat-Down")
     frame.post:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-    frame.post:SetScript("OnClick", function() Tracker:PostToChat() end)
+    frame.post:SetScript("OnClick", function() Tracker:PostToChat(nil, true) end)
     frame.post:SetScript("OnEnter", function(sel)
         GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
         GameTooltip:SetText(AzerothCompendium:Trans("LID_DT_POSTCHAT"))
@@ -2574,10 +2723,15 @@ function Tracker:OnEvent(event, ...)
         self:CheckZone()
         if C_Timer and C_Timer.After then C_Timer.After(2, function() Tracker:CheckZone() end) end
     elseif event == "PLAYER_REGEN_ENABLED" then
-        if self.pendingPost then self:PostToChat() end
+        self:FlushPendingPost()
         self:FlushKillSync()
         self:ScanUnits()
         if C_Timer and C_Timer.After then C_Timer.After(0.5, function() Tracker:ScanUnits() end) end
+    elseif event == "ADDON_ACTION_BLOCKED" then
+        if self.tryingAutoPost then
+            local addonName = ...
+            if addonName == nil or addonName == "AzerothCompendium" then self.autoPostBlocked = true end
+        end
     elseif event == "CHAT_MSG_ADDON" then
         self:OnAddonMessage(...)
     elseif event == "PLAYER_REGEN_DISABLED" then
@@ -2624,7 +2778,7 @@ function Tracker:OnEvent(event, ...)
 end
 
 Tracker.eventFrame = CreateFrame("Frame")
-for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "UNIT_TARGET", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_FACTION_CHANGE", "UPDATE_FACTION", "PLAYER_MONEY", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LEVEL_UP", "CHAT_MSG_ADDON"}) do
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "UNIT_TARGET", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_FACTION_CHANGE", "UPDATE_FACTION", "PLAYER_MONEY", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LEVEL_UP", "CHAT_MSG_ADDON", "ADDON_ACTION_BLOCKED"}) do
     pcall(Tracker.eventFrame.RegisterEvent, Tracker.eventFrame, event)
 end
 
