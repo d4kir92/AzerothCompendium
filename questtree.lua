@@ -65,6 +65,18 @@ local OUTSIDE_ICON = "Interface\\Icons\\INV_Misc_Map_01"
 local SECTION_COUNT = 4
 local SECTION_TITLES = {"LID_QUESTTREEATTUNE", "LID_QUESTTREESTART", "LID_QUESTTREEINSTANCE", "LID_QUESTTREEAFTER"}
 local SECTION_EMPTY = {"LID_NOENTRIES", "LID_QUESTTREENOSTART", "LID_NOENTRIES", "LID_QUESTTREENOAFTER"}
+
+local function GetSectionTitleKey(section, attunement)
+    if section == 1 and attunement ~= nil and attunement.optional == true and attunement.summonsBoss ~= nil then return "LID_QUESTTREEEXTRABOSS" end
+
+    return SECTION_TITLES[section] or SECTION_TITLES[2]
+end
+
+local function GetSectionInfoKey(section, attunement)
+    if section == 1 and attunement ~= nil and attunement.optional == true and attunement.summonsBoss ~= nil then return "LID_QUESTSECTIONINFOEXTRABOSS" end
+
+    return "LID_QUESTSECTIONINFO" .. (section or 2)
+end
 local KEY_LINE_H = 22
 local KEY_OWNED_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local KEY_MISSING_ICON = "Interface\\RaidFrame\\ReadyCheck-NotReady"
@@ -149,12 +161,27 @@ local function GetTreeMetrics()
     return TREE_METRICS.normal
 end
 
+local function IsNodeDone(node)
+    if node == nil then return false end
+    if node.step then return AzerothCompendium:IsAttunementStepDone(node.step) end
+
+    return AzerothCompendium:IsQuestCompleted(node.id)
+end
+
 local function IsQuestLocked(node)
     while node and node.parents and #node.parents == 1 and node.parents[1].id == node.id do
         node = node.parents[1]
     end
 
     if node == nil then return false end
+    if node.step then
+        for _, parent in ipairs(node.parents or {}) do
+            if not IsNodeDone(parent) then return true end
+        end
+
+        return false
+    end
+
     local anyOf = {}
     for _, variantID in ipairs(AzerothCompendium:GetQuestVariants(node.id)) do
         for _, id in ipairs(AzerothCompendium.QUESTPREANY and AzerothCompendium.QUESTPREANY[variantID] or {}) do
@@ -164,7 +191,7 @@ local function IsQuestLocked(node)
 
     local hasAny, anyDone = false, false
     for _, parent in ipairs(node.parents or {}) do
-        local completed = AzerothCompendium:IsQuestCompleted(parent.id)
+        local completed = IsNodeDone(parent)
         if anyOf[parent.id] then
             hasAny = true
             if completed then anyDone = true end
@@ -177,6 +204,13 @@ local function IsQuestLocked(node)
 end
 
 local function GetQuestStatus(questID, node)
+    if node and node.step then
+        if AzerothCompendium:IsAttunementStepDone(node.step) then return "complete" end
+        if IsQuestLocked(node) then return "locked" end
+
+        return "open"
+    end
+
     local status = "open"
     if AzerothCompendium:IsQuestCompleted(questID) then
         status = "complete"
@@ -219,7 +253,7 @@ end
 
 local Spoiler = {}
 function Spoiler.IsMasked(node)
-    if node == nil or not AzerothCompendium:IsSpoilerFree() or AzerothCompendium:IsQuestKnown(node.id) then return false end
+    if node == nil or node.step or not AzerothCompendium:IsSpoilerFree() or AzerothCompendium:IsQuestKnown(node.id) then return false end
 
     return IsQuestLocked(node)
 end
@@ -294,7 +328,7 @@ local function IsGroupUnitOnQuest(unit, questID)
 end
 
 local function GetGroupQuestCount(questID)
-    if IsInGroup == nil or not IsInGroup() or GetNumGroupMembers == nil then return nil end
+    if questID == nil or questID < 0 or IsInGroup == nil or not IsInGroup() or GetNumGroupMembers == nil then return nil end
     local total = GetNumGroupMembers()
     if total <= 1 then return nil end
     local count = 0
@@ -340,8 +374,13 @@ local function AddQuestStatusToTooltip(questID, quest, node)
     if #variants > 1 then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTVARIANTS", nil, #variants)), 0.75, 0.75, 0.75, true) end
 end
 
-local function ShowQuestWowheadLink(questID, force)
+local function ShowQuestWowheadLink(questID, force, node)
     if not force and (IsShiftKeyDown == nil or not IsShiftKeyDown()) then return false end
+    local urlType, urlID = "quest", questID
+    if node and node.step then
+        if node.step.item == nil then return false end
+        urlType, urlID = "item", node.step.item
+    end
     local popup = AzerothCompendium.questWowheadPopup or _G.AzerothCompendiumQuestWowhead
     if popup == nil then popup = AzerothCompendium:CreateCompendiumDialog("AzerothCompendiumQuestWowhead", "Wowhead") end
     AzerothCompendium.questWowheadPopup = popup
@@ -364,7 +403,7 @@ local function ShowQuestWowheadLink(questID, force)
         popup.hint:SetText("Ctrl+C")
     end
 
-    popup.link:SetText("https://www.wowhead.com/" .. AzerothCompendium:GetWowheadBranch() .. "/quest=" .. questID)
+    popup.link:SetText("https://www.wowhead.com/" .. AzerothCompendium:GetWowheadBranch() .. "/" .. urlType .. "=" .. urlID)
     popup:Show()
     popup.link:SetFocus()
     popup.link:HighlightText()
@@ -455,6 +494,33 @@ local function ShowNodeTooltip(button)
     local node = button.node
     if node == nil then return end
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    if node.step then
+        local step = node.step
+        local status = GetQuestStatus(node.id, node)
+        local statusColor = status == "locked" and {1, 0.3, 0.3} or status == "open" and {0.65, 0.65, 0.65} or STATUS_BORDER[status]
+        GameTooltip:AddLine(node.name, 1, 0.82, 0)
+        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(_G.STATUS or "Status"), AzerothCompendium:Trans(STATUS_TEXT[status]), 0.9, 0.9, 0.9, statusColor[1], statusColor[2], statusColor[3])
+        if step.descKey then GameTooltip:AddLine(AzerothCompendium:Trans(step.descKey), 1, 1, 1, true) end
+        if step.item then
+            local name, link, _, _, icon = AzerothCompendium:GetItemDisplay(step.item)
+            local itemText = (icon and format("|T%s:14:14:0:0:64:64:5:59:5:59|t ", tostring(icon)) or "") .. (link or name or step.fallbackName or ("Item " .. step.item))
+            GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(_G.ITEM or "Item"), itemText, 0.9, 0.9, 0.9, 1, 1, 1)
+        end
+
+        local npcName = step.npcKey and AzerothCompendium:Trans(step.npcKey) or step.npc
+        local mapName = step.mapID and GetMapName(step.mapID)
+        if npcName or mapName then
+            local locText = npcName and mapName and format("%s (%s)", npcName, mapName) or npcName or mapName
+            GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LOCATION")), locText, 0.9, 0.9, 0.9, 1, 1, 1)
+        end
+
+        if step.mapID then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_SHOWONMAP"), 0.9, 0.9, 0.9, 1, 0.82, 0) end
+        if step.item then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), "Wowhead", 0.9, 0.9, 0.9, 1, 0.82, 0) end
+        GameTooltip:Show()
+
+        return
+    end
+
     if Spoiler.IsMasked(node) then
         GameTooltip:AddLine(Spoiler.Name(node), 1, 0.82, 0)
         AddQuestStatusToTooltip(node.id, node.quest, node)
@@ -540,6 +606,19 @@ local function GetActiveQuestFallbackMapID(node, inst)
 end
 
 local function ShowNodeOnMap(node, inst)
+    if node.step then
+        local step = node.step
+        if step.mapID == nil then return end
+        local waypointSet, reason = AzerothCompendium:SetMapWaypoint(step.mapID, step.x, step.y)
+        if waypointSet then
+            AzerothCompendium:OpenWorldMapTo(step.mapID)
+        elseif reason == "combat" then
+            AzerothCompendium:INFO(AzerothCompendium:Trans("LID_WAYPOINTCOMBAT"))
+        end
+
+        return
+    end
+
     if AzerothCompendium:IsQuestActive(node.id) then
         local opened, reason = AzerothCompendium:ShowActiveQuestOnMap(node.id, GetActiveQuestFallbackMapID(node, inst))
         if not opened and reason == "combat" then AzerothCompendium:INFO(AzerothCompendium:Trans("LID_WAYPOINTCOMBAT")) end
@@ -582,12 +661,13 @@ local function OnNodeClick(button, mouseButton)
     local node = button.node
     if node == nil or button.tree.dragMoved or Spoiler.IsMasked(node) then return end
     if mouseButton == "RightButton" then
+        if node.step then return end
         if ToggleNodeIgnore(node, button) then return end
 
         return ShareNodeQuest(node)
     end
 
-    if ShowQuestWowheadLink(node.id) then return end
+    if ShowQuestWowheadLink(node.id, nil, node) then return end
     ShowNodeOnMap(node, button.tree and button.tree.instance)
 end
 
@@ -796,7 +876,8 @@ local function GetRewardEntries(questID)
     return entries, rewards
 end
 
-local function GetProvidedItem(questID)
+local function GetProvidedItem(questID, node)
+    if node and node.step and node.step.provides ~= nil then return node.step.provides end
     for _, attunement in pairs(AzerothCompendium.ATTUNEMENTS or {}) do
         if attunement.key ~= nil and attunement.opens == nil then
             for _, doneID in ipairs(attunement.done or {}) do
@@ -808,7 +889,15 @@ local function GetProvidedItem(questID)
     return nil
 end
 
+local function GetNodeNote(node)
+    if node == nil or Spoiler.IsMasked(node) then return nil end
+    if node.step then return node.step.shortKey and AzerothCompendium:Trans(node.step.shortKey) or nil end
+
+    return AzerothCompendium:GetQuestNote(node.id)
+end
+
 local function GetNodeRequiredLevel(node)
+    if node and node.step then return nil end
     local level = AzerothCompendium:GetQuestRequiredLevel(node.quest or node.id)
 
     return type(level) == "number" and level > 0 and level or nil
@@ -837,7 +926,7 @@ local function GetPhaseText(node, phases)
 end
 
 local function IsCompactNode(node)
-    return node.phases ~= nil and not node.phases.turnin
+    return node.step ~= nil or node.phases ~= nil and not node.phases.turnin
 end
 
 local function GetNodeHeight(node, metrics)
@@ -845,8 +934,8 @@ local function GetNodeHeight(node, metrics)
     local height = metrics.padTop + TITLE_H + metrics.padBottom
     if metrics.compact then return height end
     if GetPhaseText(node) then height = height + TEXT_LINE_H end
-    if not Spoiler.IsMasked(node) and AzerothCompendium:GetQuestNote(node.id) then height = height + 2 * TEXT_LINE_H end
-    if GetProvidedItem(node.id) then height = height + REWARD_LINE_H end
+    if GetNodeNote(node) then height = height + 2 * TEXT_LINE_H end
+    if GetProvidedItem(node.id, node) then height = height + REWARD_LINE_H end
     if not IsCompactNode(node) then height = height + REWARD_LINE_H + TEXT_LINE_H end
 
     if GetNodeRequiredLevel(node) or AzerothCompendium:GetQuestClasses(node.id) then height = height + TEXT_LINE_H end
@@ -884,10 +973,11 @@ local function UpdateNode(button, node, width, metrics)
     local color = GetQuestDifficultyColorCode(node.level)
     local prefix = ""
     local masked = Spoiler.IsMasked(node)
-    local note = not masked and AzerothCompendium:GetQuestNote(node.id) or nil
+    local note = GetNodeNote(node)
     local startItem = not masked and AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[node.id]
-    if startItem then
-        local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(startItem[1])
+    local iconItemID = startItem and startItem[1] or node.step and node.step.item
+    if iconItemID then
+        local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(iconItemID)
         prefix = format("|T%s:%d:%d:0:0:64:64:5:59:5:59|t ", tostring(icon or 134400), STATUS_ICON_SIZE, STATUS_ICON_SIZE)
     end
 
@@ -1018,7 +1108,7 @@ local function UpdateNode(button, node, width, metrics)
         button.phaseText:Hide()
     end
 
-    local providedItem = not masked and GetProvidedItem(node.id)
+    local providedItem = not masked and GetProvidedItem(node.id, node)
     if providedItem then
         local name, _, quality, _, texture = AzerothCompendium:GetItemDisplay(providedItem)
         if name == nil and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(providedItem) end
@@ -1276,7 +1366,7 @@ local function ArrangeComponent(component)
     component.width = width
 end
 
-local function CreateBox(canvas, titleText)
+local function CreateBox(canvas, titleText, tree)
     local box = CreateFrame("Frame", nil, canvas)
     box.background = box:CreateTexture(nil, "BACKGROUND", nil, -8)
     box.background:SetAllPoints(box)
@@ -1299,7 +1389,7 @@ local function CreateBox(canvas, titleText)
     box.title = box.header:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     local font, size = box.title:GetFont()
     if font then box.title:SetFont(font, (size or 16) + 1, "OUTLINE") end
-    box.info = AzerothCompendium:CreateInfoButton(box.header, function() return AzerothCompendium:Trans(SECTION_TITLES[box.section] or SECTION_TITLES[2]) end, function() return AzerothCompendium:Trans("LID_QUESTSECTIONINFO" .. (box.section or 2)) end)
+    box.info = AzerothCompendium:CreateInfoButton(box.header, function() return AzerothCompendium:Trans(GetSectionTitleKey(box.section, tree and tree.graph and tree.graph.attunement)) end, function() return AzerothCompendium:Trans(GetSectionInfoKey(box.section, tree and tree.graph and tree.graph.attunement)) end)
     box.info:SetPoint("RIGHT", box.header, "RIGHT", -8, 0)
     box.title:SetPoint("LEFT", box.header, "LEFT", 8, 0)
     box.title:SetPoint("RIGHT", box.info, "LEFT", -4, 0)
@@ -1547,17 +1637,21 @@ local function GetInstanceLabel(id)
     return inst and AzerothCompendium:GetInstanceName(inst) or tostring(id)
 end
 
-local function GetAttunementNpcName(attunement)
-    if attunement.sourceNpc == nil then return nil end
+local function GetBossNameByNpcID(targetNpcID)
+    if targetNpcID == nil then return nil end
     for _, inst in ipairs(AzerothCompendium.INSTANCES or {}) do
         for _, boss in ipairs(inst.bosses or {}) do
             for _, npcID in ipairs(boss.npcs or {}) do
-                if npcID == attunement.sourceNpc then return AzerothCompendium:GetBossName(boss) end
+                if npcID == targetNpcID then return AzerothCompendium:GetBossName(boss) end
             end
         end
     end
 
     return nil
+end
+
+local function GetAttunementNpcName(attunement)
+    return GetBossNameByNpcID(attunement.sourceNpc)
 end
 
 local function GetAttunementDetail(attunement)
@@ -1579,6 +1673,11 @@ local function GetAttunementDetail(attunement)
         if npcName then return format(AzerothCompendium:Trans("LID_ATTUNENEAR"), npcName) .. " · " .. opens end
 
         return opens
+    end
+
+    if attunement.summonsBoss ~= nil then
+        local bossName = GetBossNameByNpcID(attunement.summonsBoss)
+        if bossName then return format(AzerothCompendium:Trans("LID_ATTUNESUMMONSBOSS"), bossName) end
     end
 
     return AzerothCompendium:Trans("LID_ATTUNEREQUIRED")
@@ -1613,13 +1712,27 @@ local function CreateKeyLine(box, tree)
         end
 
         GameTooltip:AddLine(GetAttunementDetail(attunement), 1, 1, 1, true)
+        if attunement.hintKey then GameTooltip:AddLine(AzerothCompendium:Trans(attunement.hintKey), 1, 0.82, 0, true) end
         if attunement.source ~= nil and tree.OpenInstance then GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_ATTUNEOPENSOURCE"), GetInstanceLabel(attunement.source)), 0.6, 0.6, 0.6, true) end
         GameTooltip:Show()
     end)
 
     line:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
     line:SetScript("OnClick", function(sel)
-        if sel.attunement and sel.attunement.source ~= nil and tree.OpenInstance then tree.OpenInstance(sel.attunement.source) end
+        if sel.attunement == nil then return end
+        if sel.attunement.source ~= nil and tree.OpenInstance then
+            tree.OpenInstance(sel.attunement.source)
+        elseif sel.attunement.steps ~= nil and #sel.attunement.steps > 0 then
+            local target = sel.attunement.steps[#sel.attunement.steps]
+            for _, step in ipairs(sel.attunement.steps) do
+                if not AzerothCompendium:IsAttunementStepDone(step) then
+                    target = step
+                    break
+                end
+            end
+
+            if target and tree.FocusQuest then tree:FocusQuest(target.id) end
+        end
     end)
 
     return line
@@ -1819,7 +1932,7 @@ local function BuildChainList(graph)
                 end
 
                 stages[step.id] = stage
-                item.unlocks = item.unlocks or GetProvidedItem(step.id)
+                item.unlocks = item.unlocks or GetProvidedItem(step.id, step)
                 tinsert(item.children, {node = step, key = key .. ":" .. step.id, children = {}, stage = stage, inside = inside[step.id] == true})
             end
 
@@ -2215,9 +2328,10 @@ function ListBox.CreateCard(row)
 
     card:SetScript("OnClick", function(sel, mouseButton)
         if mouseButton == "RightButton" then
+            if sel.node and sel.node.step then return end
             if ToggleNodeIgnore(sel.node, sel) then return end
             ShareNodeQuest(sel.node)
-        elseif not ShowQuestWowheadLink(sel.node.id) then
+        elseif not ShowQuestWowheadLink(sel.node.id, nil, sel.node) then
             tree:SelectListKey(sel.entryKey)
         end
     end)
@@ -2258,11 +2372,13 @@ function ListBox.UpdateCard(card, child, selected)
     if card.sub.SetMaxLines then card.sub:SetMaxLines(lines and #lines or 1) end
     if lines then
         card.sub:SetText(table.concat(lines, "\n"))
+    elseif node.step and node.step.shortKey and status ~= "complete" then
+        card.sub:SetText(AzerothCompendium:Trans(node.step.shortKey))
     else
         card.sub:SetText(AzerothCompendium:Trans(STATUS_TEXT[visualStatus] or "LID_QUESTNOTACCEPTED"))
     end
     card.inside:SetShown(card.isInside)
-    local provided = not Spoiler.IsMasked(node) and GetProvidedItem(node.id)
+    local provided = not Spoiler.IsMasked(node) and (GetProvidedItem(node.id, node) or node.step and node.step.item)
     if provided then
         local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(provided)
         card.key:SetTexture(icon or 134400)
@@ -2391,7 +2507,13 @@ local function GetListQuestRight(node)
         text = text .. format(" |T%s:%d:%d:0:0:64:64:5:59:5:59|t", tostring(icon or 134400), STATUS_ICON_SIZE, STATUS_ICON_SIZE)
     end
 
-    local providedItem = not Spoiler.IsMasked(node) and GetProvidedItem(node.id)
+    local providedItem = not Spoiler.IsMasked(node) and GetProvidedItem(node.id, node)
+    local stepItem = node.step and node.step.item
+    if stepItem and stepItem ~= providedItem then
+        local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(stepItem)
+        text = text .. format(" |T%s:%d:%d:0:0:64:64:5:59:5:59|t", tostring(icon or 134400), STATUS_ICON_SIZE, STATUS_ICON_SIZE)
+    end
+
     if providedItem then
         local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(providedItem)
         text = text .. format(" |T%s:%d:%d:0:0:64:64:5:59:5:59|t", tostring(icon or 134400), STATUS_ICON_SIZE, STATUS_ICON_SIZE)
@@ -2483,7 +2605,7 @@ local function CreateListRow(parent, tree)
     row.headerText = row:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     local font, size = row.headerText:GetFont()
     if font then row.headerText:SetFont(font, (size or 16) + 1, "OUTLINE") end
-    row.info = AzerothCompendium:CreateInfoButton(row, function(sel) return AzerothCompendium:Trans(SECTION_TITLES[sel:GetParent().section] or SECTION_TITLES[2]) end, function(sel) return AzerothCompendium:Trans("LID_QUESTSECTIONINFO" .. (sel:GetParent().section or 2)) end)
+    row.info = AzerothCompendium:CreateInfoButton(row, function(sel) return AzerothCompendium:Trans(GetSectionTitleKey(sel:GetParent().section, tree.graph and tree.graph.attunement)) end, function(sel) return AzerothCompendium:Trans(GetSectionInfoKey(sel:GetParent().section, tree.graph and tree.graph.attunement)) end)
     row.info:SetPoint("RIGHT", row.headerRight, "LEFT", -6, 0)
     row.info:Hide()
     row.headerText:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
@@ -2510,9 +2632,10 @@ local function CreateListRow(parent, tree)
     row:SetScript("OnClick", function(sel, mouseButton)
         if sel.kind == "quest" then
             if mouseButton == "RightButton" then
+                if sel.node and sel.node.step then return end
                 if ToggleNodeIgnore(sel.node, sel) then return end
                 ShareNodeQuest(sel.node)
-            elseif not ShowQuestWowheadLink(sel.node.id) then
+            elseif not ShowQuestWowheadLink(sel.node.id, nil, sel.node) then
                 tree:SelectListKey(sel.key)
             end
         elseif sel.kind == "key" then
@@ -2626,7 +2749,7 @@ local function UpdateListRow(row, entry, index, expanded, selectedKey)
         row.icon:SetShown(finished)
         row.text:Hide()
         row.right:Hide()
-        row.headerText:SetText(AzerothCompendium:Trans(SECTION_TITLES[entry.section] or SECTION_TITLES[2]))
+        row.headerText:SetText(AzerothCompendium:Trans(GetSectionTitleKey(entry.section, row.tree and row.tree.graph and row.tree.graph.attunement)))
         row.headerRight:SetText(progress.total > 0 and format("%s%d/%d|r", finished and "|cff66e666" or "|cffa0a0a0", progress.done, progress.total) or "")
         row.headerText:Show()
         row.headerRight:Show()
@@ -2899,7 +3022,7 @@ local function CreateQuestDetail(tree)
         end},
         {"LID_SHOWONMAP", function(node) ShowNodeOnMap(node, tree.instance) end},
         {"LID_SHAREQUEST", ShareNodeQuest},
-        {"Wowhead", function(node) ShowQuestWowheadLink(node.id, true) end}
+        {"Wowhead", function(node) ShowQuestWowheadLink(node.id, true, node) end}
     }
 
     for index, action in ipairs(actions) do
@@ -2998,7 +3121,7 @@ local function CreateQuestDetail(tree)
 
         local function AddQuestLines(list)
             for _, other in ipairs(list) do
-                local icon = AzerothCompendium:IsQuestCompleted(other.id) and KEY_OWNED_ICON or STATUS_ICON.open[1]
+                local icon = IsNodeDone(other) and KEY_OWNED_ICON or STATUS_ICON.open[1]
                 AddBody(format("|T%s:%d|t ", icon, STATUS_ICON_SIZE) .. GetQuestDifficultyColorCode(other.level) .. "[" .. other.level .. "] " .. Spoiler.Name(other) .. "|r")
             end
         end
@@ -3030,7 +3153,24 @@ local function CreateQuestDetail(tree)
         local note = not masked and AzerothCompendium:GetQuestNote(node.id)
         if note then AddBody(note, 1, 0.82, 0) end
         local giver = nil
-        if masked then
+        if node.step then
+            local step = node.step
+            AddHeader(AzerothCompendium:Trans("LID_QUESTOBJECTIVE"))
+            AddBody(step.descKey and AzerothCompendium:Trans(step.descKey) or "-")
+            if step.item then
+                AddHeader(_G.ITEM or "Item")
+                AddItem(step.item)
+            end
+
+            local npcName = step.npcKey and AzerothCompendium:Trans(step.npcKey) or step.npc
+            local mapName = step.mapID and GetMapName(step.mapID)
+            if npcName or mapName then
+                AddHeader(AzerothCompendium:Trans("LID_LOCATION"))
+                local locText = npcName and mapName and format("%s, %s", npcName, mapName) or npcName or mapName
+                if step.x and step.y then locText = format("%s (%.1f, %.1f)", locText, step.x, step.y) end
+                AddBody(locText)
+            end
+        elseif masked then
             AddBody(AzerothCompendium:Trans("LID_QUESTSPOILERHINT"), 0.75, 0.75, 0.75)
         else
             AddHeader(AzerothCompendium:Trans("LID_QUESTOBJECTIVE"))
@@ -3055,7 +3195,7 @@ local function CreateQuestDetail(tree)
                 AddItem(reqItemID)
             end
 
-            local providedItem = GetProvidedItem(node.id)
+            local providedItem = GetProvidedItem(node.id, node)
             if providedItem then
                 AddHeader(AzerothCompendium:Trans("LID_QUESTPROVIDEDITEM"))
                 AddItem(providedItem)
@@ -3131,12 +3271,22 @@ local function CreateQuestDetail(tree)
             end
 
             local mapButton = self.buttons[2]
-            if AzerothCompendium:IsQuestActive(node.id) then
-                mapButton:Enable()
-            elseif giver == nil or AzerothCompendium:IsQuestStartInInstance(node.id) then
-                mapButton:Disable()
+            local shareButton = self.buttons[3]
+            local wowheadButton = self.buttons[4]
+            if node.step then
+                if node.step.mapID then mapButton:Enable() else mapButton:Disable() end
+                shareButton:Disable()
+                if node.step.item then wowheadButton:Enable() else wowheadButton:Disable() end
             else
-                mapButton:Enable()
+                shareButton:Enable()
+                wowheadButton:Enable()
+                if AzerothCompendium:IsQuestActive(node.id) then
+                    mapButton:Enable()
+                elseif giver == nil or AzerothCompendium:IsQuestStartInInstance(node.id) then
+                    mapButton:Disable()
+                else
+                    mapButton:Enable()
+                end
             end
             y = y + 2 * DETAIL_BUTTON_H + 4
         end
@@ -3434,7 +3584,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
     tree.boxes = {}
     tree.boxTops = {}
     for section = 1, SECTION_COUNT do
-        local box = CreateBox(canvas, AzerothCompendium:Trans(SECTION_TITLES[section]))
+        local box = CreateBox(canvas, AzerothCompendium:Trans(SECTION_TITLES[section]), tree)
         box.section = section
         box.empty:SetText(AzerothCompendium:Trans(SECTION_EMPTY[section]))
         box.header:SetScript("OnMouseDown", function(_, mouseButton) tree:StartDrag(mouseButton) end)
@@ -3451,7 +3601,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
 
     function tree:UpdateBoxTitle(section)
         local box = self.boxes[section]
-        local text = AzerothCompendium:Trans(SECTION_TITLES[section])
+        local text = AzerothCompendium:Trans(GetSectionTitleKey(section, self.graph and self.graph.attunement))
         local progress = box.progress
         if progress and progress.total > 0 then
             local finished = progress.done >= progress.total
@@ -3510,7 +3660,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
     end
 
     local function EdgeColor(parentNode, childNode)
-        if AzerothCompendium:IsQuestCompleted(parentNode.id) then return 0.2, 0.75, 0.2, 0.85, 3 end
+        if IsNodeDone(parentNode) then return 0.2, 0.75, 0.2, 0.85, 3 end
         if parentNode.id == childNode.id then return 0.35, 0.65, 1, 0.9, 2 end
 
         return 0.55, 0.55, 0.58, 0.8, 1
@@ -3776,7 +3926,8 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         else
             for section = 1, SECTION_COUNT do
                 local progress = items.progress[section]
-                if progress and progress.done < progress.total then
+                local optionalSection = section == 1 and attunement ~= nil and attunement.optional == true
+                if not optionalSection and progress and progress.done < progress.total then
                     activeSection = section
                     break
                 end
@@ -3826,7 +3977,13 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
                     local collapsed = false
                     if collapsible then
                         collapsed = self.listCollapseOverride[section]
-                        if collapsed == nil then collapsed = section ~= activeSection end
+                        if collapsed == nil then
+                            if section == 1 and attunement ~= nil and attunement.optional == true then
+                                collapsed = progress ~= nil and progress.done >= progress.total
+                            else
+                                collapsed = section ~= activeSection
+                            end
+                        end
                     end
 
                     tinsert(entries, {kind = "header", section = section, progress = progress, depth = 0, height = LIST_HEADER_H, gap = #entries > 0 and LIST_HEADER_GAP or 0, collapsible = collapsible, collapsed = collapsed})
@@ -4018,7 +4175,8 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         local activeSection = 0
         for section = 1, SECTION_COUNT do
             local progress = self.boxes[section].progress
-            if IsBoxVisible(section) and progress.done < progress.total then
+            local optionalSection = section == 1 and attunement ~= nil and attunement.optional == true
+            if not optionalSection and IsBoxVisible(section) and progress.done < progress.total then
                 activeSection = section
                 break
             end
@@ -4035,7 +4193,13 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             box.collapsed = false
             if box.collapsible then
                 local override = self.collapseOverride[section]
-                if override == nil then override = not expandAll and section ~= activeSection end
+                if override == nil then
+                    if section == 1 and attunement ~= nil and attunement.optional == true then
+                        override = not expandAll and box.progress.done >= box.progress.total
+                    else
+                        override = not expandAll and section ~= activeSection
+                    end
+                end
                 box.collapsed = override
             end
         end

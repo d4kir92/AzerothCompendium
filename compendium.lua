@@ -2133,7 +2133,16 @@ end
 local function GetQuestGraph()
     if selectedInstance == nil then return {} end
     local filter = nil
-    if searchText ~= "" then filter = function(node) return not AzerothCompendium:IsQuestNodeMasked(node) and Matches(node.quest and AzerothCompendium:GetQuestName(node.quest) or AzerothCompendium:GetQuestNameByID(node.id)) end end
+    if searchText ~= "" then
+        filter = function(node)
+            if AzerothCompendium:IsQuestNodeMasked(node) then return false end
+            if node.step then
+                return Matches(AzerothCompendium:GetAttunementStepName(node.step)) or node.step.descKey and Matches(AzerothCompendium:Trans(node.step.descKey)) or false
+            end
+
+            return Matches(node.quest and AzerothCompendium:GetQuestName(node.quest) or AzerothCompendium:GetQuestNameByID(node.id))
+        end
+    end
     return AzerothCompendium:GetInstanceQuestGraph(selectedInstance, filter, type(ACOTABPC) ~= "table" or ACOTABPC.QUESTHIDECOMPLETED ~= false, nil, nil, nil, AzerothCompendium:IsHideIgnoredQuests())
 end
 
@@ -11363,10 +11372,11 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
 
     if event == "BAG_UPDATE_DELAYED" then
         if compendium ~= nil and not compendium:IsShown() then
-            if compendium.mapView ~= nil and compendium.mapView:IsShown() then compendium.viewDirty = true end
+            if compendium.mapView ~= nil and compendium.mapView:IsShown() or middleKind == "quests" then compendium.viewDirty = true end
             return
         end
         AzerothCompendium:RefreshMapPins()
+        if middleKind == "quests" and compendium ~= nil and compendium.questTree ~= nil then compendium.questTree:SetGraph(GetQuestGraph()) end
         return
     end
 

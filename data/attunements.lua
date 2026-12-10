@@ -34,4 +34,42 @@ AzerothCompendium.ATTUNEMENTS = {
 		["source"] = 189002,
 		["sourceNpc"] = 6487,
 	},
+	[209] = {
+		["key"] = 9240,
+		["optional"] = true,
+		["summonsBoss"] = 7273,
+		["hintKey"] = "LID_ZFMALLETGONGHINT",
+		["steps"] = {
+			{
+				["id"] = -20901,
+				["item"] = 9241,
+				["doneItems"] = {9241, 9240},
+				["level"] = 50,
+				["mapID"] = 1425,
+				["x"] = 49.0,
+				["y"] = 68.0,
+				["npcKey"] = "LID_ZFMALLETSTEP1NPC",
+				["shortKey"] = "LID_ZFMALLETSTEP1SHORT",
+				["descKey"] = "LID_ZFMALLETSTEP1DESC",
+				["fallbackName"] = "Sacred Mallet",
+			},
+			{
+				["id"] = -20902,
+				["item"] = 9240,
+				["doneItems"] = {9240},
+				["level"] = 50,
+				["mapID"] = 1425,
+				["x"] = 59.5,
+				["y"] = 78.3,
+				["npcKey"] = "LID_ZFMALLETSTEP2NPC",
+				["shortKey"] = "LID_ZFMALLETSTEP2SHORT",
+				["descKey"] = "LID_ZFMALLETSTEP2DESC",
+				["fallbackName"] = "Mallet of Zul'Farrak",
+				["provides"] = 9240,
+			},
+		},
+	},
 }
+
+AzerothCompendium.QUESTREQUIREDITEMS = AzerothCompendium.QUESTREQUIREDITEMS or {}
+AzerothCompendium.QUESTREQUIREDITEMS[2770] = {9240, "Mallet of Zul'Farrak"}

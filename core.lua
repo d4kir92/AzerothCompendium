@@ -1348,7 +1348,7 @@ AzerothCompendium.ITEMGATEDQUESTS = {
     [7944] = 19443,
 }
 
-AzerothCompendium.QUESTREQUIREDITEMS = {}
+AzerothCompendium.QUESTREQUIREDITEMS = AzerothCompendium.QUESTREQUIREDITEMS or {}
 
 AzerothCompendium.QUESTNOTES = {
     [959] = "LID_QUESTOUTSIDESOLO",
@@ -2066,7 +2066,29 @@ end
 function AzerothCompendium:RequiresAttunement(inst)
     local attunement = AzerothCompendium:GetAttunement(inst)
 
-    return attunement ~= nil and attunement.opens == nil
+    return attunement ~= nil and attunement.opens == nil and attunement.optional ~= true
+end
+
+function AzerothCompendium:IsAttunementStepDone(step)
+    if step == nil then return false end
+    for _, itemID in ipairs(step.doneItems or {}) do
+        if AzerothCompendium:HasAttunementKey(itemID) then return true end
+    end
+
+    return false
+end
+
+function AzerothCompendium:GetAttunementStepName(step)
+    if step == nil then return "" end
+    if step.item ~= nil then
+        local name = AzerothCompendium:GetItemDisplay(step.item)
+        if name == nil and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(step.item) end
+        if type(name) == "string" and name ~= "" then return name end
+    end
+
+    if step.titleKey then return AzerothCompendium:Trans(step.titleKey) end
+
+    return step.fallbackName or ""
 end
 
 function AzerothCompendium:HasAttunementKey(itemID)
@@ -2381,6 +2403,25 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         if (attuneSet[parentID] or nodes[parentID] ~= nil) and (attuneSet[childID] or nodes[childID] ~= nil) then Link(parentID, childID) end
     end
 
+    local prevStepID = nil
+    for _, step in ipairs(attunement and attunement.steps or {}) do
+        local stepNode = {
+            id = step.id,
+            step = step,
+            instance = false,
+            parents = {},
+            children = {},
+            parentSet = {},
+            childSet = {}
+        }
+
+        nodes[step.id] = stepNode
+        attuneSet[step.id] = true
+        tinsert(list, stepNode)
+        if prevStepID ~= nil then Link(prevStepID, step.id) end
+        prevStepID = step.id
+    end
+
     local followUps = GetQuestFollowUps()
     local expanded = {}
     local queue = {}
@@ -2579,8 +2620,13 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
             node.section = 2
         end
 
-        node.name = node.quest and AzerothCompendium:GetQuestName(node.quest) or AzerothCompendium:GetQuestNameByID(node.id)
-        node.level = AzerothCompendium:GetQuestRecommendedLevel(node.quest or node.id)
+        if node.step then
+            node.name = AzerothCompendium:GetAttunementStepName(node.step)
+            node.level = node.step.level or 0
+        else
+            node.name = node.quest and AzerothCompendium:GetQuestName(node.quest) or AzerothCompendium:GetQuestNameByID(node.id)
+            node.level = AzerothCompendium:GetQuestRecommendedLevel(node.quest or node.id)
+        end
     end
 
     local function ChainDepth(node, stack)
@@ -2625,7 +2671,11 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     if hideCompleted then
         local keep = {}
         for _, node in ipairs(list) do
-            keep[node] = not AzerothCompendium:IsQuestCompleted(node.id)
+            if node.step then
+                keep[node] = not AzerothCompendium:IsAttunementStepDone(node.step)
+            else
+                keep[node] = not AzerothCompendium:IsQuestCompleted(node.id)
+            end
         end
 
         Prune(keep)
@@ -4150,7 +4200,15 @@ function AzerothCompendium:PreloadItems()
         if loadQuest then loadQuest(entry.questID) end
     end
 
-    local sources = {{AzerothCompendium.INSTANCES or {}, ScanInstance}, {AzerothCompendium.VENDORS or {}, ScanInstance}, {AzerothCompendium.QUESTSTARTITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.QUESTREQUIREDITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.WORLDQUESTITEMS or {}, ScanWorldQuest}, {AzerothCompendium.QUESTREWARDS or {}, ScanRewards, true}}
+    local function ScanAttunement(entry)
+        Enqueue(entry.key)
+        for _, step in ipairs(entry.steps or {}) do
+            Enqueue(step.item)
+            Enqueue(step.provides)
+        end
+    end
+
+    local sources = {{AzerothCompendium.INSTANCES or {}, ScanInstance}, {AzerothCompendium.VENDORS or {}, ScanInstance}, {AzerothCompendium.QUESTSTARTITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.QUESTREQUIREDITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.ATTUNEMENTS or {}, ScanAttunement, true}, {AzerothCompendium.WORLDQUESTITEMS or {}, ScanWorldQuest}, {AzerothCompendium.QUESTREWARDS or {}, ScanRewards, true}}
     local sourceIndex, cursor, index = 1, nil, 1
     local function Scan(budget)
         local deadline = debugprofilestop() + budget
