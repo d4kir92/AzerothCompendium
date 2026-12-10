@@ -92,7 +92,8 @@ local STATUS_ICON = {
     ["active"] = {"Interface\\GossipFrame\\ActiveQuestIcon", true},
     ["open"] = {"Interface\\GossipFrame\\AvailableQuestIcon", false},
     ["lowlevel"] = {"Interface\\GossipFrame\\AvailableQuestIcon", true},
-    ["locked"] = {"Interface\\LFGFrame\\UI-LFG-ICON-LOCK", false}
+    ["locked"] = {"Interface\\LFGFrame\\UI-LFG-ICON-LOCK", false},
+    ["ignored"] = {"Interface\\RaidFrame\\ReadyCheck-NotReady", false, {0.9, 0.35, 0.35}}
 }
 
 local STATUS_BORDER = {
@@ -101,7 +102,8 @@ local STATUS_BORDER = {
     ["active"] = {0.7, 0.6, 0.25, 1},
     ["open"] = {0.35, 0.35, 0.38, 1},
     ["lowlevel"] = {0.35, 0.35, 0.38, 1},
-    ["locked"] = {0.35, 0.35, 0.38, 1}
+    ["locked"] = {0.35, 0.35, 0.38, 1},
+    ["ignored"] = {0.65, 0.25, 0.25, 1}
 }
 
 local STATUS_TEXT = {
@@ -110,7 +112,8 @@ local STATUS_TEXT = {
     ["active"] = "LID_QUESTACTIVE",
     ["open"] = "LID_QUESTNOTACCEPTED",
     ["lowlevel"] = "LID_QUESTLOWLEVEL",
-    ["locked"] = "LID_QUESTLOCKED"
+    ["locked"] = "LID_QUESTLOCKED",
+    ["ignored"] = "LID_QUESTIGNORED"
 }
 
 local TREE_METRICS = {
@@ -315,8 +318,14 @@ end
 
 local function AddQuestStatusToTooltip(questID, quest, node)
     local status = GetQuestStatus(questID, node)
+    local ignored = AzerothCompendium:IsQuestIgnored(questID)
     local text = AzerothCompendium:Trans(STATUS_TEXT[status])
     local color = status == "locked" and {1, 0.3, 0.3} or (status == "open" or status == "lowlevel") and {0.65, 0.65, 0.65} or STATUS_BORDER[status]
+    if ignored then
+        text = format("%s (%s)", text, AzerothCompendium:Trans("LID_QUESTIGNORED"))
+        color = {0.9, 0.35, 0.35}
+    end
+
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(_G.STATUS or "Status"), text, 0.9, 0.9, 0.9, color[1], color[2], color[3])
     quest = quest or AzerothCompendium:GetQuestDataByID(questID) or questID
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTREQUIREDLEVEL")), tostring(AzerothCompendium:GetQuestRequiredLevel(quest)), 0.9, 0.9, 0.9, 1, 0.82, 0)
@@ -468,6 +477,8 @@ local function ShowNodeTooltip(button)
     AddQuestStatusToTooltip(node.id, node.quest, node)
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTID") .. ":"), tostring(node.id), 0.9, 0.9, 0.9, 1, 1, 1)
     if node.outside then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTOUTSIDE")), 1, 0.82, 0) end
+    local note = AzerothCompendium:GetQuestNote(node.id)
+    if note then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(note), 1, 0.82, 0, true) end
     local giver = AzerothCompendium.QUESTGIVERS and AzerothCompendium.QUESTGIVERS[node.id]
     local startItem = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[node.id]
     if startItem then
@@ -494,6 +505,7 @@ local function ShowNodeTooltip(button)
 
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), AzerothCompendium:Trans("LID_SHAREQUEST"), 0.9, 0.9, 0.9, 1, 0.82, 0)
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), "Wowhead", 0.9, 0.9, 0.9, 1, 0.82, 0)
+    GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), AzerothCompendium:Trans(AzerothCompendium:IsQuestIgnored(node.id) and "LID_UNIGNOREQUEST" or "LID_IGNOREQUEST"), 0.9, 0.9, 0.9, 1, 0.82, 0)
 
     GameTooltip:Show()
 end
@@ -551,10 +563,30 @@ local function ShowNodeOnMap(node, inst)
     end
 end
 
+local function ToggleNodeIgnore(node, owner)
+    if node == nil or IsShiftKeyDown == nil or not IsShiftKeyDown() then return false end
+    local ignored = AzerothCompendium:ToggleQuestIgnored(node.id)
+    if AzerothCompendium.RefreshCompendium then AzerothCompendium:RefreshCompendium() end
+    if AzerothCompendium.QuestWidget and AzerothCompendium.QuestWidget.Refresh then AzerothCompendium.QuestWidget:Refresh() end
+    if ignored and AzerothCompendium:IsHideIgnoredQuests() then
+        AzerothCompendium:HideGameTooltip()
+    elseif owner and GameTooltip:IsOwned(owner) and owner:IsShown() then
+        local onEnter = owner:GetScript("OnEnter")
+        if onEnter then onEnter(owner) end
+    end
+
+    return true
+end
+
 local function OnNodeClick(button, mouseButton)
     local node = button.node
     if node == nil or button.tree.dragMoved or Spoiler.IsMasked(node) then return end
-    if mouseButton == "RightButton" then return ShareNodeQuest(node) end
+    if mouseButton == "RightButton" then
+        if ToggleNodeIgnore(node, button) then return end
+
+        return ShareNodeQuest(node)
+    end
+
     if ShowQuestWowheadLink(node.id) then return end
     ShowNodeOnMap(node, button.tree and button.tree.instance)
 end
@@ -681,6 +713,10 @@ local function CreateNode(canvas, tree)
     node.outsideIcon:SetTexture(OUTSIDE_ICON)
     node.outsideIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     node.outsideIcon:Hide()
+    node.noteIcon = node:CreateTexture(nil, "ARTWORK")
+    node.noteIcon:SetSize(STATUS_ICON_SIZE, STATUS_ICON_SIZE)
+    node.noteIcon:SetTexture("Interface\\FriendsFrame\\InformationIcon")
+    node.noteIcon:Hide()
     node.groupText = node:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     node.groupText:SetJustifyH("RIGHT")
     node.groupText:SetWordWrap(false)
@@ -706,11 +742,10 @@ local function CreateNode(canvas, tree)
     node.phaseText:SetJustifyH("LEFT")
     node.phaseText:SetWordWrap(false)
     node.phaseText:SetTextColor(0.75, 0.75, 0.75)
-    node.soloText = node:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    node.soloText:SetJustifyH("LEFT")
-    node.soloText:SetWordWrap(true)
-    node.soloText:SetTextColor(1, 0.82, 0)
-    node.soloText:SetText(AzerothCompendium:Trans("LID_QUESTOUTSIDESOLO"))
+    node.noteText = node:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    node.noteText:SetJustifyH("LEFT")
+    node.noteText:SetWordWrap(true)
+    node.noteText:SetTextColor(1, 0.82, 0)
     node.rewardLabel = node:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     node.rewardLabel:SetJustifyH("LEFT")
     node.rewardLabel:SetText(AzerothCompendium:Trans("LID_QUESTREWARDS") .. ":")
@@ -810,7 +845,7 @@ local function GetNodeHeight(node, metrics)
     local height = metrics.padTop + TITLE_H + metrics.padBottom
     if metrics.compact then return height end
     if GetPhaseText(node) then height = height + TEXT_LINE_H end
-    if node.id == 959 and not Spoiler.IsMasked(node) then height = height + 2 * TEXT_LINE_H end
+    if not Spoiler.IsMasked(node) and AzerothCompendium:GetQuestNote(node.id) then height = height + 2 * TEXT_LINE_H end
     if GetProvidedItem(node.id) then height = height + REWARD_LINE_H end
     if not IsCompactNode(node) then height = height + REWARD_LINE_H + TEXT_LINE_H end
 
@@ -838,14 +873,18 @@ local function UpdateNode(button, node, width, metrics)
     button.outsideIcon:ClearAllPoints()
     button.outsideIcon:SetPoint("TOPRIGHT", button, "TOPRIGHT", -NODE_PAD_X + 1, -padTop)
     local status = GetQuestStatus(node.id, node)
-    local statusIcon = STATUS_ICON[status]
+    local ignored = AzerothCompendium:IsQuestIgnored(node.id)
+    local visualStatus = ignored and "ignored" or status
+    local statusIcon = STATUS_ICON[visualStatus]
     button.statusIcon:SetTexture(statusIcon[1])
     button.statusIcon:SetDesaturated(statusIcon[2])
     local tint = statusIcon[3]
     button.statusIcon:SetVertexColor(tint and tint[1] or 1, tint and tint[2] or 1, tint and tint[3] or 1)
+    button:SetAlpha(ignored and 0.6 or 1)
     local color = GetQuestDifficultyColorCode(node.level)
     local prefix = ""
     local masked = Spoiler.IsMasked(node)
+    local note = not masked and AzerothCompendium:GetQuestNote(node.id) or nil
     local startItem = not masked and AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[node.id]
     if startItem then
         local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(startItem[1])
@@ -857,6 +896,15 @@ local function UpdateNode(button, node, width, metrics)
     button.title:SetPoint("LEFT", button.statusIcon, "RIGHT", 3, 0)
 
     local rightInset = node.outside and NODE_PAD_X + STATUS_ICON_SIZE + 3 or NODE_PAD_X
+    if metrics.compact and note then
+        button.noteIcon:ClearAllPoints()
+        button.noteIcon:SetPoint("TOPRIGHT", button, "TOPRIGHT", -rightInset + 1, -padTop)
+        button.noteIcon:Show()
+        rightInset = rightInset + STATUS_ICON_SIZE + 3
+    else
+        button.noteIcon:Hide()
+    end
+
     local groupCount, groupTotal = GetGroupQuestCount(node.id)
     if groupCount then
         button.groupText:ClearAllPoints()
@@ -878,7 +926,7 @@ local function UpdateNode(button, node, width, metrics)
     end
 
     button.title:SetText(prefix .. color .. "[" .. node.level .. "] " .. Spoiler.Name(node) .. "|r")
-    local border = STATUS_BORDER[status]
+    local border = STATUS_BORDER[visualStatus]
     button.border:SetColor(border[1], border[2], border[3], border[4])
     AzerothCompendium.Theme:Paint(button.accent, border)
     if metrics.compact then
@@ -886,7 +934,7 @@ local function UpdateNode(button, node, width, metrics)
         button.classText:Hide()
         button.professionText:Hide()
         button.requiredItemText:Hide()
-        button.soloText:Hide()
+        button.noteText:Hide()
         button.phaseText:Hide()
         button.providedLabel:Hide()
         button.providedIcon:Hide()
@@ -951,12 +999,13 @@ local function UpdateNode(button, node, width, metrics)
         button.requiredItemText:Hide()
     end
 
-    if node.id == 959 and not masked then
-        PlaceLine(button.soloText, button, y, 2 * TEXT_LINE_H)
-        button.soloText:Show()
+    if note then
+        PlaceLine(button.noteText, button, y, 2 * TEXT_LINE_H)
+        button.noteText:SetText(note)
+        button.noteText:Show()
         y = y + 2 * TEXT_LINE_H
     else
-        button.soloText:Hide()
+        button.noteText:Hide()
     end
 
     local phaseText = GetPhaseText(node)
@@ -2166,6 +2215,7 @@ function ListBox.CreateCard(row)
 
     card:SetScript("OnClick", function(sel, mouseButton)
         if mouseButton == "RightButton" then
+            if ToggleNodeIgnore(sel.node, sel) then return end
             ShareNodeQuest(sel.node)
         elseif not ShowQuestWowheadLink(sel.node.id) then
             tree:SelectListKey(sel.entryKey)
@@ -2178,11 +2228,14 @@ end
 function ListBox.UpdateCard(card, child, selected)
     local node = child.node
     local status = GetQuestStatus(node.id, node)
+    local ignored = AzerothCompendium:IsQuestIgnored(node.id)
+    local visualStatus = ignored and "ignored" or status
     local fill = ListBox.cardFill[status] or ListBox.modernFill
-    local border = selected and ListBox.borders.active or STATUS_BORDER[status] or ListBox.borders.open
+    local border = selected and ListBox.borders.active or STATUS_BORDER[visualStatus] or ListBox.borders.open
     card.node = node
     card.entryKey = child.key
     card.isInside = child.inside == true
+    card:SetAlpha(ignored and 0.6 or 1)
     card.background:SetColorTexture(fill[1], fill[2], fill[3], fill[4])
     card.border:SetColor(border[1], border[2], border[3], selected and 1 or 0.6)
     local thickness = ListBox.GetThickness(card)
@@ -2191,7 +2244,7 @@ function ListBox.UpdateCard(card, child, selected)
     card.border[3]:SetWidth(thickness)
     card.border[4]:SetWidth(thickness)
     card.title:SetText(ListBox.GetQuestTitle(node))
-    local info = STATUS_ICON[status]
+    local info = STATUS_ICON[visualStatus]
     card.status:SetTexture(info[1])
     card.status:SetDesaturated(info[2])
     if info[3] then
@@ -2206,7 +2259,7 @@ function ListBox.UpdateCard(card, child, selected)
     if lines then
         card.sub:SetText(table.concat(lines, "\n"))
     else
-        card.sub:SetText(AzerothCompendium:Trans(STATUS_TEXT[status] or "LID_QUESTNOTACCEPTED"))
+        card.sub:SetText(AzerothCompendium:Trans(STATUS_TEXT[visualStatus] or "LID_QUESTNOTACCEPTED"))
     end
     card.inside:SetShown(card.isInside)
     local provided = not Spoiler.IsMasked(node) and GetProvidedItem(node.id)
@@ -2329,6 +2382,9 @@ local function GetListQuestRight(node)
     end
 
     if node.outside then text = text .. format(" |T%s:%d:%d:0:0:64:64:5:59:5:59|t", OUTSIDE_ICON, STATUS_ICON_SIZE, STATUS_ICON_SIZE) end
+    if not Spoiler.IsMasked(node) and AzerothCompendium:GetQuestNote(node.id) then
+        text = text .. format(" |T%s:%d:%d:0:0|t", "Interface\\FriendsFrame\\InformationIcon", STATUS_ICON_SIZE, STATUS_ICON_SIZE)
+    end
     local startItem = not Spoiler.IsMasked(node) and AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[node.id]
     if startItem then
         local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(startItem[1])
@@ -2454,6 +2510,7 @@ local function CreateListRow(parent, tree)
     row:SetScript("OnClick", function(sel, mouseButton)
         if sel.kind == "quest" then
             if mouseButton == "RightButton" then
+                if ToggleNodeIgnore(sel.node, sel) then return end
                 ShareNodeQuest(sel.node)
             elseif not ShowQuestWowheadLink(sel.node.id) then
                 tree:SelectListKey(sel.key)
@@ -2481,6 +2538,7 @@ local function UpdateListRow(row, entry, index, expanded, selectedKey)
     row.node = entry.item and entry.item.node or nil
     row.attunement = entry.attunement
     row.flowKeys = nil
+    row:SetAlpha(1)
     local flow = entry.kind == "flow" or entry.kind == "flowlocked"
     row:EnableMouse(not flow)
     if row.arrow then row.arrow:SetShown(false) end
@@ -2616,9 +2674,12 @@ local function UpdateListRow(row, entry, index, expanded, selectedKey)
     else
         local node = row.node
         local status = GetQuestStatus(node.id, node)
-        local info = STATUS_ICON[status]
-        row.status = status
+        local ignored = AzerothCompendium:IsQuestIgnored(node.id)
+        local visualStatus = ignored and "ignored" or status
+        local info = STATUS_ICON[visualStatus]
+        row.status = visualStatus
         row.statusHit:Show()
+        row:SetAlpha(ignored and 0.6 or 1)
         row.background:SetColorTexture(0, 0, 0, 0)
         row.icon:SetTexture(info[1])
         row.icon:SetDesaturated(info[2])
@@ -2626,7 +2687,8 @@ local function UpdateListRow(row, entry, index, expanded, selectedKey)
         row.icon:Show()
         row.text:SetFontObject("GameFontNormal")
         local title = GetListQuestTitle(node)
-        if entry.number then title = format("|cffa0a0a0%d.|r %s", entry.number, title) end        row.text:SetText(title)
+        if entry.number then title = format("|cffa0a0a0%d.|r %s", entry.number, title) end
+        row.text:SetText(title)
         row.right:SetText(GetListQuestRight(node))
     end
 
@@ -2944,8 +3006,12 @@ local function CreateQuestDetail(tree)
         local masked = Spoiler.IsMasked(node)
         AddText(GetQuestDifficultyColorCode(node.level) .. "[" .. node.level .. "] " .. Spoiler.Name(node) .. "|r", "GameFontNormalLarge", 0)
         local status = GetQuestStatus(node.id, node)
-        local statusColor = status == "locked" and {1, 0.3, 0.3} or (status == "open" or status == "lowlevel") and {0.65, 0.65, 0.65} or STATUS_BORDER[status]
-        AddText(format("|T%s:%d|t ", STATUS_ICON[status][1], STATUS_ICON_SIZE) .. AzerothCompendium:Trans(STATUS_TEXT[status]), "GameFontHighlight", 4, statusColor[1], statusColor[2], statusColor[3])
+        local ignored = AzerothCompendium:IsQuestIgnored(node.id)
+        local visualStatus = ignored and "ignored" or status
+        local statusColor = ignored and {0.9, 0.35, 0.35} or status == "locked" and {1, 0.3, 0.3} or (status == "open" or status == "lowlevel") and {0.65, 0.65, 0.65} or STATUS_BORDER[status]
+        local statusLabel = AzerothCompendium:Trans(STATUS_TEXT[status])
+        if ignored then statusLabel = format("%s (%s)", statusLabel, AzerothCompendium:Trans("LID_QUESTIGNORED")) end
+        AddText(format("|T%s:%d|t ", STATUS_ICON[visualStatus][1], STATUS_ICON_SIZE) .. statusLabel, "GameFontHighlight", 4, statusColor[1], statusColor[2], statusColor[3])
         local requiredLevel = GetNodeRequiredLevel(node)
         if requiredLevel then
             local playerLevel = UnitLevel and UnitLevel("player") or requiredLevel
@@ -2961,6 +3027,8 @@ local function CreateQuestDetail(tree)
         local profText = AzerothCompendium:GetQuestProfessionText(node.id)
         if profText then AddBody(AzerothCompendium:Trans("LID_REQUIRESPROFESSION", nil, profText), 0.75, 0.75, 0.75) end
         if node.outside then AddBody(AzerothCompendium:Trans("LID_QUESTOUTSIDE"), 1, 0.82, 0) end
+        local note = not masked and AzerothCompendium:GetQuestNote(node.id)
+        if note then AddBody(note, 1, 0.82, 0) end
         local giver = nil
         if masked then
             AddBody(AzerothCompendium:Trans("LID_QUESTSPOILERHINT"), 0.75, 0.75, 0.75)
@@ -3126,7 +3194,7 @@ local function CreateLegend(tree, anchor)
         tinsert(rows, {row, text})
     end
 
-    for _, status in ipairs({"lowlevel", "open", "locked", "active", "ready", "complete"}) do
+    for _, status in ipairs({"lowlevel", "open", "locked", "active", "ready", "complete", "ignored"}) do
         AddRow("LID_LEGEND" .. string.upper(status), function(icon)
             local info = STATUS_ICON[status]
             icon:SetTexture(info[1])

@@ -2134,7 +2134,7 @@ local function GetQuestGraph()
     if selectedInstance == nil then return {} end
     local filter = nil
     if searchText ~= "" then filter = function(node) return not AzerothCompendium:IsQuestNodeMasked(node) and Matches(node.quest and AzerothCompendium:GetQuestName(node.quest) or AzerothCompendium:GetQuestNameByID(node.id)) end end
-    return AzerothCompendium:GetInstanceQuestGraph(selectedInstance, filter, type(ACOTABPC) ~= "table" or ACOTABPC.QUESTHIDECOMPLETED ~= false)
+    return AzerothCompendium:GetInstanceQuestGraph(selectedInstance, filter, type(ACOTABPC) ~= "table" or ACOTABPC.QUESTHIDECOMPLETED ~= false, nil, nil, nil, AzerothCompendium:IsHideIgnoredQuests())
 end
 
 local function CountInstanceQuests(graph)
@@ -3836,8 +3836,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         compendium.detailCount:ClearAllPoints()
-        local leftFilter = compendium.questTree.viewMode == "flow" and compendium.factionToggle.lockedFilter or compendium.questTree.viewMode == "tree" and compendium.factionToggle.compactTreeFilter or compendium.factionToggle.completedFilter
-        compendium.detailCount:SetPoint("RIGHT", leftFilter, "LEFT", -12, 0)
+        compendium.detailCount:SetPoint("RIGHT", compendium.factionToggle:GetLeftmostFilter(), "LEFT", -12, 0)
         local countText = AzerothCompendium:Trans("LID_QUESTCOUNT", nil, CountInstanceQuests(compendium.questTree.graph))
         local masked = AzerothCompendium:CountMaskedQuests(compendium.questTree.graph)
         if masked > 0 then countText = countText .. " · " .. AzerothCompendium:Trans("LID_QUESTSPOILERCOUNT", nil, masked) end
@@ -3879,7 +3878,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         local hideCompleted = type(ACOTABPC) == "table" and ACOTABPC.HIDECOMPLETEDQUESTS == true
-        local graph = AzerothCompendium:GetSetQuestGraph(selectedInstance, selectedBoss, searchText ~= "" and QuestNodeMatches or nil, hideCompleted)
+        local graph = AzerothCompendium:GetSetQuestGraph(selectedInstance, selectedBoss, searchText ~= "" and QuestNodeMatches or nil, hideCompleted, AzerothCompendium:IsHideIgnoredQuests())
         compendium.detailQuestTree.instance = selectedInstance
         compendium.detailQuestTree:SetGraph(graph)
         compendium.detailQuestTree:Show()
@@ -3887,6 +3886,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.factionToggle:SetPoint("BOTTOMRIGHT", compendium.detailQuestTree, "TOPRIGHT", -2, 4)
         compendium.factionToggle:Show()
         compendium.factionToggle.completedFilter:Show()
+        compendium.factionToggle.ignoredFilter:Show()
         compendium.factionToggle.classHeader:Hide()
         compendium.factionToggle.professionHeader:Hide()
         compendium.factionToggle:LayoutButtons(true)
@@ -3950,6 +3950,7 @@ local function RefreshDetail(keepLootScroll)
             compendium.factionToggle:SetPoint("RIGHT", compendium.classFilterLabel, "LEFT", -12, 0)
             compendium.factionToggle:Show()
             compendium.factionToggle.completedFilter:Hide()
+            compendium.factionToggle.ignoredFilter:Hide()
             compendium.factionToggle.classHeader:Hide()
             compendium.factionToggle.professionHeader:Hide()
             compendium.factionToggle:LayoutButtons(false)
@@ -4050,6 +4051,7 @@ local function RefreshBosses()
     end
     compendium.factionToggle:SetShown((listKind == "dungeon" or listKind == "raid") and (compendium.overviewActive or middleKind == "quests") or listKind == "faction" and compendium.overviewActive or listKind == "pvp" or listKind == "sets")
     compendium.factionToggle.completedFilter:SetShown(not compendium.overviewActive and not lootToggle)
+    compendium.factionToggle.ignoredFilter:SetShown(not compendium.overviewActive and not lootToggle)
     compendium.factionToggle.spoilerFilter:Hide()
     compendium.factionToggle.spoilerFilter:SetChecked(AzerothCompendium:IsSpoilerFree())
     compendium.factionToggle.spoilerFilter.label:SetFontObject(AzerothCompendium:IsSpoilerFree() and GameFontNormalSmall or GameFontHighlightSmall)
@@ -6503,6 +6505,7 @@ local function RefreshWorldQuestItemsView()
     toggle.classHeader:Show()
     toggle.professionHeader:Hide()
     toggle.completedFilter:Hide()
+    toggle.ignoredFilter:Hide()
     toggle:LayoutButtons(false)
     for side, button in ipairs(toggle.buttons) do
         local enabled = AzerothCompendium:IsQuestSideVisible(side)
@@ -9360,6 +9363,23 @@ local function CreateJournal()
     end)
 
     compendium.factionToggle.completedFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    compendium.factionToggle.ignoredFilter = CreateFrame("CheckButton", nil, compendium.factionToggle, "UICheckButtonTemplate")
+    compendium.factionToggle.ignoredFilter:SetChecked(AzerothCompendium:IsHideIgnoredQuests())
+    compendium.factionToggle.ignoredFilter:SetScript("OnClick", function(owner)
+        AzerothCompendium:SetHideIgnoredQuests(owner:GetChecked() == true)
+        AzerothCompendium:RefreshCompendium()
+        if AzerothCompendium.QuestWidget and AzerothCompendium.QuestWidget.Refresh then AzerothCompendium.QuestWidget:Refresh() end
+    end)
+
+    compendium.factionToggle.ignoredFilter:SetScript("OnEnter", function(owner)
+        GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_HIDEIGNOREDQUESTS")))
+        GameTooltip:AddLine(AzerothCompendium:Trans("LID_HIDEIGNOREDQUESTSHINT"), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+
+    compendium.factionToggle.ignoredFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    compendium.factionToggle.ignoredFilter:Hide()
     compendium.factionToggle.spoilerFilter = CreateFrame("CheckButton", nil, compendium.factionToggle, "UICheckButtonTemplate")
     compendium.factionToggle.spoilerFilter:SetSize(26, 26)
     compendium.factionToggle.spoilerFilter:SetPoint("RIGHT", compendium.factionToggle.completedFilter.label, "LEFT", -8, -1)
@@ -9446,6 +9466,7 @@ local function CreateJournal()
         AzerothCompendium:MakeIconToggle(toggle.classHeader, classCoords and "Interface\\TargetingFrame\\UI-Classes-Circles" or "Interface\\Icons\\INV_Misc_QuestionMark", classCoords)
         AzerothCompendium:MakeIconToggle(toggle.professionHeader, "Interface\\Icons\\INV_Scroll_03")
         AzerothCompendium:MakeIconToggle(toggle.completedFilter, "Interface\\RaidFrame\\ReadyCheck-Ready")
+        AzerothCompendium:MakeIconToggle(toggle.ignoredFilter, "Interface\\RaidFrame\\ReadyCheck-NotReady")
         AzerothCompendium:MakeIconToggle(toggle.spoilerFilter, "Interface\\Icons\\Ability_Stealth")
         AzerothCompendium:MakeIconToggle(toggle.lockedFilter, "Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
         AzerothCompendium:MakeIconToggle(toggle.expandAllFilter, "Interface\\Buttons\\UI-PlusButton-Up", {0.14, 0.86, 0.14, 0.86})
@@ -9460,19 +9481,21 @@ local function CreateJournal()
             if self.lockedFilter:IsShown() then return self.lockedFilter end
             if self.compactTreeFilter:IsShown() then return self.compactTreeFilter end
             if self.expandAllFilter:IsShown() then return self.expandAllFilter end
+            if self.ignoredFilter:IsShown() then return self.ignoredFilter end
 
             return self.completedFilter
         end
 
         function toggle:LayoutButtons(questMode)
             local alliance, horde = self.buttons[1], self.buttons[2]
-            for _, region in ipairs({self.classHeader, self.professionHeader, self.spoilerFilter, self.separator, self.factionSeparator, self.completedFilter, alliance, horde}) do
+            for _, region in ipairs({self.classHeader, self.professionHeader, self.spoilerFilter, self.separator, self.factionSeparator, self.completedFilter, self.ignoredFilter, alliance, horde}) do
                 region:ClearAllPoints()
             end
 
             self.separator:SetShown(questMode)
             self.factionSeparator:Show()
             if not questMode then
+                self.ignoredFilter:Hide()
                 self.lockedFilter:Hide()
                 self.expandAllFilter:Hide()
                 self.compactTreeFilter:Hide()
@@ -9495,10 +9518,11 @@ local function CreateJournal()
             self.spoilerFilter:SetPoint("RIGHT", leftAnchor, "LEFT", -6, 0)
             self.separator:Hide()
             self.completedFilter:SetPoint("RIGHT", self.spoilerFilter:IsShown() and self.spoilerFilter or leftAnchor, "LEFT", -6, 0)
+            self.ignoredFilter:SetPoint("RIGHT", self.completedFilter, "LEFT", -6, 0)
             self.lockedFilter:ClearAllPoints()
-            self.lockedFilter:SetPoint("RIGHT", self.completedFilter, "LEFT", -6, 0)
+            self.lockedFilter:SetPoint("RIGHT", self.ignoredFilter, "LEFT", -6, 0)
             self.expandAllFilter:ClearAllPoints()
-            self.expandAllFilter:SetPoint("RIGHT", self.completedFilter, "LEFT", -6, 0)
+            self.expandAllFilter:SetPoint("RIGHT", self.ignoredFilter, "LEFT", -6, 0)
             self.compactTreeFilter:ClearAllPoints()
             self.compactTreeFilter:SetPoint("RIGHT", self.expandAllFilter, "LEFT", -6, 0)
         end
@@ -9506,6 +9530,8 @@ local function CreateJournal()
         function toggle:UpdateLockedFilter()
             local activeTree = compendium.detailQuestTree and compendium.detailQuestTree:IsShown() and compendium.detailQuestTree or compendium.questTree
             local visible = self:IsShown() and self.completedFilter:IsShown()
+            self.ignoredFilter:SetShown(visible)
+            self.ignoredFilter:SetChecked(AzerothCompendium:IsHideIgnoredQuests())
             self.lockedFilter:SetShown(activeTree.viewMode == "flow" and visible)
             self.lockedFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.QUESTHIDELOCKED == true)
             self.expandAllFilter:SetShown(activeTree.viewMode == "tree" and visible)

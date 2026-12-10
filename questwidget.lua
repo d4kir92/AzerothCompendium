@@ -670,7 +670,7 @@ function Widget:CollectActionable(inst, location)
     local total = 0
     local completed = 0
     if inst == nil then return all, inZone, lowLevel, total, completed end
-    local graph = AzerothCompendium:GetInstanceQuestGraph(inst, nil, nil, true)
+    local graph = AzerothCompendium:GetInstanceQuestGraph(inst, nil, nil, true, nil, nil, AzerothCompendium:IsHideIgnoredQuests())
     local byID = {}
     local order = {}
     for _, node in ipairs(graph) do
@@ -1048,6 +1048,8 @@ function Widget:ShowQuestTooltip(row, anchor, isMapPin)
 
     local reqItemText = AzerothCompendium:GetQuestRequiredItemText(id)
     if reqItemText then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTREQUIREDITEM")), reqItemText, 0.9, 0.9, 0.9, 1, 1, 1) end
+    local note = AzerothCompendium:GetQuestNote(id)
+    if note then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(note), 1, 0.82, 0, true) end
 
     local target = entry.target
     if target.npc or target.zone then
@@ -1070,6 +1072,10 @@ function Widget:ShowQuestTooltip(row, anchor, isMapPin)
     end
 
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), AzerothCompendium:Trans("LID_QW_OPENINCOMPENDIUM"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    if not isMapPin then
+        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), AzerothCompendium:Trans(AzerothCompendium:IsQuestIgnored(id) and "LID_UNIGNOREQUEST" or "LID_IGNOREQUEST"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    end
+
     GameTooltip:Show()
 end
 
@@ -1150,6 +1156,16 @@ function Widget:OnQuestClick(row, mouseButton)
         return
     end
     if mouseButton == "RightButton" then
+        if IsShiftKeyDown and IsShiftKeyDown() then
+            AzerothCompendium:ToggleQuestIgnored(entry.id)
+            if AzerothCompendium.RefreshCompendium then AzerothCompendium:RefreshCompendium() end
+            self:Refresh()
+            self:RefreshEmbedded()
+            AzerothCompendium:HideGameTooltip()
+
+            return
+        end
+
         if AzerothCompendium.OpenInstanceQuests then AzerothCompendium:OpenInstanceQuests(entry.inst.id, entry.id) end
 
         return
@@ -2535,7 +2551,7 @@ function Widget:Refresh()
         frame.empty:Hide()
         frame.showAllBtn:Hide()
         AzerothCompendium.filterScopeOverride = inst.type == "raid" and "RAID_QUESTS" or "DUNGEON_QUESTS"
-        local ok, graph = pcall(AzerothCompendium.GetInstanceQuestGraph, AzerothCompendium, inst, nil, type(ACOTABPC) ~= "table" or ACOTABPC.QUESTHIDECOMPLETED ~= false)
+        local ok, graph = pcall(AzerothCompendium.GetInstanceQuestGraph, AzerothCompendium, inst, nil, type(ACOTABPC) ~= "table" or ACOTABPC.QUESTHIDECOMPLETED ~= false, nil, nil, nil, AzerothCompendium:IsHideIgnoredQuests())
         AzerothCompendium.filterScopeOverride = nil
         if not ok then
             geterrorhandler()(graph)

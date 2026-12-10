@@ -1350,6 +1350,70 @@ AzerothCompendium.ITEMGATEDQUESTS = {
 
 AzerothCompendium.QUESTREQUIREDITEMS = {}
 
+AzerothCompendium.QUESTNOTES = {
+    [959] = "LID_QUESTOUTSIDESOLO",
+    [2418] = "LID_QUESTLOWDROPNOTWORTH",
+}
+
+function AzerothCompendium:GetQuestNote(questID)
+    local key = AzerothCompendium.QUESTNOTES and AzerothCompendium.QUESTNOTES[questID]
+    if key == nil then return nil end
+
+    return AzerothCompendium:Trans(key)
+end
+
+function AzerothCompendium:IsQuestIgnored(questID)
+    if type(ACOTABPC) ~= "table" or type(ACOTABPC.IGNOREDQUESTS) ~= "table" or questID == nil then return false end
+    local ignored = ACOTABPC.IGNOREDQUESTS
+    if ignored[questID] == true then return true end
+    local excl = AzerothCompendium.QUESTEXCLUSIVE
+    if excl ~= nil and excl[questID] ~= nil then
+        for _, id in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
+            if ignored[id] == true then return true end
+        end
+    end
+
+    return false
+end
+
+function AzerothCompendium:SetQuestIgnored(questID, state)
+    if questID == nil then return end
+    ACOTABPC = ACOTABPC or {}
+    if type(ACOTABPC.IGNOREDQUESTS) ~= "table" then ACOTABPC.IGNOREDQUESTS = {} end
+    local ignored = ACOTABPC.IGNOREDQUESTS
+    local canonical = AzerothCompendium:GetQuestCanonicalID(questID)
+    if state == true then
+        ignored[canonical] = true
+    else
+        ignored[questID] = nil
+        ignored[canonical] = nil
+        local excl = AzerothCompendium.QUESTEXCLUSIVE
+        if excl ~= nil and excl[questID] ~= nil then
+            for _, id in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
+                ignored[id] = nil
+            end
+        end
+    end
+
+    AzerothCompendium:InvalidateInstanceQuests()
+end
+
+function AzerothCompendium:ToggleQuestIgnored(questID)
+    local nextState = not AzerothCompendium:IsQuestIgnored(questID)
+    AzerothCompendium:SetQuestIgnored(questID, nextState)
+
+    return nextState
+end
+
+function AzerothCompendium:IsHideIgnoredQuests()
+    return type(ACOTABPC) ~= "table" or ACOTABPC.QUESTHIDEIGNORED ~= false
+end
+
+function AzerothCompendium:SetHideIgnoredQuests(value)
+    ACOTABPC = ACOTABPC or {}
+    ACOTABPC.QUESTHIDEIGNORED = value == true
+end
+
 function AzerothCompendium:IsQuestUnavailable(questID)
     if AzerothCompendium.UNAVAILABLEQUESTS and AzerothCompendium.UNAVAILABLEQUESTS[questID] then return true end
     local itemID = AzerothCompendium.ITEMGATEDQUESTS[questID]
@@ -2177,7 +2241,7 @@ function AzerothCompendium:HasSetQuests(inst, boss)
     return inst ~= nil and inst.type == "sets" and #AzerothCompendium:GetSetQuests(inst, boss) > 0
 end
 
-function AzerothCompendium:GetSetQuestGraph(inst, boss, filter, hideCompleted)
+function AzerothCompendium:GetSetQuestGraph(inst, boss, filter, hideCompleted, hideIgnored)
     local quests = AzerothCompendium:GetSetQuests(inst, boss)
     local mask = boss and boss.classMask or nil
     if mask == nil and bit then
@@ -2190,10 +2254,10 @@ function AzerothCompendium:GetSetQuestGraph(inst, boss, filter, hideCompleted)
         if derived > 0 then mask = derived end
     end
 
-    return AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, false, quests, mask)
+    return AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, false, quests, mask, hideIgnored)
 end
 
-function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, playerOnly, customQuests, classMask)
+function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, playerOnly, customQuests, classMask, hideIgnored)
     local nodes = {}
     local list = {}
     local inInstance = {}
@@ -2562,6 +2626,15 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         local keep = {}
         for _, node in ipairs(list) do
             keep[node] = not AzerothCompendium:IsQuestCompleted(node.id)
+        end
+
+        Prune(keep)
+    end
+
+    if hideIgnored then
+        local keep = {}
+        for _, node in ipairs(list) do
+            keep[node] = not AzerothCompendium:IsQuestIgnored(node.id)
         end
 
         Prune(keep)
@@ -3051,14 +3124,18 @@ end
 function AzerothCompendium:GetInstanceCompletion(inst)
     local quests = AzerothCompendium:GetInstanceQuests(inst)
     local done = 0
+    local total = 0
     for _, quest in ipairs(quests) do
-        if AzerothCompendium:IsQuestCompleted(quest[1]) then done = done + 1 end
+        if not AzerothCompendium:IsQuestIgnored(quest[1]) then
+            total = total + 1
+            if AzerothCompendium:IsQuestCompleted(quest[1]) then done = done + 1 end
+        end
     end
 
     local achievement = AzerothCompendium:IsInstanceAchievementDone(inst)
-    local completed = (#quests > 0 or achievement ~= nil) and done == #quests and achievement ~= false
+    local completed = (total > 0 or achievement ~= nil) and done == total and achievement ~= false
 
-    return completed, done, #quests, achievement
+    return completed, done, total, achievement
 end
 
 function AzerothCompendium:GetInstanceEntranceZoneName(inst)
