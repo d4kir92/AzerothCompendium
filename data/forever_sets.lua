@@ -1184,3 +1184,27 @@ AzerothCompendium.QUESTCLASSES[9019] = AzerothCompendium.QUESTCLASSES[9019] or 1
 AzerothCompendium.QUESTCLASSES[9020] = AzerothCompendium.QUESTCLASSES[9020] or 8
 AzerothCompendium.QUESTCLASSES[9021] = AzerothCompendium.QUESTCLASSES[9021] or 256
 AzerothCompendium.QUESTCLASSES[9022] = AzerothCompendium.QUESTCLASSES[9022] or 1
+
+AzerothCompendium.SETTOKENS = AzerothCompendium.SETTOKENS or {}
+for id, info in pairs({
+	[279024] = {950006, "CHEST", 1156},
+	[279025] = {950006, "CHEST", 26},
+	[279026] = {950006, "CHEST", 321},
+	[279028] = {950006, "SHOULDER", 1156},
+	[279029] = {950006, "SHOULDER", 26},
+	[279030] = {950006, "SHOULDER", 321},
+	[279031] = {950006, "HEAD", 1156},
+	[279032] = {950006, "HEAD", 26},
+	[279033] = {950006, "HEAD", 321},
+	[279034] = {950006, "HAND", 1156},
+	[279035] = {950006, "HAND", 26},
+	[279036] = {950006, "HAND", 321},
+	[279037] = {950006, "LEGS", 1156},
+	[279038] = {950006, "LEGS", 26},
+	[279039] = {950006, "LEGS", 321},
+	[279040] = {950006, "FEET", 1156},
+	[279041] = {950006, "FEET", 26},
+	[279042] = {950006, "FEET", 321},
+}) do
+	AzerothCompendium.SETTOKENS[id] = info
+end

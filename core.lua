@@ -1795,6 +1795,18 @@ function AzerothCompendium:IsQuestActive(questID)
     return result
 end
 
+function AzerothCompendium:GetActiveQuestID(questID)
+    if IsSingleQuestActive(questID) then return questID end
+    local excl = AzerothCompendium.QUESTEXCLUSIVE
+    if excl ~= nil and excl[questID] ~= nil then
+        for _, id in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
+            if IsSingleQuestActive(id) then return id end
+        end
+    end
+
+    return nil
+end
+
 local function IsSingleQuestReadyForTurnIn(questID)
     if not IsSingleQuestActive(questID) then return false end
     if C_QuestLog then
@@ -2875,6 +2887,106 @@ function AzerothCompendium:ShareQuest(questID)
     return true
 end
 
+local function EnsureQuestWatched(questID, logIndex)
+    if C_QuestLog and C_QuestLog.AddQuestWatch then
+        local watched = false
+        if QuestUtils_IsQuestWatched then
+            local ok, value = pcall(QuestUtils_IsQuestWatched, questID)
+            watched = ok and value == true
+        elseif C_QuestLog.GetQuestWatchType then
+            local ok, watchType = pcall(C_QuestLog.GetQuestWatchType, questID)
+            watched = ok and watchType ~= nil
+        end
+
+        if not watched then pcall(C_QuestLog.AddQuestWatch, questID) end
+    elseif AddQuestWatch and logIndex then
+        local watched = false
+        if IsQuestWatched then
+            local ok, value = pcall(IsQuestWatched, logIndex)
+            watched = ok and value == true
+        end
+
+        if not watched then
+            pcall(AddQuestWatch, logIndex)
+            if QuestWatch_Update then pcall(QuestWatch_Update) end
+        end
+    end
+
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID then pcall(C_SuperTrack.SetSuperTrackedQuestID, questID) end
+end
+
+local function GetQuestObjectiveMapID(questID)
+    if GetQuestUiMapID then
+        local ok, mapID = pcall(GetQuestUiMapID, questID)
+        if ok and type(mapID) == "number" and mapID > 0 then return mapID end
+    end
+
+    if C_QuestLog and C_QuestLog.GetNextWaypoint then
+        local ok, mapID = pcall(C_QuestLog.GetNextWaypoint, questID)
+        if ok and type(mapID) == "number" and mapID > 0 then return mapID end
+    end
+
+    return nil
+end
+
+function AzerothCompendium:ShowActiveQuestOnMap(questID, fallbackMapID)
+    local activeID = AzerothCompendium:GetActiveQuestID(questID)
+    if activeID == nil then return false, "notinlog" end
+    local logIndex = GetQuestLogIndex(activeID)
+    EnsureQuestWatched(activeID, logIndex)
+    if InCombatLockdown and InCombatLockdown() then return false, "combat" end
+    local mapID = GetQuestObjectiveMapID(activeID)
+    local targetMapID = mapID or fallbackMapID
+    if QuestMapFrame_OpenToQuestDetails then
+        local ok = pcall(QuestMapFrame_OpenToQuestDetails, activeID)
+        if ok then
+            if mapID == nil and targetMapID and WorldMapFrame and WorldMapFrame.SetMapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, targetMapID) end
+
+            return true
+        end
+    end
+
+    if C_QuestLog and C_QuestLog.SetSelectedQuest then
+        pcall(C_QuestLog.SetSelectedQuest, activeID)
+    elseif logIndex then
+        if QuestLog_SetSelection then
+            pcall(QuestLog_SetSelection, logIndex)
+        elseif SelectQuestLogEntry then
+            pcall(SelectQuestLogEntry, logIndex)
+        end
+    end
+
+    if QuestMapFrame_ShowQuestDetails and WorldMapFrame and WorldMapFrame:IsShown() then
+        pcall(QuestMapFrame_ShowQuestDetails, activeID)
+        if targetMapID and WorldMapFrame.SetMapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, targetMapID) end
+
+        return true
+    end
+
+    if targetMapID and AzerothCompendium:OpenWorldMapTo(targetMapID) then
+        if QuestMapFrame_ShowQuestDetails then pcall(QuestMapFrame_ShowQuestDetails, activeID) end
+
+        return true
+    end
+
+    if QuestLogFrame and ShowUIPanel then
+        if not QuestLogFrame:IsShown() then pcall(ShowUIPanel, QuestLogFrame) end
+        if logIndex and QuestLog_SetSelection then pcall(QuestLog_SetSelection, logIndex) end
+        if QuestLog_Update then pcall(QuestLog_Update) end
+        if targetMapID and WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame.SetMapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, targetMapID) end
+
+        return true
+    end
+
+    if ToggleQuestLog then
+        pcall(ToggleQuestLog)
+
+        return true
+    end
+
+    return false, "unsupported"
+end
+
 local function GetInstanceLocation(locations, inst)
     if inst == nil or locations == nil or inst.vendor then return nil end
 
@@ -3669,7 +3781,130 @@ function AzerothCompendium:IsJunkItem(itemID)
     return isJunk
 end
 
+local SET_TOKEN_META = {
+    slots = {
+        HEAD = {global = "INVTYPE_HEAD", inv = {INVTYPE_HEAD = true}},
+        SHOULDER = {global = "INVTYPE_SHOULDER", inv = {INVTYPE_SHOULDER = true}},
+        CHEST = {global = "INVTYPE_CHEST", inv = {INVTYPE_CHEST = true, INVTYPE_ROBE = true}},
+        HAND = {global = "INVTYPE_HAND", inv = {INVTYPE_HAND = true}},
+        LEGS = {global = "INVTYPE_LEGS", inv = {INVTYPE_LEGS = true}},
+        FEET = {global = "INVTYPE_FEET", inv = {INVTYPE_FEET = true}},
+        WRIST = {global = "INVTYPE_WRIST", inv = {INVTYPE_WRIST = true}},
+        WAIST = {global = "INVTYPE_WAIST", inv = {INVTYPE_WAIST = true}},
+    },
+    classBit = {
+        WARRIOR = 1,
+        PALADIN = 2,
+        HUNTER = 4,
+        ROGUE = 8,
+        PRIEST = 16,
+        DEATHKNIGHT = 32,
+        SHAMAN = 64,
+        MAGE = 128,
+        WARLOCK = 256,
+        MONK = 512,
+        DRUID = 1024,
+        DEMONHUNTER = 2048,
+        EVOKER = 4096,
+    },
+    classFile = {"WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER"},
+    groups = nil,
+}
+
+local function MasksOverlap(a, b)
+    if type(a) ~= "number" or type(b) ~= "number" or a <= 0 or b <= 0 then return true end
+    if bit and bit.band then return bit.band(a, b) ~= 0 end
+    local x, y = a, b
+    while x > 0 and y > 0 do
+        if x % 2 == 1 and y % 2 == 1 then return true end
+        x = math.floor(x / 2)
+        y = math.floor(y / 2)
+    end
+
+    return false
+end
+
+function AzerothCompendium:GetSetTokenInfo(itemID)
+    return itemID ~= nil and AzerothCompendium.SETTOKENS and AzerothCompendium.SETTOKENS[itemID] or nil
+end
+
+function AzerothCompendium:GetClassColorForMask(mask)
+    if type(mask) ~= "number" or mask <= 0 then return nil end
+    for classID = 1, #SET_TOKEN_META.classFile do
+        if MasksOverlap(mask, 2 ^ (classID - 1)) then
+            local file = GetClassInfo and select(2, GetClassInfo(classID)) or SET_TOKEN_META.classFile[classID]
+            local color = file and RAID_CLASS_COLORS and RAID_CLASS_COLORS[file]
+            if color then return color.r, color.g, color.b end
+        end
+    end
+
+    return nil
+end
+
+function AzerothCompendium:GetSetTokenItems(tokenID, onlyClass, classFile)
+    local info = AzerothCompendium:GetSetTokenInfo(tokenID)
+    if info == nil then return nil end
+    local setGroupID, slotKey, tokenClassMask = info[1], info[2], info[3]
+    local slotDef = SET_TOKEN_META.slots[slotKey]
+    if slotDef == nil then return {} end
+    if SET_TOKEN_META.groups == nil then
+        SET_TOKEN_META.groups = {}
+        for _, inst in ipairs(AzerothCompendium.VENDORS or {}) do
+            if inst.type == "sets" and inst.id then SET_TOKEN_META.groups[inst.id] = inst end
+        end
+    end
+
+    local setInst = SET_TOKEN_META.groups[setGroupID]
+    if setInst == nil then return {} end
+    local playerBit = nil
+    if onlyClass then
+        local file = classFile or select(2, UnitClass("player"))
+        playerBit = file and SET_TOKEN_META.classBit[file] or nil
+        if playerBit == nil then
+            local classID = select(3, UnitClass("player"))
+            if type(classID) == "number" then playerBit = 2 ^ (classID - 1) end
+        end
+    end
+
+    local result, seen = {}, {}
+    for _, set in ipairs(setInst.bosses or {}) do
+        local setMask = set.classMask
+        local maskOK = setMask == nil or MasksOverlap(setMask, tokenClassMask)
+        if maskOK and playerBit ~= nil and setMask ~= nil and not MasksOverlap(setMask, playerBit) then maskOK = false end
+        if maskOK then
+            for _, entry in ipairs(set.loot or {}) do
+                local itemID = entry[1]
+                if itemID and not seen[itemID] then
+                    local _, _, _, invType = AzerothCompendium:GetItemInfoInstant(itemID)
+                    if invType and slotDef.inv[invType] and (not onlyClass or AzerothCompendium:IsUsableByClass(itemID, classFile)) then
+                        seen[itemID] = true
+                        tinsert(result, {
+                            itemID,
+                            setName = set.name,
+                            setID = set.setID,
+                            classMask = setMask,
+                            tokenID = tokenID,
+                        })
+                    end
+                end
+            end
+        end
+    end
+
+    return result
+end
+
 function AzerothCompendium:GetItemSlotText(itemID)
+    local token = AzerothCompendium:GetSetTokenInfo(itemID)
+    if token then
+        local slotDef = SET_TOKEN_META.slots[token[2]]
+        local slot = slotDef and _G[slotDef.global]
+        local label = AzerothCompendium:Trans("LID_SETTOKEN")
+        if type(slot) == "string" and slot ~= "" then return label .. ", " .. slot end
+
+        return label
+    end
+
     local _, itemType, itemSubType, invType = AzerothCompendium:GetItemInfoInstant(itemID)
     local slot = nil
     if type(invType) == "string" and invType ~= "" then
@@ -3750,6 +3985,12 @@ end
 
 function AzerothCompendium:IsUsableByClass(itemID, class)
     if itemID == nil then return true end
+    local token = AzerothCompendium:GetSetTokenInfo(itemID)
+    if token and token[3] then
+        local classBit = class and SET_TOKEN_META.classBit[class]
+        if classBit then return MasksOverlap(token[3], classBit) end
+    end
+
     if not AzerothCompendium:IsClassAllowedByRestriction(AzerothCompendium:GetItemClassRestriction(itemID), class) then return false end
     local _, _, _, invType, _, classID, subClassID = AzerothCompendium:GetItemInfoInstant(itemID)
     if classID == nil then return true end

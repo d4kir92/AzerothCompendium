@@ -2152,6 +2152,7 @@ local function GetLootList()
     if selectedBoss.all then loot = GetAllLoot(selectedInstance, nil, selectedBoss.recipes) end
     local qualityFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor
     local qualities, pending = {}, false
+    local tokenChildren = {}
     local professionFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and AzerothCompendium:IsOnlyMyProfessions()
     compendium.loot.professionHidden = 0
     local lowChanceFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and AzerothCompendium:IsHideLowChance(selectedBoss)
@@ -2163,6 +2164,14 @@ local function GetLootList()
         local ok = IsItemVisible(itemID)
         local quality = select(3, AzerothCompendium:GetItemDisplay(itemID))
         if quality == nil then pending = true end
+        local isToken = not selectedBoss.recipes and AzerothCompendium:GetSetTokenInfo(itemID) ~= nil
+        local children = isToken and AzerothCompendium:GetSetTokenItems(itemID, onlyClass, class) or nil
+        if children then
+            for _, child in ipairs(children) do
+                filterItems[child[1]] = true
+            end
+        end
+
         if ok and qualityFilter and not AzerothCompendium:IsLootQualityShown(quality, selectedBoss) then
             ok = false
             hidden = hidden + 1
@@ -2189,7 +2198,25 @@ local function GetLootList()
             end
         end
         if ok and (listKind == "pvp" or listKind == "sets") and not AzerothCompendium:IsQuestSideVisible(AzerothCompendium.ITEMSIDES and AzerothCompendium.ITEMSIDES[itemID]) then ok = false end
-        if ok and searchText ~= "" and not Matches(AzerothCompendium:GetBossName(boss)) and not Matches(boss.name) and not Matches(AzerothCompendium:GetItemDisplay(itemID)) then ok = false end
+        if ok and searchText ~= "" then
+            local directMatch = Matches(AzerothCompendium:GetBossName(boss)) or Matches(boss.name) or Matches(AzerothCompendium:GetItemDisplay(itemID))
+            if not directMatch then
+                if children then
+                    local matched = {}
+                    for _, child in ipairs(children) do
+                        if Matches(AzerothCompendium:GetItemDisplay(child[1])) or Matches(child.setName) then tinsert(matched, child) end
+                    end
+
+                    if #matched > 0 then
+                        children = matched
+                    else
+                        ok = false
+                    end
+                else
+                    ok = false
+                end
+            end
+        end
         if ok and onlyClass and not AzerothCompendium:IsUsableByClass(itemID, class) then
             ok = false
             hidden = hidden + 1
@@ -2200,14 +2227,15 @@ local function GetLootList()
         end
         if ok then
             qualities[entry] = quality
+            if children then tokenChildren[entry] = children end
             tinsert(list, entry)
         end
     end
-    local order = {[2] = 1, [4] = 2, [9] = 3, [0] = 4, [7] = 5, [12] = 6, [15] = 7}
+    local order = {[-1] = 0, [2] = 1, [4] = 2, [9] = 3, [0] = 4, [7] = 5, [12] = 6, [15] = 7}
     local keys = {}
     for index, entry in ipairs(list) do
         local _, _, _, _, _, instantClass, subClassID = AzerothCompendium:GetItemInfoInstant(entry[1])
-        local classID = entry.itemClass or instantClass
+        local classID = tokenChildren[entry] ~= nil and -1 or entry.itemClass or instantClass
         if selectedBoss.recipes then classID = subClassID or 99 end
         local ranked = selectedInstance ~= nil and not selectedInstance.vendor
         keys[entry] = {not selectedBoss.recipes and order[classID] or 8, classID or 99, ranked and -(qualities[entry] or -1) or 0, ranked and -(tonumber(entry[2]) or -1) or 0, index}
@@ -2221,6 +2249,7 @@ local function GetLootList()
     end)
     ACOTABPC = ACOTABPC or {}
     ACOTABPC.LOOTGROUPS = ACOTABPC.LOOTGROUPS or {}
+    ACOTABPC.LOOTTOKENS = ACOTABPC.LOOTTOKENS or {}
     if selectedInstance == nil or selectedInstance.vendor then return list, hidden end
     local own, shared = {}, {}
     for _, entry in ipairs(list) do
@@ -2257,6 +2286,7 @@ local function GetLootList()
                 sharedLoot = true
             }
             keys[sharedEntry] = keys[entry]
+            tokenChildren[sharedEntry] = tokenChildren[entry]
             tinsert(shared, sharedEntry)
         else
             tinsert(own, entry)
@@ -2287,14 +2317,50 @@ local function GetLootList()
         for _, entry in ipairs(entries) do
             local classID = keys[entry][2]
             if group == nil or group.classID ~= classID then
-                local name = classID ~= 99 and getClassInfo and getClassInfo(classID) or nil
-                AddGroup(prefix .. (selectedBoss.recipes and "recipe:" or "") .. classID, name or AzerothCompendium:Trans("LID_OTHER"), 0, indent)
+                local groupKey = classID == -1 and (prefix .. "settoken") or (prefix .. (selectedBoss.recipes and "recipe:" or "") .. classID)
+                local name = classID == -1 and AzerothCompendium:Trans("LID_SETTOKENS") or (classID ~= 99 and getClassInfo and getClassInfo(classID) or nil)
+                AddGroup(groupKey, name or AzerothCompendium:Trans("LID_OTHER"), 0, indent)
                 group.classID = classID
             end
 
             group.count = group.count + 1
-            entry.indent = indent
-            if not group.collapsed then tinsert(grouped, entry) end
+            if not group.collapsed then
+                local children = tokenChildren[entry]
+                if children and #children > 0 then
+                    local expanded = ACOTABPC.LOOTTOKENS[entry[1]] == true or searchText ~= ""
+                    tinsert(grouped, {
+                        entry[1],
+                        entry[2],
+                        itemClass = entry.itemClass,
+                        source = entry.source,
+                        mobs = entry.mobs,
+                        sharedLoot = entry.sharedLoot,
+                        indent = indent,
+                        tokenExpandable = true,
+                        tokenExpanded = expanded,
+                        tokenCount = #children,
+                        tokenKey = entry[1],
+                    })
+                    if expanded then
+                        for _, child in ipairs(children) do
+                            if C_Item and C_Item.RequestLoadItemDataByID and AzerothCompendium:GetItemInfo(child[1]) == nil then C_Item.RequestLoadItemDataByID(child[1]) end
+                            tinsert(grouped, {
+                                child[1],
+                                indent = (indent or 0) + 1,
+                                tokenChild = true,
+                                tokenID = entry[1],
+                                setName = child.setName,
+                                setID = child.setID,
+                                classMask = child.classMask,
+                                source = entry.source,
+                            })
+                        end
+                    end
+                else
+                    entry.indent = indent
+                    tinsert(grouped, entry)
+                end
+            end
         end
     end
 
@@ -4367,7 +4433,9 @@ local function ShowItemTooltip(row)
         GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format(AzerothCompendium:Trans("LID_SOURCE"), row.worldQuestItem.sourceText)), 1, 1, 1)
     end
 
-    if not row.isWishlist and row.setQuestID ~= nil then
+    if not row.isWishlist and row.tokenExpandable then
+        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans(row.tokenExpanded and "LID_HIDESETITEMS" or "LID_SHOWSETITEMS"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    elseif not row.isWishlist and row.setQuestID ~= nil then
         GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_GOTOSOURCE"), 0.9, 0.9, 0.9, 1, 0.82, 0)
     elseif not row.isWishlist and row.boss ~= nil and MapPins.GetBossLevel(row.boss) ~= nil then
         GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_SHOWBOSSONMAP"), 0.9, 0.9, 0.9, 1, 0.82, 0)
@@ -4462,6 +4530,15 @@ local function CreateLootRow(scroller)
 
         if button == "RightButton" then
             ShowWishlistMenu(sel, sel.itemID, sel.wishlistSource)
+            return
+        end
+
+        if button == "LeftButton" and sel.tokenExpandable and not (IsModifiedClick and IsModifiedClick()) then
+            ACOTABPC = ACOTABPC or {}
+            ACOTABPC.LOOTTOKENS = ACOTABPC.LOOTTOKENS or {}
+            ACOTABPC.LOOTTOKENS[sel.tokenKey] = not sel.tokenExpanded
+            compendium.loot.data = GetLootList()
+            compendium.loot:Refresh()
             return
         end
 
@@ -4625,11 +4702,18 @@ local function CreateLootRow(scroller)
 
     function row:Update(entry)
         local header = entry.lootHeader == true
+        local expandable = not header and entry.tokenExpandable == true
+        local tokenChild = not header and entry.tokenChild == true
         self.lootHeader = header
         self.lootGroup = entry.key
+        self.tokenExpandable = expandable
+        self.tokenExpanded = expandable and entry.tokenExpanded == true
+        self.tokenKey = expandable and entry.tokenKey or nil
         self.icon:SetShown(not header)
         self.slot:SetShown(not header)
-        self.collapseIcon:SetShown(header)
+        self.collapseIcon:SetShown(header or expandable)
+        self.collapseIcon:ClearAllPoints()
+        self.icon:ClearAllPoints()
         self.name:ClearAllPoints()
         if header then
             AzerothCompendium.Theme:SetCollapseIcon(self.collapseIcon, entry.collapsed)
@@ -4640,6 +4724,12 @@ local function CreateLootRow(scroller)
             else
                 self.name:SetFontObject("GameFontNormal")
             end
+        elseif expandable then
+            AzerothCompendium.Theme:SetCollapseIcon(self.collapseIcon, not entry.tokenExpanded)
+            self.collapseIcon:SetPoint("LEFT", self, "LEFT", 6 + (entry.indent or 0) * 16, 0)
+            self.icon:SetPoint("LEFT", self.collapseIcon, "RIGHT", 4, 0)
+            self.name:SetFontObject("GameFontNormal")
+            self.name:SetPoint("TOPLEFT", self.icon, "TOPRIGHT", 8, -1)
         else
             self.icon:SetPoint("LEFT", self, "LEFT", 5 + (entry.indent or 0) * 16, 0)
             self.name:SetFontObject("GameFontNormal")
@@ -4672,8 +4762,8 @@ local function CreateLootRow(scroller)
         self.setQuestID = nil
         self.setSourceText = nil
         AzerothCompendium:UpdateWishlistStar(self, self.icon, itemID)
-        self.jumpBoss = entry.source
-        self.boss = entry.source or selectedInstance and not selectedInstance.vendor and selectedBoss or nil
+        self.jumpBoss = not tokenChild and entry.source or nil
+        self.boss = not tokenChild and (entry.source or selectedInstance and not selectedInstance.vendor and selectedBoss) or nil
         self.wishlistSource = GetCurrentWishlistSource(entry.source)
         if AzerothCompendium:IsSpoilerFree() then chance = AzerothCompendium:GetOwnDropChance(self.boss, itemID) or chance end
         local name, link, quality, _, icon = AzerothCompendium:GetItemDisplay(itemID)
@@ -4688,11 +4778,21 @@ local function CreateLootRow(scroller)
             self.name:SetTextColor(0.6, 0.6, 0.6)
         end
 
-        self.slot:SetText(AzerothCompendium:GetItemSlotText(itemID))
+        local slotText = AzerothCompendium:GetItemSlotText(itemID)
+        if expandable and entry.tokenCount then slotText = format("%s (%d)", slotText, entry.tokenCount) end
+        self.slot:SetText(slotText)
         local cost = selectedInstance and selectedInstance.vendor and not entry.source and AzerothCompendium:GetItemCostText(itemID)
         local setSource, setQuestID, setSourcePlain = nil, nil, nil
         if not cost and listKind == "sets" then setSource, setQuestID, setSourcePlain = AzerothCompendium:GetSetItemSourceText(itemID, selectedBoss) end
-        if cost then
+        if tokenChild and entry.setName then
+            self.chance:SetText(entry.setName)
+            local cr, cg, cb = AzerothCompendium:GetClassColorForMask(entry.classMask)
+            if cr then
+                self.chance:SetTextColor(cr, cg, cb)
+            else
+                self.chance:SetTextColor(0.78, 0.84, 0.9)
+            end
+        elseif cost then
             self.chance:SetText(cost)
             self.chance:SetTextColor(1, 1, 1)
         elseif setSource then

@@ -1057,7 +1057,9 @@ function Widget:ShowQuestTooltip(row, anchor, isMapPin)
         GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(label), text, 0.9, 0.9, 0.9, 1, 1, 1)
     end
 
-    if target.inside and entry.status ~= "active" then
+    if not isMapPin and (entry.status == "active" or entry.status == "ready") then
+        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_SHOWQUESTOBJECTIVE"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    elseif target.inside and entry.status ~= "active" then
         GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format(AzerothCompendium:Trans("LID_QUESTSTARTSININSTANCE"), entry.name)), 1, 0.82, 0)
         if isMapPin and row.mapID and row.x and row.y then
             GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_SHOWENTRANCEMAP"), 0.9, 0.9, 0.9, 1, 0.82, 0)
@@ -1163,6 +1165,14 @@ function Widget:OnQuestClick(row, mouseButton)
     end
 
     local target = entry.target
+    if entry.status == "active" or entry.status == "ready" then
+        local opened, reason = AzerothCompendium:ShowActiveQuestOnMap(entry.activeID or entry.id, target and target.mapID)
+        self:UpdateAllFocusStates()
+        if not opened and reason == "combat" then AzerothCompendium:INFO(AzerothCompendium:Trans("LID_WAYPOINTCOMBAT")) end
+
+        return
+    end
+
     if target.inside and entry.status == "open" then
         AzerothCompendium:INFO(format(AzerothCompendium:Trans("LID_QUESTSTARTSININSTANCE"), entry.name))
 

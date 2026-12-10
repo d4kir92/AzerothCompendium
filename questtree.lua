@@ -483,7 +483,9 @@ local function ShowNodeTooltip(button)
     end
 
     AddRewardsToTooltip(node.id)
-    if AzerothCompendium:IsQuestStartInInstance(node.id) then
+    if AzerothCompendium:IsQuestActive(node.id) then
+        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_SHOWQUESTOBJECTIVE"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    elseif AzerothCompendium:IsQuestStartInInstance(node.id) then
         GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format(AzerothCompendium:Trans("LID_QUESTSTARTSININSTANCE"), node.name)), 1, 0.82, 0)
     elseif giver then
         local locationText = startItem and "LID_SHOWQUESTITEMSOURCE" or "LID_SHOWQUESTGIVER"
@@ -508,7 +510,31 @@ local function ShareNodeQuest(node)
     if not shared then AzerothCompendium:INFO(format(AzerothCompendium:Trans(SHARE_ERRORS[reason] or "LID_SHAREQUESTNOTSHAREABLE"), node.name)) end
 end
 
-local function ShowNodeOnMap(node)
+local function GetActiveQuestFallbackMapID(node, inst)
+    local id = node.id
+    if AzerothCompendium:IsQuestReadyForTurnIn(id) then
+        local ender = AzerothCompendium.QUESTENDERS and AzerothCompendium.QUESTENDERS[id]
+        if ender and ender[1] then return ender[1] end
+    elseif node.section == 3 or (AzerothCompendium.QUESTINSIDE and AzerothCompendium.QUESTINSIDE[id] == true) then
+        local entrance = inst and AzerothCompendium:GetInstanceEntrance(inst)
+        if entrance and entrance[1] then return entrance[1] end
+    end
+
+    local mapID = AzerothCompendium:GetQuestGiverLocation(id)
+    if mapID then return mapID end
+    local ender = AzerothCompendium.QUESTENDERS and AzerothCompendium.QUESTENDERS[id]
+
+    return ender and ender[1] or nil
+end
+
+local function ShowNodeOnMap(node, inst)
+    if AzerothCompendium:IsQuestActive(node.id) then
+        local opened, reason = AzerothCompendium:ShowActiveQuestOnMap(node.id, GetActiveQuestFallbackMapID(node, inst))
+        if not opened and reason == "combat" then AzerothCompendium:INFO(AzerothCompendium:Trans("LID_WAYPOINTCOMBAT")) end
+
+        return
+    end
+
     if AzerothCompendium:IsQuestStartInInstance(node.id) then
         AzerothCompendium:INFO(format(AzerothCompendium:Trans("LID_QUESTSTARTSININSTANCE"), node.name))
 
@@ -530,7 +556,7 @@ local function OnNodeClick(button, mouseButton)
     if node == nil or button.tree.dragMoved or Spoiler.IsMasked(node) then return end
     if mouseButton == "RightButton" then return ShareNodeQuest(node) end
     if ShowQuestWowheadLink(node.id) then return end
-    ShowNodeOnMap(node)
+    ShowNodeOnMap(node, button.tree and button.tree.instance)
 end
 
 local function CreateBorder(frame, layer, sublevel, thickness)
@@ -2809,7 +2835,7 @@ local function CreateQuestDetail(tree)
             tree:SetViewMode("tree")
             tree:FocusQuest(node.id)
         end},
-        {"LID_SHOWONMAP", ShowNodeOnMap},
+        {"LID_SHOWONMAP", function(node) ShowNodeOnMap(node, tree.instance) end},
         {"LID_SHAREQUEST", ShareNodeQuest},
         {"Wowhead", function(node) ShowQuestWowheadLink(node.id, true) end}
     }
@@ -3037,7 +3063,13 @@ local function CreateQuestDetail(tree)
             end
 
             local mapButton = self.buttons[2]
-            if giver == nil or AzerothCompendium:IsQuestStartInInstance(node.id) then mapButton:Disable() else mapButton:Enable() end
+            if AzerothCompendium:IsQuestActive(node.id) then
+                mapButton:Enable()
+            elseif giver == nil or AzerothCompendium:IsQuestStartInInstance(node.id) then
+                mapButton:Disable()
+            else
+                mapButton:Enable()
+            end
             y = y + 2 * DETAIL_BUTTON_H + 4
         end
         content:SetHeight(max(1, y))
