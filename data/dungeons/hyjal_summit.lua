@@ -38,7 +38,7 @@ local instance = {
 		},
 		{
 			["name"] = "Sylvestris Dusksong",
-			["npcs"] = {},
+			["npcs"] = {257638},
 			["classification"] = 3,
 			["level"] = 9999,
 			["minLevel"] = 9999,
@@ -58,7 +58,7 @@ local instance = {
 		},
 		{
 			["name"] = "Gharalis the Abyssal",
-			["npcs"] = {},
+			["npcs"] = {250075},
 			["classification"] = 3,
 			["level"] = 9999,
 			["minLevel"] = 9999,
@@ -86,7 +86,7 @@ local instance = {
 		},
 		{
 			["name"] = "Elder Minderel",
-			["npcs"] = {},
+			["npcs"] = {253861},
 			["classification"] = 3,
 			["level"] = 9999,
 			["minLevel"] = 9999,
@@ -105,7 +105,7 @@ local instance = {
 		},
 		{
 			["name"] = "Council of Thorns",
-			["npcs"] = {},
+			["npcs"] = {250082},
 			["classification"] = 3,
 			["level"] = 9999,
 			["minLevel"] = 9999,
@@ -115,7 +115,7 @@ local instance = {
 		},
 		{
 			["name"] = "Nythus the Dreambound",
-			["npcs"] = {},
+			["npcs"] = {250078},
 			["classification"] = 3,
 			["level"] = 9999,
 			["minLevel"] = 9999,
