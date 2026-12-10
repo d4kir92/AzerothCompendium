@@ -1348,9 +1348,7 @@ AzerothCompendium.ITEMGATEDQUESTS = {
     [7944] = 19443,
 }
 
-AzerothCompendium.QUESTREQUIREDITEMS = {
-    [2340] = {7666, "Shattered Necklace"},
-}
+AzerothCompendium.QUESTREQUIREDITEMS = {}
 
 function AzerothCompendium:IsQuestUnavailable(questID)
     if AzerothCompendium.UNAVAILABLEQUESTS and AzerothCompendium.UNAVAILABLEQUESTS[questID] then return true end
