@@ -107,14 +107,15 @@ local instance = {
 			["spells"] = {},
 		},
 		{
-			["name"] = "Council of Thorns",
+			["name"] = "Elder Sendariel <Druid of Thorns>",
 			["npcs"] = {250082},
 			["classification"] = 3,
 			["level"] = 9999,
 			["minLevel"] = 9999,
 			["maxLevel"] = 9999,
-			["loot"] = {{278259}, {278269}, {278443}, {278456},},
-			["spells"] = {},
+			["loot"] = {{278443}, {278456},},
+			["spells"] = {1289127, 1289135, 1289139},
+			["model"] = 136168,
 		},
 		{
 			["name"] = "Nythus the Dreambound",
