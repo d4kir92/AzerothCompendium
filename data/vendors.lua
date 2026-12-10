@@ -733,7 +733,7 @@ AzerothCompendium.VENDORS = {
 			{
 				["name"] = "Exalted",
 				["standing"] = 7,
-				["loot"] = {{275981}, {275982}, {275983}, {275984}},
+				["loot"] = {{275981}, {275982}, {275983}, {275984}, {280579}},
 			},
 			{
 				["name"] = "Revered",

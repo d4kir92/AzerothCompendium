@@ -13,7 +13,7 @@ local instance = {
 			["level"] = 9999,
 			["minLevel"] = 9999,
 			["maxLevel"] = 9999,
-			["loot"] = {},
+			["loot"] = {{18204}, {277172}, {278611}, {278616}, {278656}, {278657}, {278666},},
 			["spells"] = {},
 		},
 		{
@@ -22,7 +22,7 @@ local instance = {
 			["level"] = 9999,
 			["minLevel"] = 9999,
 			["maxLevel"] = 9999,
-			["loot"] = {},
+			["loot"] = {{277175}, {278668}, {278669}, {278947}, {278961}, {278962}, {278963},},
 			["spells"] = {},
 		},
 		{
@@ -31,7 +31,7 @@ local instance = {
 			["level"] = 9999,
 			["minLevel"] = 9999,
 			["maxLevel"] = 9999,
-			["loot"] = {},
+			["loot"] = {{277174}, {278934}, {278938}, {279496},},
 			["spells"] = {},
 		},
 		{
@@ -40,7 +40,7 @@ local instance = {
 			["level"] = 9999,
 			["minLevel"] = 9999,
 			["maxLevel"] = 9999,
-			["loot"] = {},
+			["loot"] = {{278931},},
 			["spells"] = {},
 		},
 		{
@@ -49,7 +49,7 @@ local instance = {
 			["level"] = 9999,
 			["minLevel"] = 9999,
 			["maxLevel"] = 9999,
-			["loot"] = {},
+			["loot"] = {{277179}, {278662}, {278921},},
 			["spells"] = {},
 		},
 		{
@@ -81,4 +81,11 @@ local instance = {
 		},
 	},
 }
+local trash = {
+	{275985},
+	{278992},
+	{279511},
+	{279512},
+}
 tinsert(AzerothCompendium.INSTANCES, instance)
+AzerothCompendium.TRASH[instance.name] = trash
