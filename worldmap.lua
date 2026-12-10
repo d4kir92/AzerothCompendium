@@ -186,6 +186,7 @@ function WorldMap.GetLevels(instanceMapID)
                 ["fileWidth"] = info.fileWidth,
                 ["fileHeight"] = info.fileHeight,
                 ["source"] = info.source,
+                ["minimap"] = info.minimap,
                 ["inst"] = inst,
             })
         end

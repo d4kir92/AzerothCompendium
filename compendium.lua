@@ -3720,6 +3720,7 @@ local function LayoutMapArt()
     view.art:ClearAllPoints()
     view.art:SetPoint("CENTER", view.viewport, "CENTER", view.offsetX + alignX, view.offsetY)
     view.art:SetSize(width, height)
+    AzerothCompendium:LayoutInstanceMapArt(view.art, width)
     MapPins.Layout(view)
     MapPins.UpdateToggle(view)
     if AzerothCompendium.UpdateCompendiumPosArrow ~= nil then AzerothCompendium:UpdateCompendiumPosArrow() end
@@ -3754,7 +3755,7 @@ local function UpdateMapView()
 
     if maps == nil or #maps == 0 then
         view.info = nil
-        view.art:Hide()
+        AzerothCompendium:HideInstanceMapArt(view.art)
         view.empty:Show()
         control:Hide()
         MapPins.Update(view)
@@ -3770,9 +3771,7 @@ local function UpdateMapView()
     end
 
     view.info = info
-    view.art:SetTexture(info.file)
-    view.art:SetTexCoord(0, info.width / info.fileWidth, 0, info.height / info.fileHeight)
-    view.art:Show()
+    AzerothCompendium:ApplyInstanceMapArt(view.viewport, view.art, info)
     view.empty:Hide()
     compendium.detailCount:SetText(info.source and format(AzerothCompendium:Trans("LID_MAPSOURCE"), info.source) or "")
     LayoutMapArt()

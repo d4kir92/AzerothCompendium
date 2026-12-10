@@ -116,6 +116,7 @@ function MapWidget:GetLevelsForInstance(inst)
             ["fileWidth"] = info.fileWidth,
             ["fileHeight"] = info.fileHeight,
             ["source"] = info.source,
+            ["minimap"] = info.minimap,
             ["inst"] = inst,
         })
     end
@@ -267,6 +268,7 @@ function MapWidget:ApplyView()
     frame.art:SetSize(width, height)
     frame.art:ClearAllPoints()
     frame.art:SetPoint("CENTER", frame.viewport, "CENTER", view.x, view.y)
+    AzerothCompendium:LayoutInstanceMapArt(frame.art, width)
     self:RefreshPins()
     self:UpdatePlayerArrow()
 end
@@ -1140,7 +1142,7 @@ function MapWidget:Refresh()
         self.levelLabel = nil
         self:SetDropdownLabel(AzerothCompendium:Trans("LID_QW_SELECTDUNGEON"))
         frame.levelPanel:Hide()
-        frame.art:Hide()
+        AzerothCompendium:HideInstanceMapArt(frame.art)
         if self.pinSet ~= nil then self.pinSet:Hide() end
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget") end
         if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(self.groupLayer) end
@@ -1172,13 +1174,7 @@ function MapWidget:Refresh()
         frame.levelPanel:Hide()
     end
 
-    local fw = info.fileWidth or 1024
-    local fh = info.fileHeight or 1024
-    local aw = info.width or 1024
-    local ah = info.height or 683
-    frame.art:SetTexture(info.file)
-    frame.art:SetTexCoord(0, aw / fw, 0, ah / fh)
-    frame.art:Show()
+    AzerothCompendium:ApplyInstanceMapArt(frame.viewport, frame.art, info)
     self:LayoutArt()
 end
 

@@ -7,15 +7,17 @@ AzerothCompendium.INSTANCEMAPS = {}
 local function AddMaps(id, levels)
     local maps = {}
     for i, level in ipairs(levels) do
+        local mm = level[6]
         maps[i] = {
             ["id"] = level[4] or level[1],
             ["file"] = MEDIA_PATH .. level[1],
             ["name"] = level[2],
-            ["width"] = ART_WIDTH,
-            ["height"] = level[3] or ART_HEIGHT,
-            ["fileWidth"] = FILE_SIZE,
-            ["fileHeight"] = FILE_SIZE,
+            ["width"] = mm ~= nil and mm.w or ART_WIDTH,
+            ["height"] = mm ~= nil and mm.h or (level[3] or ART_HEIGHT),
+            ["fileWidth"] = mm ~= nil and mm.w or FILE_SIZE,
+            ["fileHeight"] = mm ~= nil and mm.h or FILE_SIZE,
             ["source"] = level[5],
+            ["minimap"] = mm,
         }
     end
 
@@ -31,6 +33,13 @@ AddMaps(900002, {{900002, nil, nil, nil, "Santiago Reyes - Atlas de Azeroth: For
 AddMaps(900003, {{900003, "Main Unit", nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900003_2", "Maximum Security Unit", nil, 900003002, "Santiago Reyes - Atlas de Azeroth: Forever"}})
 AddMaps(900004, {{900004, "Blackmaw Grove", nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_2", "Festering Grotto", nil, 900004002, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_3", "Depths of the Fallen Grove", nil, 900004003, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_4", "Depths of the Elders", nil, 900004004, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_5", "Depths of the Burrow", nil, 900004005, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_6", "Depths of Forbidden Magic", nil, 900004006, "Santiago Reyes - Atlas de Azeroth: Forever"}})
 AddMaps(900005, {{900005, nil, nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}})
+AddMaps(2981, {
+    {2981, "Hyjal Summit", nil, nil, nil, {["w"] = 1280, ["h"] = 1024, ["kind"] = "adt", ["tiles"] = "7268890:0:0:256:256:0,7268892:256:0:256:256:0,7268950:512:0:256:256:0,7268952:768:0:256:256:0,7268954:1024:0:256:256:0,7268898:0:256:256:256:0,7268900:256:256:256:256:0,7268956:512:256:256:256:0,7268958:768:256:256:256:0,7268960:1024:256:256:256:0,7268906:0:512:256:256:0,7268908:256:512:256:256:0,7268962:512:512:256:256:0,7268964:768:512:256:256:0,7268966:1024:512:256:256:0,7268914:0:768:256:256:0,7268916:256:768:256:256:0,7268968:512:768:256:256:0,7268970:768:768:256:256:0,7268972:1024:768:256:256:0"}},
+    {"2981_2", "Dreambound Pinnacle", nil, 2981002, nil, {["w"] = 1280, ["h"] = 1280, ["kind"] = "adt", ["tiles"] = "7303510:0:0:256:256:0,7303512:256:0:256:256:0,7303570:512:0:256:256:0,7303572:768:0:256:256:0,7303574:1024:0:256:256:0,7303518:0:256:256:256:0,7303520:256:256:256:256:0,7303578:512:256:256:256:0,7303580:768:256:256:256:0,7303582:1024:256:256:256:0,7303622:0:512:256:256:0,7303624:256:512:256:256:0,7303682:512:512:256:256:0,7303684:768:512:256:256:0,7303686:1024:512:256:256:0,7303630:0:768:256:256:0,7303632:256:768:256:256:0,7303690:512:768:256:256:0,7303692:768:768:256:256:0,7303694:1024:768:256:256:0,7303638:0:1024:256:256:0,7303640:256:1024:256:256:0,7303698:512:1024:256:256:0,7303700:768:1024:256:256:0,7303702:1024:1024:256:256:0"}},
+})
+AddMaps(3052, {
+    {3052, nil, nil, nil, nil, {["w"] = 1024, ["h"] = 768, ["kind"] = "adt", ["tiles"] = "7642971:0:0:256:256:0,7642973:256:0:256:256:0,7643021:512:0:256:256:0,7643023:768:0:256:256:0,7642977:0:256:256:256:0,7642979:256:256:256:256:0,7643025:512:256:256:256:0,7643027:768:256:256:256:0,7643055:0:512:256:256:0,7643057:256:512:256:256:0,7643089:512:512:256:256:0,7643091:768:512:256:256:0"}},
+})
 AddMaps(389, {{213}})
 AddMaps(36, {{291, "The Deadmines"}, {292, "Ironclad Cove"}})
 AddMaps(43, {{279}})
