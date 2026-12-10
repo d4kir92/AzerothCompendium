@@ -2530,35 +2530,6 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         end
     end
 
-    local insideToo = AzerothCompendium.QUESTINSIDETOO or {}
-    for _, node in ipairs(list) do
-        if insideToo[node.id] and node.instance and node.phases == nil and node.section == 2 then
-            local copy = {
-                id = node.id,
-                quest = node.quest,
-                instance = false,
-                bottom = false,
-                extra = true,
-                section = 3,
-                phases = {section = 3, objective = true},
-                name = node.name,
-                nameIndex = node.nameIndex,
-                level = node.level,
-                parents = {},
-                children = {},
-                parentSet = {}
-            }
-
-            for _, parent in ipairs(node.parents) do
-                tinsert(copy.parents, parent)
-                tinsert(parent.children, copy)
-                copy.parentSet[parent.id] = true
-            end
-
-            tinsert(copies, copy)
-        end
-    end
-
     for _, copy in ipairs(copies) do
         tinsert(list, copy)
     end

@@ -164,6 +164,23 @@ local function GetQuestStatus(questID, node)
     return status
 end
 
+local function IsGatedByLaterSection(node, section)
+    section = section or node.section or 2
+    local seen, stack = {[node] = true}, {node}
+    while #stack > 0 do
+        local current = tremove(stack)
+        for _, parent in ipairs(current.parents or {}) do
+            if not seen[parent] then
+                seen[parent] = true
+                if (parent.section or 2) > section then return true end
+                tinsert(stack, parent)
+            end
+        end
+    end
+
+    return false
+end
+
 local Spoiler = {}
 function Spoiler.IsMasked(node)
     if node == nil or not AzerothCompendium:IsSpoilerFree() or AzerothCompendium:IsQuestKnown(node.id) then return false end
@@ -1481,7 +1498,7 @@ end
 local function BuildListTree(graph)
     local quests, roots, objectiveSection = {}, {}, {}
     for _, node in ipairs(graph) do
-        if node.phases and node.phases.objective and not node.extra then objectiveSection[node.id] = node.section end
+        if node.phases and node.phases.objective then objectiveSection[node.id] = node.section end
     end
 
     local function GetListSection(node)
@@ -1495,7 +1512,7 @@ local function BuildListTree(graph)
             if node.instance or #node.children == 0 or IsListPrepEnd(node) then tinsert(roots, {node = node, section = GetListSection(node), key = "quest:" .. node.id, prerequisites = true}) end
         end
 
-        if node.phases and (node.extra or node.section ~= GetListSection(node)) then
+        if node.phases and node.section ~= GetListSection(node) then
             tinsert(roots, {node = node, section = node.section, key = "phase:" .. node.section .. ":" .. node.id, prerequisites = node.phases.accept == true})
         end
     end
@@ -1503,8 +1520,10 @@ local function BuildListTree(graph)
     local progress = {}
     for _, root in ipairs(roots) do
         progress[root.section] = progress[root.section] or {done = 0, total = 0}
-        progress[root.section].total = progress[root.section].total + 1
-        if GetQuestStatus(root.node.id, root.node) == "complete" then progress[root.section].done = progress[root.section].done + 1 end
+        if not IsGatedByLaterSection(root.node, root.section) then
+            progress[root.section].total = progress[root.section].total + 1
+            if GetQuestStatus(root.node.id, root.node) == "complete" then progress[root.section].done = progress[root.section].done + 1 end
+        end
     end
 
     table.sort(roots, function(a, b)
@@ -3776,7 +3795,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
 
         for _, node in ipairs(graph) do
             local progress = self.boxes[node.section] and self.boxes[node.section].progress
-            if progress then
+            if progress and not IsGatedByLaterSection(node) then
                 progress.total = progress.total + 1
                 if GetQuestStatus(node.id, node) == "complete" then progress.done = progress.done + 1 end
             end

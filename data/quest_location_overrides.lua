@@ -1,8 +1,7 @@
 local _, AzerothCompendium = ...
 local OVERRIDES = {
-	inside = {92456, 92457, 92458, 92489, 96984, 96986, 96987, 96988},
+	inside = {2418, 92456, 92457, 92458, 92489, 96984, 96986, 96987, 96988},
 	startInside = {96987, 94973, 94980},
-	insideToo = {2418},
 	endInside = {
 		[92459] = 16544,
 	},
@@ -24,11 +23,6 @@ end
 AzerothCompendium.QUESTSTARTINSIDE = AzerothCompendium.QUESTSTARTINSIDE or {}
 for _, questID in ipairs(OVERRIDES.startInside) do
 	AzerothCompendium.QUESTSTARTINSIDE[questID] = true
-end
-
-AzerothCompendium.QUESTINSIDETOO = AzerothCompendium.QUESTINSIDETOO or {}
-for _, questID in ipairs(OVERRIDES.insideToo) do
-	AzerothCompendium.QUESTINSIDETOO[questID] = true
 end
 
 AzerothCompendium.QUESTENDERS = AzerothCompendium.QUESTENDERS or {}

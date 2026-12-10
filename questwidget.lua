@@ -690,13 +690,13 @@ function Widget:CollectActionable(inst, location)
 
             byID[node.id] = group
             tinsert(order, group)
-        elseif not node.extra then
+        else
             if node.section < group.first.section then group.first = node end
             if node.section > group.last.section then group.last = node end
             if node.section < group.section then group.section = node.section end
         end
 
-        if node.phases and node.phases.objective and not node.extra then group.objective = node end
+        if node.phases and node.phases.objective then group.objective = node end
     end
 
     local playerLevel = UnitLevel and UnitLevel("player") or 0
