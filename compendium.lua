@@ -2967,6 +2967,11 @@ function MapPins.Create(view)
     pin.dead:SetPoint("TOPLEFT", pin.portrait, "TOPLEFT", 1, -1)
     pin.dead:SetPoint("BOTTOMRIGHT", pin.portrait, "BOTTOMRIGHT", -1, 1)
     pin.dead:Hide()
+    pin.owned = pin:CreateTexture(nil, "OVERLAY", nil, 3)
+    pin.owned:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    pin.owned:SetPoint("TOPLEFT", pin.portrait, "TOPLEFT", 1, -1)
+    pin.owned:SetPoint("BOTTOMRIGHT", pin.portrait, "BOTTOMRIGHT", -1, 1)
+    pin.owned:Hide()
     if pin.CreateMaskTexture and pin.portrait.AddMaskTexture then
         for _, texture in ipairs({pin.portrait, pin.levelRing, pin.levelFill}) do
             local mask = pin:CreateMaskTexture()
@@ -3003,6 +3008,7 @@ function MapPins.Style(pin)
     pin.rankBorder:Hide()
     pin.bossDragon:Hide()
     pin.dead:Hide()
+    pin.owned:Hide()
     pin.levelBadge:Hide()
     pin.ring:Hide()
     pin.label:Hide()
@@ -3041,6 +3047,10 @@ function MapPins.Style(pin)
         local _, _, _, _, texture = AzerothCompendium:GetItemDisplay(pin.entry[4])
         pin.portrait:SetTexture(texture or 134400)
         pcall(pin.portrait.SetTexCoord, pin.portrait, 0.07, 0.93, 0.07, 0.93)
+        if not MapPins.debug and AzerothCompendium.IsInstanceItemOwned ~= nil and AzerothCompendium:IsInstanceItemOwned(pin.entry[4]) then
+            pin.portrait:SetVertexColor(0.65, 0.65, 0.65)
+            pin.owned:Show()
+        end
         pin.rankBorder:SetVertexColor(1, 1, 1, 1)
         pin.rankBorder:Show()
         pin.highlight:SetTexture(nil)
@@ -11038,6 +11048,7 @@ AzerothCompendium:RegisterEvent(loader, "QUEST_DETAIL")
 AzerothCompendium:RegisterEvent(loader, "QUEST_PROGRESS")
 AzerothCompendium:RegisterEvent(loader, "QUEST_COMPLETE")
 AzerothCompendium:RegisterEvent(loader, "SKILL_LINES_CHANGED")
+AzerothCompendium:RegisterEvent(loader, "BAG_UPDATE_DELAYED")
 loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent", function(sel, event, itemID, success)
     if event == "QUEST_ACCEPTED" then
         AzerothCompendium:MarkQuestSeen(success or itemID)
@@ -11180,6 +11191,15 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
             RefreshInstances()
             if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
         end, "AzerothCompendium:Reputation")
+        return
+    end
+
+    if event == "BAG_UPDATE_DELAYED" then
+        if compendium ~= nil and not compendium:IsShown() then
+            if compendium.mapView ~= nil and compendium.mapView:IsShown() then compendium.viewDirty = true end
+            return
+        end
+        AzerothCompendium:RefreshMapPins()
         return
     end
 
