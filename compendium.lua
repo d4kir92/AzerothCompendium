@@ -3771,7 +3771,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         compendium.detailCount:ClearAllPoints()
-        local leftFilter = compendium.questTree.viewMode == "flow" and compendium.factionToggle.lockedFilter or compendium.questTree.viewMode == "tree" and compendium.factionToggle.expandAllFilter or compendium.factionToggle.completedFilter
+        local leftFilter = compendium.questTree.viewMode == "flow" and compendium.factionToggle.lockedFilter or compendium.questTree.viewMode == "tree" and compendium.factionToggle.compactTreeFilter or compendium.factionToggle.completedFilter
         compendium.detailCount:SetPoint("RIGHT", leftFilter, "LEFT", -12, 0)
         local countText = AzerothCompendium:Trans("LID_QUESTCOUNT", nil, CountInstanceQuests(compendium.questTree.graph))
         local masked = AzerothCompendium:CountMaskedQuests(compendium.questTree.graph)
