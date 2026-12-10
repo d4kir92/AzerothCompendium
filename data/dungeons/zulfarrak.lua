@@ -138,17 +138,6 @@ local instance = {
 			["minLevel"] = 46,
 			["maxLevel"] = 46,
 		},
-		{
-			["name"] = "Witch Doctor Zum'rah",
-			["npcs"] = {220076},
-			["forever"] = true,
-			["minLevel"] = 46,
-			["maxLevel"] = 46,
-			["spells"] = {},
-			["level"] = 46,
-			["loot"] = {{277112},},
-			["model"] = 6434,
-		},
 	},
 }
 local trash = {
@@ -522,18 +511,6 @@ local trash = {
 				["model"] = 6417,
 			},
 		},
-	},
-	{
-		[1] = 277112,
-		["mobs"] = {
-			{
-				["name"] = "Witch Doctor Zum'rah",
-				["npcs"] = {220076},
-				["classification"] = 1,
-				["model"] = 6434,
-			},
-		},
-		["itemClass"] = 12,
 	},
 	{
 		[1] = 287070,
