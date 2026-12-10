@@ -1,6 +1,7 @@
 local _, AzerothCompendium = ...
 
 AzerothCompendium.QUESTS[249] = {{7490,60,2,"Victory for the Horde",60},{7495,60,1,"Victory for the Alliance",60}}
+AzerothCompendium.QUESTS[2981] = {{93314,60,3,"The Gods of the Summit",60}}
 AzerothCompendium.QUESTS[3052] = {{96265,60,3,"Secret of the Barrow Deeps",60},{97267,60,3,"Unsullied Owl Statuette",60}}
 AzerothCompendium.QUESTS[309] = {
     {8041,60,3,"Strength of Mount Mugamba",60},{8044,60,3,"The Rage of Mugamba",60},{8045,60,1,"The Heathen's Brand",60},{8048,60,1,"The Hero's Brand",60},{8049,60,3,"The Eye of Zuldazar",60},{8052,60,3,"The All-Seeing Eye of Zuldazar",60},

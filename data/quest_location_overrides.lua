@@ -30,3 +30,29 @@ for questID, instanceID in pairs(OVERRIDES.endInside) do
 	local ender = AzerothCompendium.QUESTENDERS[questID]
 	if ender then ender[7] = instanceID end
 end
+
+AzerothCompendium.QUESTGIVERS = AzerothCompendium.QUESTGIVERS or {}
+if not AzerothCompendium.QUESTGIVERS[93314] then
+	AzerothCompendium.QUESTGIVERS[93314] = {2482, 41.3, 45.3, 0, "Jereman"}
+end
+if not AzerothCompendium.QUESTENDERS[93314] then
+	AzerothCompendium.QUESTENDERS[93314] = {2482, 41.3, 45.3, 0, "Jereman"}
+end
+if not AzerothCompendium.QUESTENDERS[96265] then
+	AzerothCompendium.QUESTENDERS[96265] = {1452, 52.8, 40.4, 0, "Thera Duskwhisper"}
+end
+
+AzerothCompendium.QUESTSTARTITEMS = AzerothCompendium.QUESTSTARTITEMS or {}
+if not AzerothCompendium.QUESTSTARTITEMS[96265] then
+	AzerothCompendium.QUESTSTARTITEMS[96265] = {277154}
+end
+if not AzerothCompendium.QUESTSTARTITEMS[97267] then
+	AzerothCompendium.QUESTSTARTITEMS[97267] = {275985}
+end
+AzerothCompendium.QUESTSTARTINSIDE[96265] = true
+AzerothCompendium.QUESTSTARTINSIDE[97267] = true
+
+AzerothCompendium.QUESTFOREVER = AzerothCompendium.QUESTFOREVER or {}
+AzerothCompendium.QUESTFOREVER[93314] = true
+AzerothCompendium.QUESTFOREVER[96265] = true
+AzerothCompendium.QUESTFOREVER[97267] = true
