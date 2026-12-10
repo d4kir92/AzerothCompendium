@@ -1390,11 +1390,13 @@ function AzerothCompendium:GetInstanceQuests(inst, playerOnly)
     end
 
     local onlyOwnClass = playerOnly == true or AzerothCompendium:IsClassFilterOn() == true
+    local onlyOwnProfession = playerOnly == true or AzerothCompendium:IsOnlyMyProfessions() == true
+    local profKey = onlyOwnProfession and AzerothCompendium:GetPlayerProfessions().key or ""
     local alliance = playerOnly and not IsOpposingQuestSide(1) or not playerOnly and AzerothCompendium:IsQuestSideVisible(1)
     local horde = playerOnly and not IsOpposingQuestSide(2) or not playerOnly and AzerothCompendium:IsQuestSideVisible(2)
     local flavor = AzerothCompendium:GetFlavor()
     local gated = AzerothCompendium:GetItemGatedQuestState()
-    if cache.key ~= true or cache.flavor ~= flavor or cache.alliance ~= alliance or cache.horde ~= horde or cache.onlyOwnClass ~= onlyOwnClass or cache.gated ~= gated then
+    if cache.key ~= true or cache.flavor ~= flavor or cache.alliance ~= alliance or cache.horde ~= horde or cache.onlyOwnClass ~= onlyOwnClass or cache.onlyOwnProfession ~= onlyOwnProfession or cache.profKey ~= profKey or cache.gated ~= gated then
         wipe(cache.lists)
         cache.key = true
         cache.gated = gated
@@ -1402,6 +1404,8 @@ function AzerothCompendium:GetInstanceQuests(inst, playerOnly)
         cache.alliance = alliance
         cache.horde = horde
         cache.onlyOwnClass = onlyOwnClass
+        cache.onlyOwnProfession = onlyOwnProfession
+        cache.profKey = profKey
     end
 
     local cached = cache.lists[inst.id]
@@ -1410,7 +1414,7 @@ function AzerothCompendium:GetInstanceQuests(inst, playerOnly)
     local available = {}
     for _, quest in ipairs(quests) do
         local sideVisible = playerOnly and not IsOpposingQuestSide(quest[3]) or not playerOnly and AzerothCompendium:IsQuestSideVisible(quest[3])
-        if AzerothCompendium:IsQuestForFlavor(quest[1]) and not AzerothCompendium:IsQuestUnavailable(quest[1]) and sideVisible and not AzerothCompendium:IsPlaceholderQuest(quest[1]) and (not onlyOwnClass or AzerothCompendium:IsQuestForPlayerClass(quest[1])) then
+        if AzerothCompendium:IsQuestForFlavor(quest[1]) and not AzerothCompendium:IsQuestUnavailable(quest[1]) and sideVisible and not AzerothCompendium:IsPlaceholderQuest(quest[1]) and (not onlyOwnClass or AzerothCompendium:IsQuestForPlayerClass(quest[1])) and (not onlyOwnProfession or AzerothCompendium:IsQuestForPlayerProfession(quest[1])) then
             tinsert(available, quest)
         end
     end
@@ -1537,6 +1541,35 @@ function AzerothCompendium:GetQuestClassText(questID)
     end
 
     return table.concat(names, ", ")
+end
+
+function AzerothCompendium:GetQuestProfession(questID)
+    local entry = AzerothCompendium.QUESTPROFESSIONS and AzerothCompendium.QUESTPROFESSIONS[questID]
+    if type(entry) == "table" then return entry[1], entry[2] or 0 end
+    if type(entry) == "number" and entry > 0 then return entry, 0 end
+
+    return nil, nil
+end
+
+function AzerothCompendium:IsQuestForPlayerProfession(questID)
+    local skillLine = AzerothCompendium:GetQuestProfession(questID)
+    if skillLine == nil then return true end
+
+    return AzerothCompendium:GetPlayerProfessions().lines[skillLine] == true
+end
+
+function AzerothCompendium:GetQuestProfessionText(questID)
+    local skillLine, minSkill = AzerothCompendium:GetQuestProfession(questID)
+    if skillLine == nil then return nil end
+    local name = AzerothCompendium:GetProfessionName(skillLine)
+    if name == nil then return nil end
+    local label = minSkill and minSkill > 0 and format("%s (%d)", name, minSkill) or name
+    local profs = AzerothCompendium:GetPlayerProfessions()
+    if profs.lines[skillLine] ~= true then return "|cffff4040" .. label .. "|r" end
+    local rank = profs.ranks and profs.ranks[skillLine] or 0
+    if minSkill and minSkill > 0 and rank > 0 and rank < minSkill then return "|cffff9933" .. label .. "|r" end
+
+    return "|cff66ccff" .. label .. "|r"
 end
 
 function AzerothCompendium:GetQuestName(quest)
@@ -2071,6 +2104,7 @@ function AzerothCompendium:GetSetQuests(inst, boss)
 
     local mask = boss and boss.classMask or nil
     local onlyOwnClass = mask == nil and AzerothCompendium:IsClassFilterOn() == true
+    local onlyOwnProfession = AzerothCompendium:IsOnlyMyProfessions() == true
     local available = {}
     for _, qid in ipairs(ids) do
         local side = AzerothCompendium.QUESTSIDES and AzerothCompendium.QUESTSIDES[qid] or 3
@@ -2082,7 +2116,7 @@ function AzerothCompendium:GetSetQuests(inst, boss)
             classOK = AzerothCompendium:IsQuestForPlayerClass(qid)
         end
 
-        if AzerothCompendium:IsQuestForFlavor(qid) and not AzerothCompendium:IsQuestUnavailable(qid) and AzerothCompendium:IsQuestSideVisible(side) and classOK then
+        if AzerothCompendium:IsQuestForFlavor(qid) and not AzerothCompendium:IsQuestUnavailable(qid) and AzerothCompendium:IsQuestSideVisible(side) and classOK and (not onlyOwnProfession or AzerothCompendium:IsQuestForPlayerProfession(qid)) then
             local data = AzerothCompendium:GetQuestDataByID(qid) or {
                 qid,
                 AzerothCompendium.QUESTRECOMMENDEDLEVELS and AzerothCompendium.QUESTRECOMMENDEDLEVELS[qid] or 60,
@@ -2122,6 +2156,7 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     local list = {}
     local inInstance = {}
     local onlyOwnClass = customQuests == nil and (playerOnly == true or AzerothCompendium:IsClassFilterOn() == true)
+    local onlyOwnProfession = playerOnly == true or AzerothCompendium:IsOnlyMyProfessions() == true
     local hiddenCache = {}
     local function IsHidden(questID)
         local cached = hiddenCache[questID]
@@ -2134,7 +2169,8 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
             classHidden = not AzerothCompendium:IsQuestForPlayerClass(questID)
         end
 
-        local hidden = IsQuestHidden(questID, playerOnly) or classHidden
+        local profHidden = onlyOwnProfession and not AzerothCompendium:IsQuestForPlayerProfession(questID)
+        local hidden = IsQuestHidden(questID, playerOnly) or classHidden or profHidden
         hiddenCache[questID] = hidden
         return hidden
     end
@@ -2228,7 +2264,7 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     local attuneSet = {}
     for _, quest in ipairs(attunement and attunement.quests or {}) do
         local sideVisible = playerOnly and not IsOpposingQuestSide(quest[2]) or not playerOnly and AzerothCompendium:IsQuestSideVisible(quest[2])
-        if (not quest[3] or AzerothCompendium:GetFlavor() == FLAVOR_FOREVER) and AzerothCompendium:IsQuestForFlavor(quest[1]) and sideVisible and (not onlyOwnClass or AzerothCompendium:IsQuestForPlayerClass(quest[1])) then
+        if (not quest[3] or AzerothCompendium:GetFlavor() == FLAVOR_FOREVER) and AzerothCompendium:IsQuestForFlavor(quest[1]) and sideVisible and (not onlyOwnClass or AzerothCompendium:IsQuestForPlayerClass(quest[1])) and (not onlyOwnProfession or AzerothCompendium:IsQuestForPlayerProfession(quest[1])) then
             attuneSet[Canonical(quest[1])] = true
             Visit(quest[1])
         end
@@ -3462,17 +3498,53 @@ AzerothCompendium.RecipeSkillLines = {
     [11] = 773
 }
 
+AzerothCompendium.ProfessionSpells = {
+    [129] = 3273,
+    [164] = 2018,
+    [165] = 2108,
+    [171] = 2259,
+    [182] = 2366,
+    [185] = 2550,
+    [186] = 2575,
+    [197] = 3908,
+    [202] = 4036,
+    [333] = 7411,
+    [356] = 7620,
+    [393] = 8613,
+    [755] = 25229,
+    [773] = 45357
+}
+
 function AzerothCompendium:IsOnlyMyProfessions()
     return AzerothCompendium:GetConfig("ONLYMYPROFESSIONS", true) ~= false
 end
 
 function AzerothCompendium:SetOnlyMyProfessions(value)
     AzerothCompendium:SetConfig("ONLYMYPROFESSIONS", value == true)
+    AzerothCompendium:ResetQuestCache()
+    if AzerothCompendium.SyncCompendiumProfessionFilter then AzerothCompendium:SyncCompendiumProfessionFilter() end
 end
 
 function AzerothCompendium:GetRecipeSubClassName(subClassID)
     local getSubClassInfo = C_Item and C_Item.GetItemSubClassInfo or GetItemSubClassInfo
     return getSubClassInfo and getSubClassInfo(9, subClassID) or nil
+end
+
+function AzerothCompendium:GetProfessionName(skillLine)
+    local spellID = skillLine and AzerothCompendium.ProfessionSpells[skillLine]
+    if spellID then
+        local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID) or GetSpellInfo and GetSpellInfo(spellID)
+        if type(name) == "string" and name ~= "" then return name end
+    end
+
+    for subClassID, line in pairs(AzerothCompendium.RecipeSkillLines) do
+        if line == skillLine then
+            local name = AzerothCompendium:GetRecipeSubClassName(subClassID)
+            if type(name) == "string" and name ~= "" then return name end
+        end
+    end
+
+    return nil
 end
 
 function AzerothCompendium:GetPlayerProfessions()
@@ -3483,33 +3555,63 @@ function AzerothCompendium:GetPlayerProfessions()
         time = now,
         names = {},
         lines = {},
-        list = {}
+        ranks = {},
+        list = {},
+        key = ""
     }
 
     if GetProfessions and GetProfessionInfo then
         for _, index in pairs({GetProfessions()}) do
-            local name, _, _, _, _, _, skillLine = GetProfessionInfo(index)
-            if name then cache.names[strlower(name)] = true end
-            if skillLine then cache.lines[skillLine] = true end
+            local name, _, rank, _, _, _, skillLine = GetProfessionInfo(index)
+            if name then
+                local low = strlower(name)
+                cache.names[low] = math.max(cache.names[low] or 0, rank or 0)
+            end
+            if skillLine then
+                cache.lines[skillLine] = true
+                cache.ranks[skillLine] = math.max(cache.ranks[skillLine] or 0, rank or 0)
+            end
         end
     end
 
     if GetNumSkillLines and GetSkillLineInfo then
         for index = 1, GetNumSkillLines() do
-            local name, isHeader = GetSkillLineInfo(index)
-            if name and not isHeader then cache.names[strlower(name)] = true end
+            local name, isHeader, _, rank = GetSkillLineInfo(index)
+            if name and not isHeader then
+                local low = strlower(name)
+                cache.names[low] = math.max(cache.names[low] or 0, rank or 0)
+            end
         end
     end
 
+    local seenList = {}
+    local lineKeys = {}
     for subClassID, skillLine in pairs(AzerothCompendium.RecipeSkillLines) do
         local name = AzerothCompendium:GetRecipeSubClassName(subClassID)
-        if cache.lines[skillLine] or name and cache.names[strlower(name)] then
+        local low = name and strlower(name)
+        if low and cache.names[low] ~= nil then
             cache.lines[skillLine] = true
-            if name then tinsert(cache.list, name) end
+            cache.ranks[skillLine] = math.max(cache.ranks[skillLine] or 0, cache.names[low] or 0)
+        end
+    end
+
+    for skillLine in pairs(AzerothCompendium.ProfessionSpells) do
+        local name = AzerothCompendium:GetProfessionName(skillLine)
+        local low = name and strlower(name)
+        if cache.lines[skillLine] or low and cache.names[low] ~= nil then
+            cache.lines[skillLine] = true
+            if low and cache.names[low] ~= nil then cache.ranks[skillLine] = math.max(cache.ranks[skillLine] or 0, cache.names[low] or 0) end
+            tinsert(lineKeys, skillLine)
+            if name and not seenList[name] then
+                seenList[name] = true
+                tinsert(cache.list, name)
+            end
         end
     end
 
     table.sort(cache.list)
+    table.sort(lineKeys)
+    cache.key = table.concat(lineKeys, ",")
     AzerothCompendium.professionCache = cache
     return cache
 end

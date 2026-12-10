@@ -1933,6 +1933,28 @@ function AzerothCompendium:SetScopedClassFilter(value)
     self:RefreshCompendium()
 end
 
+function AzerothCompendium:IsOnlyMyProfessions()
+    local base = self:GetConfig("ONLYMYPROFESSIONS", true) ~= false
+    local scope = self:GetFilterScope()
+    local scoped = scope and ACOTAB and ACOTAB.PROFESSIONFILTERS and ACOTAB.PROFESSIONFILTERS[scope]
+    if scoped == nil then return base end
+    return scoped == true
+end
+
+function AzerothCompendium:SetScopedProfessionFilter(value)
+    local scope = self:GetFilterScope()
+    if scope == nil then
+        self:SetOnlyMyProfessions(value)
+        self:RefreshCompendium()
+        return
+    end
+    ACOTAB = ACOTAB or {}
+    ACOTAB.PROFESSIONFILTERS = ACOTAB.PROFESSIONFILTERS or {}
+    ACOTAB.PROFESSIONFILTERS[scope] = value == true
+    self:ResetQuestCache()
+    self:RefreshCompendium()
+end
+
 function AzerothCompendium:IsSpoilerFree()
     return (listKind == "dungeon" or listKind == "raid") and type(ACOTABPC) == "table" and ACOTABPC.SPOILERFREE == true
 end
@@ -3776,6 +3798,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.factionToggle:Show()
         compendium.factionToggle.completedFilter:Show()
         compendium.factionToggle.classHeader:Hide()
+        compendium.factionToggle.professionHeader:Hide()
         compendium.factionToggle:LayoutButtons(true)
         compendium.factionToggle:UpdateLockedFilter()
         compendium.detailCount:ClearAllPoints()
@@ -3814,7 +3837,7 @@ local function RefreshDetail(keepLootScroll)
                     AzerothCompendium:SetLootQualityShown(quality, true, selectedBoss)
                 end
 
-                AzerothCompendium:SetOnlyMyProfessions(false)
+                AzerothCompendium:SetScopedProfessionFilter(false)
                 AzerothCompendium:SetHideLowChance(false, selectedBoss)
 
                 AzerothCompendium:SetScopedClassFilter(false)
@@ -3838,6 +3861,7 @@ local function RefreshDetail(keepLootScroll)
             compendium.factionToggle:Show()
             compendium.factionToggle.completedFilter:Hide()
             compendium.factionToggle.classHeader:Hide()
+            compendium.factionToggle.professionHeader:Hide()
             compendium.factionToggle:LayoutButtons(false)
             compendium.factionToggle:UpdateLockedFilter()
         end
@@ -3940,9 +3964,11 @@ local function RefreshBosses()
     compendium.factionToggle.spoilerFilter:SetChecked(AzerothCompendium:IsSpoilerFree())
     compendium.factionToggle.spoilerFilter.label:SetFontObject(AzerothCompendium:IsSpoilerFree() and GameFontNormalSmall or GameFontHighlightSmall)
     compendium.factionToggle.classHeader:SetShown(not compendium.overviewActive and not lootToggle)
+    compendium.factionToggle.professionHeader:SetShown(not compendium.overviewActive and not lootToggle)
     compendium.factionToggle:LayoutButtons(not compendium.overviewActive and not lootToggle)
     compendium.factionToggle:UpdateLockedFilter()
     AzerothCompendium:SyncCompendiumClassFilter()
+    AzerothCompendium:SyncCompendiumProfessionFilter()
     if compendium.filterDropdown and compendium.filterDropdown.Refresh then compendium.filterDropdown:Refresh() end
     for side, button in ipairs(compendium.factionToggle.buttons) do
         local enabled = AzerothCompendium:IsQuestSideVisible(side)
@@ -6351,6 +6377,7 @@ local function RefreshWorldQuestItemsView()
     toggle:SetPoint("BOTTOMRIGHT", scroller, "TOPRIGHT", -2, 4)
     toggle:Show()
     toggle.classHeader:Show()
+    toggle.professionHeader:Hide()
     toggle.completedFilter:Hide()
     toggle:LayoutButtons(false)
     for side, button in ipairs(toggle.buttons) do
@@ -7544,6 +7571,7 @@ function AzerothCompendium:CreateInstanceControls()
         local faction = listKind == "faction"
         if (listKind == "dungeon" or listKind == "raid") and AzerothCompendium:GetSelectedContinent() ~= nil then count = count + 1 end
         if not faction and AzerothCompendium:IsClassFilterOn() == true then count = count + 1 end
+        if not faction and AzerothCompendium:IsOnlyMyProfessions() == true then count = count + 1 end
         local text = AzerothCompendium:Trans("LID_FILTER")
         if count > 0 then text = "|cffffd100" .. AzerothCompendium:Trans("LID_FILTERACTIVE") .. " (" .. count .. ")|r" end
         if self.SetDefaultText then self:SetDefaultText(text) end
@@ -7566,6 +7594,7 @@ function AzerothCompendium:CreateInstanceControls()
         AzerothCompendium:SetDropdownText(levelFilter, levelFilter:AcoChoiceText(AzerothCompendium:GetLevelFilterMode()))
         levelFilter:SetWidth(200)
         local classFilter = compendium.factionToggle and compendium.factionToggle.classFilter
+        local profFilter = compendium.factionToggle and compendium.factionToggle.professionFilter
         local continent = compendium.continentControl
         local grouped = listKind == "dungeon" or listKind == "raid"
         filterPopup.spoilerFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.SPOILERFREE == true)
@@ -7586,6 +7615,7 @@ function AzerothCompendium:CreateInstanceControls()
         if faction then
             levelFilter:Hide()
             if classFilter then classFilter:Hide() end
+            if profFilter then profFilter:Hide() end
         else
             tinsert(rows, levelFilter)
         end
@@ -7594,6 +7624,10 @@ function AzerothCompendium:CreateInstanceControls()
         if classFilter and not faction then
             classFilter:SetChecked(AzerothCompendium:IsClassFilterOn() == true)
             tinsert(rows, classFilter)
+        end
+        if profFilter and not faction then
+            profFilter:SetChecked(AzerothCompendium:IsOnlyMyProfessions() == true)
+            tinsert(rows, profFilter)
         end
         local popupWidth = 160
         local inlineX = 0
@@ -7673,6 +7707,10 @@ function AzerothCompendium:CreateInstanceControls()
         end
         if AzerothCompendium:IsClassFilterOn() == true then
             GameTooltip:AddLine(AzerothCompendium:Trans("LID_ONLYOWNCLASS"), 1, 0.82, 0)
+            active = true
+        end
+        if AzerothCompendium:IsOnlyMyProfessions() == true then
+            GameTooltip:AddLine(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS"), 1, 0.82, 0)
             active = true
         end
         if AzerothCompendium:IsSpoilerFree() then
@@ -9140,6 +9178,43 @@ local function CreateJournal()
     compendium.factionToggle.classHeader:SetScript("OnClick", function(owner) AzerothCompendium:SetScopedClassFilter(owner:GetChecked() == true) end)
     compendium.factionToggle.classHeader:SetScript("OnEnter", compendium.factionToggle.classFilter:GetScript("OnEnter"))
     compendium.factionToggle.classHeader:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    compendium.factionToggle.professionFilter = CreateFrame("CheckButton", nil, compendium.factionToggle, "UICheckButtonTemplate")
+    compendium.factionToggle.professionFilter:SetSize(24, 24)
+    compendium.factionToggle.professionFilter:SetPoint("RIGHT", compendium.factionToggle, "LEFT", -4, 0)
+    compendium.factionToggle.professionFilter:SetChecked(AzerothCompendium:IsOnlyMyProfessions() == true)
+    compendium.factionToggle.professionFilter.label = compendium.factionToggle.professionFilter:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    compendium.factionToggle.professionFilter.label:SetPoint("LEFT", compendium.factionToggle.professionFilter, "RIGHT", 2, 0)
+    compendium.factionToggle.professionFilter.label:SetText(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS"))
+    compendium.factionToggle.professionFilter:SetScript("OnClick", function(owner)
+        AzerothCompendium:SetScopedProfessionFilter(owner:GetChecked() == true)
+    end)
+
+    compendium.factionToggle.professionFilter:SetScript("OnEnter", function(owner)
+        GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS")))
+        local professions = AzerothCompendium:GetPlayerProfessions().list
+        if #professions > 0 then
+            GameTooltip:AddLine(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONSQUESTSHINT", nil, table.concat(professions, ", ")), 1, 1, 1, true)
+        else
+            GameTooltip:AddLine(AzerothCompendium:Trans("LID_NOPROFESSIONS"), 1, 0.3, 0.3, true)
+        end
+
+        GameTooltip:Show()
+    end)
+
+    compendium.factionToggle.professionFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    compendium.factionToggle.professionFilter:Hide()
+    compendium.factionToggle.professionHeader = CreateFrame("CheckButton", nil, compendium.factionToggle, "UICheckButtonTemplate")
+    compendium.factionToggle.professionHeader:SetSize(26, 26)
+    compendium.factionToggle.professionHeader:SetPoint("RIGHT", compendium.factionToggle, "LEFT", -4, 0)
+    compendium.factionToggle.professionHeader:SetChecked(AzerothCompendium:IsOnlyMyProfessions() == true)
+    compendium.factionToggle.professionHeader.label = compendium.factionToggle.professionHeader:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    compendium.factionToggle.professionHeader.label:SetPoint("RIGHT", compendium.factionToggle.professionHeader, "LEFT", 0, 1)
+    compendium.factionToggle.professionHeader.label:SetText(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS"))
+    compendium.factionToggle.professionHeader:SetScript("OnClick", function(owner) AzerothCompendium:SetScopedProfessionFilter(owner:GetChecked() == true) end)
+    compendium.factionToggle.professionHeader:SetScript("OnEnter", compendium.factionToggle.professionFilter:GetScript("OnEnter"))
+    compendium.factionToggle.professionHeader:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    compendium.factionToggle.professionHeader:Hide()
     compendium.factionToggle.completedFilter = CreateFrame("CheckButton", nil, compendium.factionToggle, "UICheckButtonTemplate")
     compendium.factionToggle.completedFilter:SetSize(26, 26)
     compendium.factionToggle.completedFilter:SetPoint("RIGHT", compendium.factionToggle.classHeader.label, "LEFT", -8, -1)
@@ -9225,7 +9300,9 @@ local function CreateJournal()
         local toggle = compendium.factionToggle
         local _, playerClass = UnitClass("player")
         local classCoords = CLASS_ICON_TCOORDS and playerClass and CLASS_ICON_TCOORDS[playerClass]
-        AzerothCompendium:MakeIconToggle(toggle.classHeader, classCoords and "Interface\\TargetingFrame\\UI-Classes-Circles" or "Interface\\Icons\\INV_Misc_QuestionMark", classCoords)        AzerothCompendium:MakeIconToggle(toggle.completedFilter, "Interface\\RaidFrame\\ReadyCheck-Ready")
+        AzerothCompendium:MakeIconToggle(toggle.classHeader, classCoords and "Interface\\TargetingFrame\\UI-Classes-Circles" or "Interface\\Icons\\INV_Misc_QuestionMark", classCoords)
+        AzerothCompendium:MakeIconToggle(toggle.professionHeader, "Interface\\Icons\\INV_Scroll_03")
+        AzerothCompendium:MakeIconToggle(toggle.completedFilter, "Interface\\RaidFrame\\ReadyCheck-Ready")
         AzerothCompendium:MakeIconToggle(toggle.spoilerFilter, "Interface\\Icons\\Ability_Stealth")
         AzerothCompendium:MakeIconToggle(toggle.lockedFilter, "Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
         AzerothCompendium:MakeIconToggle(toggle.expandAllFilter, "Interface\\Buttons\\UI-PlusButton-Up", {0.14, 0.86, 0.14, 0.86})
@@ -9244,7 +9321,7 @@ local function CreateJournal()
 
         function toggle:LayoutButtons(questMode)
             local alliance, horde = self.buttons[1], self.buttons[2]
-            for _, region in ipairs({self.classHeader, self.spoilerFilter, self.separator, self.factionSeparator, self.completedFilter, alliance, horde}) do
+            for _, region in ipairs({self.classHeader, self.professionHeader, self.spoilerFilter, self.separator, self.factionSeparator, self.completedFilter, alliance, horde}) do
                 region:ClearAllPoints()
             end
 
@@ -9257,6 +9334,7 @@ local function CreateJournal()
                 horde:SetPoint("LEFT", self, "LEFT", 34, 0)
                 self.factionSeparator:SetPoint("RIGHT", alliance, "LEFT", -8, 0)
                 self.classHeader:SetPoint("RIGHT", self.factionSeparator, "LEFT", -8, 0)
+                self.professionHeader:SetPoint("RIGHT", self.classHeader, "LEFT", -6, 0)
                 self.spoilerFilter:SetPoint("RIGHT", self.classHeader, "LEFT", -6, 0)
                 self.completedFilter:SetPoint("RIGHT", self.spoilerFilter, "LEFT", -6, 0)
                 return
@@ -9266,9 +9344,11 @@ local function CreateJournal()
             alliance:SetPoint("RIGHT", horde, "LEFT", -6, 0)
             self.factionSeparator:SetPoint("RIGHT", alliance, "LEFT", -8, 0)
             self.classHeader:SetPoint("RIGHT", self.factionSeparator, "LEFT", -8, 0)
-            self.spoilerFilter:SetPoint("RIGHT", self.classHeader, "LEFT", -6, 0)
+            self.professionHeader:SetPoint("RIGHT", self.classHeader:IsShown() and self.classHeader or self.factionSeparator, "LEFT", self.classHeader:IsShown() and -6 or -8, 0)
+            local leftAnchor = self.professionHeader:IsShown() and self.professionHeader or self.classHeader:IsShown() and self.classHeader or self.factionSeparator
+            self.spoilerFilter:SetPoint("RIGHT", leftAnchor, "LEFT", -6, 0)
             self.separator:Hide()
-            self.completedFilter:SetPoint("RIGHT", self.spoilerFilter:IsShown() and self.spoilerFilter or self.classHeader, "LEFT", -6, 0)
+            self.completedFilter:SetPoint("RIGHT", self.spoilerFilter:IsShown() and self.spoilerFilter or leftAnchor, "LEFT", -6, 0)
             self.lockedFilter:ClearAllPoints()
             self.lockedFilter:SetPoint("RIGHT", self.completedFilter, "LEFT", -6, 0)
             self.expandAllFilter:ClearAllPoints()
@@ -9448,8 +9528,7 @@ local function CreateJournal()
     professionFilter:SetChecked(AzerothCompendium:IsOnlyMyProfessions())
     AzerothCompendium:MakeIconToggle(professionFilter, "Interface\\Icons\\INV_Scroll_03")
     professionFilter:SetScript("OnClick", function(sel)
-        AzerothCompendium:SetOnlyMyProfessions(sel:GetChecked() == true)
-        RefreshDetail()
+        AzerothCompendium:SetScopedProfessionFilter(sel:GetChecked() == true)
     end)
 
     professionFilter:SetScript("OnEnter", function(sel)
@@ -9457,7 +9536,7 @@ local function CreateJournal()
         GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS")))
         local professions = AzerothCompendium:GetPlayerProfessions().list
         if #professions > 0 then
-            GameTooltip:AddLine(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONSHINT", nil, table.concat(professions, ", ")), 1, 1, 1, true)
+            GameTooltip:AddLine(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONSQUESTSHINT", nil, table.concat(professions, ", ")), 1, 1, 1, true)
         else
             GameTooltip:AddLine(AzerothCompendium:Trans("LID_NOPROFESSIONS"), 1, 0.3, 0.3, true)
         end
@@ -9557,6 +9636,8 @@ local function CreateJournal()
         compendium.spoilerLootFilter.label:SetText(AzerothCompendium:Trans("LID_SPOILERFREE"))
         compendium.factionToggle.classFilter.label:SetText(AzerothCompendium:Trans("LID_ONLYOWNCLASS"))
         compendium.factionToggle.classHeader.label:SetText(AzerothCompendium:Trans("LID_ONLYOWNCLASS"))
+        compendium.factionToggle.professionFilter.label:SetText(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS"))
+        compendium.factionToggle.professionHeader.label:SetText(AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS"))
         compendium.factionToggle.completedFilter.label:SetText(AzerothCompendium:Trans("LID_HIDECOMPLETEDQUESTS"))
         compendium.factionToggle.spoilerFilter.label:SetText(AzerothCompendium:Trans("LID_SPOILERFREE"))
     end)
@@ -9581,6 +9662,14 @@ function AzerothCompendium:SyncCompendiumClassFilter()
     if compendium.classFilterLabel then compendium.classFilterLabel:SetFontObject(active and GameFontNormalSmall or GameFontDisableSmall) end
 end
 
+function AzerothCompendium:SyncCompendiumProfessionFilter()
+    if compendium == nil then return end
+    local active = AzerothCompendium:IsOnlyMyProfessions() == true
+    if compendium.professionFilter then compendium.professionFilter:SetChecked(active) end
+    if compendium.factionToggle and compendium.factionToggle.professionFilter then compendium.factionToggle.professionFilter:SetChecked(active) end
+    if compendium.factionToggle and compendium.factionToggle.professionHeader then compendium.factionToggle.professionHeader:SetChecked(active) end
+end
+
 function AzerothCompendium:SyncCompendiumFlavor()
     AzerothCompendium:SyncSettingsFlavor()
     if compendium == nil or compendium.flavorDropdown == nil then return end
@@ -9591,6 +9680,7 @@ end
 function AzerothCompendium:RefreshCompendium()
     AzerothCompendium:InvalidateInstanceQuests()
     AzerothCompendium:SyncCompendiumClassFilter()
+    AzerothCompendium:SyncCompendiumProfessionFilter()
     AzerothCompendium:SyncCompendiumFlavor()
     if AzerothCompendium.QuestWidget and AzerothCompendium.QuestWidget.Refresh then AzerothCompendium.QuestWidget:Refresh() end
     if compendium == nil then return end
@@ -10948,6 +11038,7 @@ AzerothCompendium:RegisterEvent(loader, "QUEST_ACCEPTED")
 AzerothCompendium:RegisterEvent(loader, "QUEST_DETAIL")
 AzerothCompendium:RegisterEvent(loader, "QUEST_PROGRESS")
 AzerothCompendium:RegisterEvent(loader, "QUEST_COMPLETE")
+AzerothCompendium:RegisterEvent(loader, "SKILL_LINES_CHANGED")
 loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent", function(sel, event, itemID, success)
     if event == "QUEST_ACCEPTED" then
         AzerothCompendium:MarkQuestSeen(success or itemID)
@@ -11040,6 +11131,23 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
 
     if event == "PLAYER_LOGIN" then
         AzerothCompendium:RegisterTrainerSpellsPlaceholders()
+        return
+    end
+
+    if event == "SKILL_LINES_CHANGED" then
+        AzerothCompendium.professionCache = nil
+        AzerothCompendium:ResetQuestCache()
+        if compendium ~= nil and not compendium:IsShown() then
+            compendium.viewDirty = true
+            return
+        end
+        if sel.skillRefreshPending or compendium == nil then return end
+        sel.skillRefreshPending = true
+        AzerothCompendium:After(0.25, function()
+            sel.skillRefreshPending = false
+            if compendium == nil or not compendium:IsShown() then return end
+            AzerothCompendium:RefreshCompendium()
+        end, "AzerothCompendium:Skills")
         return
     end
 

@@ -9,5 +9,6 @@ AzerothCompendium.QUESTREQUIREDLEVELS = {}
 AzerothCompendium.QUESTRECOMMENDEDLEVELS = {}
 AzerothCompendium.QUESTENDERS = {}
 AzerothCompendium.QUESTCLASSES = {}
+AzerothCompendium.QUESTPROFESSIONS = {}
 AzerothCompendium.QUESTPREANY = {}
 AzerothCompendium.QUESTEXCLUSIVE = {}
