@@ -1046,6 +1046,9 @@ function Widget:ShowQuestTooltip(row, anchor, isMapPin)
         end
     end
 
+    local reqItemText = AzerothCompendium:GetQuestRequiredItemText(id)
+    if reqItemText then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTREQUIREDITEM")), reqItemText, 0.9, 0.9, 0.9, 1, 1, 1) end
+
     local target = entry.target
     if target.npc or target.zone then
         local label = target.isTurnIn and AzerothCompendium:Trans("LID_QUESTENDER") or AzerothCompendium:Trans("LID_QUESTGIVER")

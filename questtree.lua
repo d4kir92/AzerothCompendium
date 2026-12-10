@@ -325,6 +325,8 @@ local function AddQuestStatusToTooltip(questID, quest, node)
     if classText then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(_G.CLASS or "Class"), classText, 0.9, 0.9, 0.9, 1, 1, 1) end
     local profText = AzerothCompendium:GetQuestProfessionText(questID)
     if profText then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_PROFESSION")), profText, 0.9, 0.9, 0.9, 1, 1, 1) end
+    local reqItemText = (node == nil or not Spoiler.IsMasked(node)) and AzerothCompendium:GetQuestRequiredItemText(questID)
+    if reqItemText then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTREQUIREDITEM")), reqItemText, 0.9, 0.9, 0.9, 1, 1, 1) end
     local variants = AzerothCompendium:GetQuestVariants(questID)
     if #variants > 1 then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTVARIANTS", nil, #variants)), 0.75, 0.75, 0.75, true) end
 end
@@ -670,6 +672,10 @@ local function CreateNode(canvas, tree)
     node.professionText:SetJustifyH("LEFT")
     node.professionText:SetWordWrap(false)
     node.professionText:SetTextColor(0.75, 0.75, 0.75)
+    node.requiredItemText = node:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    node.requiredItemText:SetJustifyH("LEFT")
+    node.requiredItemText:SetWordWrap(false)
+    node.requiredItemText:SetTextColor(0.75, 0.75, 0.75)
     node.phaseText = node:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     node.phaseText:SetJustifyH("LEFT")
     node.phaseText:SetWordWrap(false)
@@ -784,6 +790,7 @@ local function GetNodeHeight(node, metrics)
 
     if GetNodeRequiredLevel(node) or AzerothCompendium:GetQuestClasses(node.id) then height = height + TEXT_LINE_H end
     if AzerothCompendium:GetQuestProfessionText(node.id) then height = height + TEXT_LINE_H end
+    if not Spoiler.IsMasked(node) and AzerothCompendium:GetQuestRequiredItem(node.id) then height = height + TEXT_LINE_H end
 
     return height
 end
@@ -852,6 +859,7 @@ local function UpdateNode(button, node, width, metrics)
         button.levelText:Hide()
         button.classText:Hide()
         button.professionText:Hide()
+        button.requiredItemText:Hide()
         button.soloText:Hide()
         button.phaseText:Hide()
         button.providedLabel:Hide()
@@ -905,6 +913,16 @@ local function UpdateNode(button, node, width, metrics)
         y = y + TEXT_LINE_H
     else
         button.professionText:Hide()
+    end
+
+    local reqItemText = not masked and AzerothCompendium:GetQuestRequiredItemText(node.id)
+    if reqItemText then
+        PlaceLine(button.requiredItemText, button, y, TEXT_LINE_H)
+        button.requiredItemText:SetText(AzerothCompendium:Trans("LID_REQUIRESITEM", nil, reqItemText))
+        button.requiredItemText:Show()
+        y = y + TEXT_LINE_H
+    else
+        button.requiredItemText:Hide()
     end
 
     if node.id == 959 and not masked then
@@ -2268,6 +2286,8 @@ local function GetListQuestTitle(node)
     if classText then text = text .. "  " .. classText end
     local profText = AzerothCompendium:GetQuestProfessionText(node.id)
     if profText then text = text .. "  " .. profText end
+    local reqItemText = not Spoiler.IsMasked(node) and AzerothCompendium:GetQuestRequiredItemText(node.id)
+    if reqItemText then text = text .. "  " .. reqItemText end
 
     return text
 end
@@ -2933,6 +2953,12 @@ local function CreateQuestDetail(tree)
                         if self.node == node and self:IsVisible() then self:SetNode(node) end
                     end, "AzerothCompendium:QuestDetail")
                 end
+            end
+
+            local reqItemID = AzerothCompendium:GetQuestRequiredItem(node.id)
+            if reqItemID then
+                AddHeader(AzerothCompendium:Trans("LID_QUESTREQUIREDITEM"))
+                AddItem(reqItemID)
             end
 
             local providedItem = GetProvidedItem(node.id)

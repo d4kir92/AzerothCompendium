@@ -1348,6 +1348,10 @@ AzerothCompendium.ITEMGATEDQUESTS = {
     [7944] = 19443,
 }
 
+AzerothCompendium.QUESTREQUIREDITEMS = {
+    [2340] = {7666, "Shattered Necklace"},
+}
+
 function AzerothCompendium:IsQuestUnavailable(questID)
     if AzerothCompendium.UNAVAILABLEQUESTS and AzerothCompendium.UNAVAILABLEQUESTS[questID] then return true end
     local itemID = AzerothCompendium.ITEMGATEDQUESTS[questID]
@@ -1570,6 +1574,34 @@ function AzerothCompendium:GetQuestProfessionText(questID)
     if minSkill and minSkill > 0 and rank > 0 and rank < minSkill then return "|cffff9933" .. label .. "|r" end
 
     return "|cff66ccff" .. label .. "|r"
+end
+
+function AzerothCompendium:GetQuestRequiredItem(questID)
+    local entry = AzerothCompendium.QUESTREQUIREDITEMS and AzerothCompendium.QUESTREQUIREDITEMS[questID]
+    if type(entry) == "table" and type(entry[1]) == "number" and entry[1] > 0 then return entry[1], entry[2] end
+    if type(entry) == "number" and entry > 0 then return entry, nil end
+
+    return nil, nil
+end
+
+function AzerothCompendium:GetQuestRequiredItemText(questID)
+    local itemID, fallbackName = AzerothCompendium:GetQuestRequiredItem(questID)
+    if itemID == nil then return nil, false end
+    local name, _, quality, _, icon = AzerothCompendium:GetItemDisplay(itemID)
+    if name == nil and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
+    local displayName = name or fallbackName or ("Item " .. itemID)
+    local getCount = C_Item and C_Item.GetItemCount or GetItemCount
+    local owned = getCount ~= nil and (getCount(itemID) or 0) > 0
+    local colorHex
+    if owned or AzerothCompendium:IsQuestActive(questID) or AzerothCompendium:IsQuestCompleted(questID) then
+        local itemColor = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+        colorHex = itemColor and itemColor.hex or "|cff1eff00"
+    else
+        colorHex = "|cffff4040"
+    end
+    local iconTag = icon and format("|T%s:14:14:0:0:64:64:5:59:5:59|t ", tostring(icon)) or ""
+
+    return iconTag .. colorHex .. displayName .. "|r", owned
 end
 
 function AzerothCompendium:GetQuestName(quest)
@@ -3802,7 +3834,7 @@ function AzerothCompendium:PreloadItems()
         if loadQuest then loadQuest(entry.questID) end
     end
 
-    local sources = {{AzerothCompendium.INSTANCES or {}, ScanInstance}, {AzerothCompendium.VENDORS or {}, ScanInstance}, {AzerothCompendium.QUESTSTARTITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.WORLDQUESTITEMS or {}, ScanWorldQuest}, {AzerothCompendium.QUESTREWARDS or {}, ScanRewards, true}}
+    local sources = {{AzerothCompendium.INSTANCES or {}, ScanInstance}, {AzerothCompendium.VENDORS or {}, ScanInstance}, {AzerothCompendium.QUESTSTARTITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.QUESTREQUIREDITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.WORLDQUESTITEMS or {}, ScanWorldQuest}, {AzerothCompendium.QUESTREWARDS or {}, ScanRewards, true}}
     local sourceIndex, cursor, index = 1, nil, 1
     local function Scan(budget)
         local deadline = debugprofilestop() + budget
