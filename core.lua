@@ -1210,7 +1210,11 @@ creatureNames.frame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("core Cr
 end))
 
 function AzerothCompendium:GetBossCreatureName(boss)
-    if type(boss.name) ~= "string" or not boss.name:find(" / ", 1, true) then return AzerothCompendium:GetCreatureName(boss.npcs[1]) end
+    if type(boss.name) ~= "string" or not boss.name:find(" / ", 1, true) then
+        if boss.npcs and #boss.npcs > 1 then return nil end
+
+        return AzerothCompendium:GetCreatureName(boss.npcs[1])
+    end
     creatureNames.joinNames = creatureNames.joinNames or {}
     creatureNames.joinSeen = creatureNames.joinSeen or {}
     local names, seen = creatureNames.joinNames, creatureNames.joinSeen
