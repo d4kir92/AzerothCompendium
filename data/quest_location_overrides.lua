@@ -41,6 +41,23 @@ end
 if not AzerothCompendium.QUESTENDERS[96265] then
 	AzerothCompendium.QUESTENDERS[96265] = {1452, 52.8, 40.4, 0, "Thera Duskwhisper"}
 end
+if not AzerothCompendium.QUESTENDERS[97267] then
+	AzerothCompendium.QUESTENDERS[97267] = {1452, 52.8, 40.4, 0, "The Watchers"}
+end
+
+AzerothCompendium.QUESTREWARDS = AzerothCompendium.QUESTREWARDS or {}
+if not AzerothCompendium.QUESTREWARDS[96265] then
+	AzerothCompendium.QUESTREWARDS[96265] = {
+		["money"] = 24300,
+		["xp"] = 725,
+	}
+end
+if not AzerothCompendium.QUESTREWARDS[97267] then
+	AzerothCompendium.QUESTREWARDS[97267] = {
+		["money"] = 4500,
+		["rep"] = {{2819, 1500}},
+	}
+end
 
 AzerothCompendium.QUESTSTARTITEMS = AzerothCompendium.QUESTSTARTITEMS or {}
 if not AzerothCompendium.QUESTSTARTITEMS[96265] then
