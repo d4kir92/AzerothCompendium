@@ -4815,3 +4815,502 @@ function AzerothCompendium:CreateInfoButton(parent, getTitle, getText)
 
     return button
 end
+
+AzerothCompendium.DailyReals = {
+    CURRENCY_ID = 3469,
+    ITEM_ID = 226404,
+    MIN_LEVEL = 55,
+    CAP = 165,
+    ICON = "Interface\\Icons\\INV_Misc_Coin_16",
+    CONFIG = {
+        [109] = {
+            skip = {
+                [5712] = true,
+                [5713] = true,
+                [5714] = true,
+                [5715] = true,
+                [5716] = true,
+                [5717] = true,
+            },
+            group = {
+                [5711] = 5710,
+            },
+        },
+        [230] = {
+            skip = {
+                [9025] = true,
+                [9319] = true,
+                [9018] = true,
+                [9031] = true,
+                [9024] = true,
+                [9041] = true,
+                [9543] = true,
+                [9499] = true,
+                [8929] = true,
+                [9437] = true,
+                [9438] = true,
+                [9439] = true,
+                [9441] = true,
+                [9442] = true,
+                [9443] = true,
+                [9476] = true,
+                [16059] = true,
+            },
+            worth = {
+                [9019] = 2,
+            },
+        },
+        [900004] = {},
+        [229001] = {
+            skip = {
+                [9736] = true,
+                [10220] = true,
+                [16080] = true,
+            },
+            worth = {
+                [9568] = 3,
+            },
+        },
+        [229002] = {
+            skip = {
+                [10264] = true,
+                [10899] = true,
+                [10339] = true,
+                [16042] = true,
+            },
+        },
+        [429003] = {
+            skip = {
+                [14349] = true,
+                [16097] = true,
+            },
+        },
+        [429002] = {
+            skip = {
+                [14308] = true,
+                [11467] = true,
+                [14506] = true,
+                [14371] = true,
+            },
+        },
+        [429001] = {
+            skip = {
+                [14321] = true,
+                [14322] = true,
+                [14323] = true,
+                [14324] = true,
+                [14325] = true,
+                [14326] = true,
+            },
+        },
+        [289] = {
+            skip = {
+                [14861] = true,
+            },
+        },
+        [329001] = {
+            skip = {
+                [11120] = true,
+                [11082] = true,
+                [11058] = true,
+                [16101] = true,
+                [16102] = true,
+            },
+        },
+        [329002] = {
+            skip = {
+                [11121] = true,
+            },
+            worth = {
+                [10440] = 2,
+            },
+        },
+        [900005] = {
+            skip = {
+                [261974] = true,
+                [262081] = true,
+                [262297] = true,
+                [272561] = true,
+            },
+        },
+    },
+    entriesCache = {},
+    npcIndex = nil,
+    candidate = nil,
+    pendingLoot = nil,
+    lastWallet = nil,
+    listeners = {},
+}
+
+function AzerothCompendium:IsDailyRealsActive()
+    if AzerothCompendium:GetFlavor() ~= FLAVOR_FOREVER then return false end
+    local level = UnitLevel and UnitLevel("player") or 0
+    if type(issecretvalue) == "function" and issecretvalue(level) then return false end
+
+    return type(level) == "number" and level >= AzerothCompendium.DailyReals.MIN_LEVEL
+end
+
+function AzerothCompendium:GetDailyRealWallet()
+    local dr = AzerothCompendium.DailyReals
+    if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
+        local ok, info = pcall(C_CurrencyInfo.GetCurrencyInfo, dr.CURRENCY_ID)
+        if ok and type(info) == "table" then
+            local secret = type(issecretvalue) == "function"
+            local qty = (not secret or not issecretvalue(info.quantity)) and tonumber(info.quantity) or 0
+            local cap = (not secret or not issecretvalue(info.maxQuantity)) and tonumber(info.maxQuantity) or 0
+            return qty, cap > 0 and cap or dr.CAP, info
+        end
+    end
+
+    return 0, dr.CAP, nil
+end
+
+function AzerothCompendium:GetDailyRealName()
+    local dr = AzerothCompendium.DailyReals
+    local _, _, info = AzerothCompendium:GetDailyRealWallet()
+    if info and type(info.name) == "string" and info.name ~= "" and (type(issecretvalue) ~= "function" or not issecretvalue(info.name)) then
+        return info.name
+    end
+
+    local name = AzerothCompendium:GetItemDisplay(dr.ITEM_ID)
+    if type(name) == "string" and name ~= "" then return name end
+
+    return AzerothCompendium:Trans("LID_UNDERMINEREALS")
+end
+
+function AzerothCompendium:GetDailyRealIcon()
+    local dr = AzerothCompendium.DailyReals
+    local _, _, info = AzerothCompendium:GetDailyRealWallet()
+    if info and info.iconFileID and (type(issecretvalue) ~= "function" or not issecretvalue(info.iconFileID)) then
+        return info.iconFileID
+    end
+
+    return dr.ICON
+end
+
+function AzerothCompendium:GetDailyResetSeconds()
+    local left = nil
+    if C_DateAndTime and type(C_DateAndTime.GetSecondsUntilDailyReset) == "function" then
+        local ok, value = pcall(C_DateAndTime.GetSecondsUntilDailyReset)
+        if ok and (type(issecretvalue) ~= "function" or not issecretvalue(value)) then left = tonumber(value) end
+    end
+
+    if (left == nil or left <= 0 or left > 86400) and type(GetQuestResetTime) == "function" then
+        local ok, value = pcall(GetQuestResetTime)
+        if ok and (type(issecretvalue) ~= "function" or not issecretvalue(value)) then left = tonumber(value) end
+    end
+
+    if left ~= nil and left > 0 and left <= 86400 then return left end
+
+    local now = (GetServerTime and GetServerTime()) or time()
+
+    return 86400 - (now % 86400)
+end
+
+function AzerothCompendium:GetDailyResetStart()
+    local now = (GetServerTime and GetServerTime()) or time()
+    local left = AzerothCompendium:GetDailyResetSeconds()
+
+    return now + left - 86400
+end
+
+function AzerothCompendium:FormatDailyResetRemaining()
+    local left = AzerothCompendium:GetDailyResetSeconds()
+    local hours = floor(left / 3600)
+    local minutes = floor((left % 3600) / 60)
+
+    return format("%dh %02dm", hours, minutes)
+end
+
+function AzerothCompendium:GetInstanceDailyRealBosses(inst)
+    if inst == nil or inst.id == nil or inst.type ~= "dungeon" then return nil end
+    local dr = AzerothCompendium.DailyReals
+    local cfg = dr.CONFIG[inst.id]
+    if cfg == nil then return nil end
+    local side = UnitFactionGroup and UnitFactionGroup("player") or ""
+    local cacheKey = tostring(inst.id) .. ":" .. tostring(side)
+    if dr.entriesCache[cacheKey] ~= nil then return dr.entriesCache[cacheKey] end
+    local list, groups = {}, {}
+    local skip = cfg.skip or {}
+    local worthMap = cfg.worth or {}
+    local groupMap = cfg.group or {}
+    local ranks = AzerothCompendium.BOSSRANKS or {}
+    for _, boss in ipairs(inst.bosses or {}) do
+        local npcID = boss.npcs and boss.npcs[1] or nil
+        if npcID and not boss.trash and not boss.all and not boss.recipes and AzerothCompendium:IsBossForPlayer(boss) then
+            local rank = boss.classification or ranks[npcID] or 1
+            if rank ~= 2 and not skip[npcID] then
+                local canonical = groupMap[npcID] or npcID
+                local worth = worthMap[npcID] or worthMap[canonical] or 1
+                local entry = groups[canonical]
+                if entry == nil then
+                    entry = {
+                        key = canonical,
+                        boss = boss,
+                        bosses = {boss},
+                        npcs = {},
+                        worth = worth,
+                    }
+                    groups[canonical] = entry
+                    tinsert(list, entry)
+                else
+                    tinsert(entry.bosses, boss)
+                    if worth > entry.worth then entry.worth = worth end
+                end
+
+                for _, id in ipairs(boss.npcs or {}) do
+                    entry.npcs[id] = true
+                end
+            end
+        end
+    end
+
+    dr.entriesCache[cacheKey] = list
+
+    return list
+end
+
+function AzerothCompendium:GetBossDailyRealEntry(inst, boss)
+    if inst == nil or boss == nil or boss.all or boss.trash or boss.recipes then return nil end
+    local entries = AzerothCompendium:GetInstanceDailyRealBosses(inst)
+    if entries == nil then return nil end
+    for _, entry in ipairs(entries) do
+        for _, b in ipairs(entry.bosses) do
+            if b == boss then return entry end
+        end
+
+        for _, npcID in ipairs(boss.npcs or {}) do
+            if entry.npcs[npcID] then return entry end
+        end
+    end
+
+    return nil
+end
+
+function AzerothCompendium:IsDailyRealCollected(instID, bossKey)
+    if instID == nil or bossKey == nil or type(ACOTABPC) ~= "table" or type(ACOTABPC.DAILYREALS) ~= "table" then return false end
+    local instStore = ACOTABPC.DAILYREALS[instID]
+    if type(instStore) ~= "table" then return false end
+    local ts = tonumber(instStore[bossKey])
+    if ts == nil then return false end
+
+    return ts >= AzerothCompendium:GetDailyResetStart()
+end
+
+function AzerothCompendium:OnDailyRealsChanged(callback)
+    if type(callback) == "function" then
+        tinsert(AzerothCompendium.DailyReals.listeners, callback)
+        return
+    end
+
+    for _, listener in ipairs(AzerothCompendium.DailyReals.listeners) do
+        pcall(listener)
+    end
+end
+
+function AzerothCompendium:SetDailyRealCollected(instID, bossKey, collected)
+    if instID == nil or bossKey == nil then return false end
+    ACOTABPC = ACOTABPC or {}
+    ACOTABPC.DAILYREALS = ACOTABPC.DAILYREALS or {}
+    local since = AzerothCompendium:GetDailyResetStart()
+    for id, bucket in pairs(ACOTABPC.DAILYREALS) do
+        if type(bucket) == "table" then
+            local empty = true
+            for k, ts in pairs(bucket) do
+                if (tonumber(ts) or 0) < since then
+                    bucket[k] = nil
+                else
+                    empty = false
+                end
+            end
+
+            if empty then ACOTABPC.DAILYREALS[id] = nil end
+        end
+    end
+
+    if collected then
+        ACOTABPC.DAILYREALS[instID] = ACOTABPC.DAILYREALS[instID] or {}
+        ACOTABPC.DAILYREALS[instID][bossKey] = (GetServerTime and GetServerTime()) or time()
+    elseif type(ACOTABPC.DAILYREALS[instID]) == "table" then
+        ACOTABPC.DAILYREALS[instID][bossKey] = nil
+    end
+
+    AzerothCompendium:OnDailyRealsChanged()
+
+    return true
+end
+
+function AzerothCompendium:ResolveDailyRealNpc(npcID, preferredInstID)
+    if npcID == nil then return nil, nil end
+    local dr = AzerothCompendium.DailyReals
+    if preferredInstID ~= nil and dr.CONFIG[preferredInstID] ~= nil then
+        local inst = AzerothCompendium:GetInstanceByID(preferredInstID)
+        for _, entry in ipairs(inst and AzerothCompendium:GetInstanceDailyRealBosses(inst) or {}) do
+            if entry.npcs[npcID] then return preferredInstID, entry.key end
+        end
+    end
+
+    if dr.npcIndex == nil then
+        local idx = {}
+        for instID in pairs(dr.CONFIG) do
+            local inst = AzerothCompendium:GetInstanceByID(instID)
+            for _, entry in ipairs(inst and AzerothCompendium:GetInstanceDailyRealBosses(inst) or {}) do
+                for id in pairs(entry.npcs) do
+                    idx[id] = {instID, entry.key}
+                end
+            end
+        end
+
+        dr.npcIndex = idx
+    end
+
+    local hit = dr.npcIndex[npcID]
+    if hit then return hit[1], hit[2] end
+
+    return nil, nil
+end
+
+function AzerothCompendium:NotifyDailyRealCandidate(npcID, instID)
+    if not AzerothCompendium:IsDailyRealsActive() or npcID == nil then return end
+    local resolvedInst, bossKey = AzerothCompendium:ResolveDailyRealNpc(npcID, instID)
+    if resolvedInst == nil or bossKey == nil then return end
+    AzerothCompendium.DailyReals.candidate = {
+        instID = resolvedInst,
+        bossKey = bossKey,
+        time = GetTime and GetTime() or 0,
+    }
+end
+
+function AzerothCompendium:RecordDailyRealPending()
+    local dr = AzerothCompendium.DailyReals
+    local now = GetTime and GetTime() or 0
+    local pick = nil
+    if dr.pendingLoot and now - dr.pendingLoot.time <= 15 then
+        pick = dr.pendingLoot
+        dr.pendingLoot = nil
+    elseif dr.candidate and now - dr.candidate.time <= 120 then
+        pick = dr.candidate
+    end
+
+    if pick ~= nil then
+        AzerothCompendium:SetDailyRealCollected(pick.instID, pick.bossKey, true)
+    end
+end
+
+function AzerothCompendium:GetInstanceDailyRealProgress(inst)
+    local entries = AzerothCompendium:GetInstanceDailyRealBosses(inst)
+    if entries == nil or #entries == 0 then return 0, 0, nil end
+    local done, total = 0, 0
+    for _, entry in ipairs(entries) do
+        total = total + entry.worth
+        if AzerothCompendium:IsDailyRealCollected(inst.id, entry.key) then done = done + entry.worth end
+    end
+
+    return done, total, entries
+end
+
+function AzerothCompendium:IsInstanceDailyRealsDone(inst)
+    local done, total = AzerothCompendium:GetInstanceDailyRealProgress(inst)
+
+    return total > 0 and done >= total
+end
+
+do
+    local dr = AzerothCompendium.DailyReals
+    local frame = CreateFrame("Frame")
+    dr.frame = frame
+    for _, event in ipairs({"PLAYER_ENTERING_WORLD", "CURRENCY_DISPLAY_UPDATE", "LOOT_OPENED", "CHAT_MSG_CURRENCY"}) do
+        pcall(frame.RegisterEvent, frame, event)
+    end
+
+    local function ExtractNpcFromGUID(guid)
+        if type(guid) ~= "string" or (type(issecretvalue) == "function" and issecretvalue(guid)) then return nil end
+        local unitType, _, _, _, _, npcID = strsplit("-", guid)
+        if unitType ~= "Creature" and unitType ~= "Vehicle" then return nil end
+
+        return tonumber(npcID)
+    end
+
+    local function FindLootSourceNpc(slot)
+        if GetLootSourceInfo == nil then return nil end
+        local sources = {pcall(GetLootSourceInfo, slot)}
+        if not sources[1] then return nil end
+        for index = 2, #sources, 2 do
+            local npcID = ExtractNpcFromGUID(sources[index])
+            if npcID then return npcID end
+        end
+
+        return nil
+    end
+
+    frame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
+        if not AzerothCompendium:IsDailyRealsActive() then return end
+        if event == "PLAYER_ENTERING_WORLD" then
+            local qty = AzerothCompendium:GetDailyRealWallet()
+            dr.lastWallet = qty
+            return
+        end
+
+        if event == "LOOT_OPENED" then
+            if GetNumLootItems == nil then return end
+            local hasReal = false
+            local foundNpc = nil
+            local secret = type(issecretvalue) == "function"
+            for slot = 1, GetNumLootItems() do
+                local link = GetLootSlotLink and GetLootSlotLink(slot)
+                local validLink = type(link) == "string" and (not secret or not issecretvalue(link))
+                if validLink and (tonumber(strmatch(link, "currency:(%d+)")) == dr.CURRENCY_ID or tonumber(strmatch(link, "item:(%d+)")) == dr.ITEM_ID) then
+                    hasReal = true
+                    foundNpc = foundNpc or FindLootSourceNpc(slot)
+                end
+            end
+
+            if hasReal then
+                if foundNpc == nil and UnitExists and UnitExists("target") and UnitIsDead and UnitIsDead("target") then
+                    foundNpc = ExtractNpcFromGUID(UnitGUID and UnitGUID("target"))
+                end
+
+                local instID, bossKey
+                if foundNpc then instID, bossKey = AzerothCompendium:ResolveDailyRealNpc(foundNpc) end
+                if instID ~= nil and bossKey ~= nil then
+                    dr.pendingLoot = {
+                        instID = instID,
+                        bossKey = bossKey,
+                        time = GetTime and GetTime() or 0,
+                    }
+                elseif dr.candidate ~= nil then
+                    dr.pendingLoot = {
+                        instID = dr.candidate.instID,
+                        bossKey = dr.candidate.bossKey,
+                        time = GetTime and GetTime() or 0,
+                    }
+                end
+            end
+
+            return
+        end
+
+        if event == "CURRENCY_DISPLAY_UPDATE" then
+            local secret = type(issecretvalue) == "function"
+            local curID = (not secret or not issecretvalue(arg1)) and tonumber(arg1) or nil
+            local delta = (not secret or not issecretvalue(arg3)) and tonumber(arg3) or nil
+            local qty = AzerothCompendium:GetDailyRealWallet()
+            local gained = false
+            if curID == dr.CURRENCY_ID and delta ~= nil and delta > 0 then
+                gained = true
+            elseif dr.lastWallet ~= nil and qty > dr.lastWallet then
+                gained = true
+            end
+
+            dr.lastWallet = qty
+            if gained then AzerothCompendium:RecordDailyRealPending() end
+            return
+        end
+
+        if event == "CHAT_MSG_CURRENCY" then
+            if type(arg1) ~= "string" or (type(issecretvalue) == "function" and issecretvalue(arg1)) then return end
+            local gained = tonumber(strmatch(arg1, "currency:(%d+)")) == dr.CURRENCY_ID or tonumber(strmatch(arg1, "item:(%d+)")) == dr.ITEM_ID
+            if gained then AzerothCompendium:RecordDailyRealPending() end
+        end
+    end)
+end

@@ -736,6 +736,7 @@ function Tracker:MarkKilled(npcID, remote)
     local run = self:GetRun()
     if run.killed[npcID] then return end
     run.killed[npcID] = true
+    AzerothCompendium:NotifyDailyRealCandidate(npcID, self.npcWing[npcID])
     if not remote then
         AzerothCompendium:RecordOwnKill(npcID)
         self:QueueKillSync(npcID)
@@ -835,6 +836,7 @@ function Tracker:OnLootOpened()
                 local guid = sources[index]
                 local npcID = self:GetNpcID(guid)
                 self:MarkKilled(npcID)
+                if npcID then AzerothCompendium:NotifyDailyRealCandidate(npcID, self.npcWing and self.npcWing[npcID]) end
                 if itemID and npcID and self.npcWing and self.npcWing[npcID] then
                     local key = guid .. ":" .. itemID
                     if not run.lootCounted[key] then

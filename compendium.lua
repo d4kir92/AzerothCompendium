@@ -1499,6 +1499,35 @@ local function UpdateInstanceBackground(row, inst)
             AzerothCompendium:HideGameTooltip()
         end)
 
+        row.realsCount = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        row.realsCount:SetPoint("BOTTOM", row, "BOTTOM", 0, 6)
+        row.realsCount:SetJustifyH("CENTER")
+        row.realsHover = CreateFrame("Frame", nil, row)
+        row.realsHover:SetAllPoints(row.realsCount)
+        row.realsHover:SetFrameLevel(row:GetFrameLevel() + 2)
+        row.realsHover:EnableMouse(true)
+        if row.realsHover.SetMouseClickEnabled then
+            row.realsHover:SetMouseClickEnabled(false)
+        else
+            row.realsHover:SetScript("OnMouseUp", function(sel)
+                local parent = sel:GetParent()
+                if parent.Click then parent:Click() end
+            end)
+        end
+
+        row.realsHover:SetScript("OnEnter", function(sel)
+            local parent = sel:GetParent()
+            if parent.entry == nil then return end
+            if parent.LockHighlight then parent:LockHighlight() end
+            AzerothCompendium:ShowInstanceDailyRealsTooltip(sel, parent.entry)
+        end)
+
+        row.realsHover:SetScript("OnLeave", function(sel)
+            local parent = sel:GetParent()
+            if parent.UnlockHighlight then parent:UnlockHighlight() end
+            AzerothCompendium:HideGameTooltip()
+        end)
+
         row.locationPins = {CreateLocationPin(row, LOCATION_PINS.entrance), CreateLocationPin(row, LOCATION_PINS.path), CreateLocationPin(row, LOCATION_PINS.meetingStone), CreateLocationPin(row, LOCATION_PINS.vendor)}
         row.attuneIcon = CreateFrame("Frame", nil, row)
         row.attuneIcon:SetSize(16, 16)
@@ -1544,6 +1573,8 @@ local function UpdateInstanceBackground(row, inst)
     row.questCount:Hide()
     row.bossCount:Hide()
     row.questCountHover:Hide()
+    row.realsCount:Hide()
+    row.realsHover:Hide()
     row.attuneIcon:Hide()
     for _, pin in ipairs(row.locationPins) do
         pin:Hide()
@@ -1708,6 +1739,23 @@ local function UpdateInstanceRow(row, inst)
         row.questsTotal = total
         row.achievementDone = achievement
         row.questCountHover:Show()
+        if listKind == "dungeon" and UsesLoadingScreens() and not inst.levelGroup and AzerothCompendium:IsDailyRealsActive() then
+            local realsDone, realsTotal = AzerothCompendium:GetInstanceDailyRealProgress(inst)
+            if realsTotal > 0 then
+                if realsDone >= realsTotal then
+                    row.realsCount:SetTextColor(0.25, 1, 0.25)
+                elseif realsDone > 0 then
+                    row.realsCount:SetTextColor(1, 0.9, 0.55)
+                else
+                    row.realsCount:SetTextColor(1, 1, 1)
+                end
+
+                row.realsCount:SetText(format("%d/%d |T%s:14:14:0:0:64:64:5:59:5:59|t", realsDone, realsTotal, tostring(AzerothCompendium:GetDailyRealIcon())))
+                row.realsCount:Show()
+                row.realsHover:Show()
+            end
+        end
+
         local attunement = AzerothCompendium:RequiresAttunement(inst) and AzerothCompendium:GetAttunement(inst)
         if attunement and attunement.key ~= nil then
             local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(attunement.key)
@@ -2049,6 +2097,8 @@ local function GetInstanceList(editVisibility)
         if listKind == "dungeon" and inst.forever and type(ACOTABPC) == "table" and ACOTABPC.HIDENEWFOREVER == true then relevant = false end
 
         if relevant and listKind == "dungeon" and type(ACOTABPC) == "table" and ACOTABPC.HIDECOMPLETED == true and AzerothCompendium:GetInstanceCompletion(inst) then relevant = false end
+
+        if relevant and listKind == "dungeon" and AzerothCompendium:IsDailyRealsActive() and type(ACOTABPC) == "table" and ACOTABPC.HIDECOMPLETEDREALS == true and AzerothCompendium:IsInstanceDailyRealsDone(inst) then relevant = false end
 
         if relevant and inst.factionID and AzerothCompendium:IsFactionSpoilerFree() and AzerothCompendium:GetFactionReputation(inst.factionID) == nil then relevant = false end
 
@@ -2898,6 +2948,127 @@ end
 function MapPins.UpdateRowButton(row, boss)
     row.mapButton:SetShown(MapPins.GetBossLevel(boss) ~= nil)
     AzerothCompendium:UpdateBossUnlockButton(row, boss)
+    AzerothCompendium:UpdateBossRealButton(row, boss)
+end
+
+function AzerothCompendium:ShowInstanceDailyRealsTooltip(owner, inst)
+    if inst == nil then return end
+    local done, total, entries = AzerothCompendium:GetInstanceDailyRealProgress(inst)
+    if total <= 0 or entries == nil then return end
+    local realName = AzerothCompendium:GetDailyRealName()
+    local realIcon = tostring(AzerothCompendium:GetDailyRealIcon())
+    local qty, cap = AzerothCompendium:GetDailyRealWallet()
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(format("|T%s:16:16:0:0:64:64:5:59:5:59|t %s", realIcon, realName), 1, 0.82, 0)
+    GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DAILYREALSTODAY"), format("%d / %d", done, total), 0.9, 0.9, 0.9, done >= total and 0.25 or 1, done >= total and 1 or 0.9, done >= total and 0.25 or 0.55)
+    GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DAILYREALSWALLET"), format("%d / %d", qty, cap), 0.9, 0.9, 0.9, qty >= cap and 1 or 1, qty >= cap and 0.4 or 1, qty >= cap and 0.25 or 1)
+    GameTooltip:AddLine(" ")
+    for _, entry in ipairs(entries) do
+        local collected = AzerothCompendium:IsDailyRealCollected(inst.id, entry.key)
+        local names = {}
+        for _, b in ipairs(entry.bosses) do
+            tinsert(names, AzerothCompendium:GetBossName(b))
+        end
+
+        local bossLabel = table.concat(names, " / ")
+        if entry.worth > 1 then bossLabel = format("%s (%dx)", bossLabel, entry.worth) end
+        local statusIcon = collected and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t " or "|T" .. realIcon .. ":12:12:0:0:64:64:5:59:5:59|t "
+        GameTooltip:AddDoubleLine(statusIcon .. bossLabel, AzerothCompendium:Trans(collected and "LID_DAILYREALSCOLLECTED" or "LID_DAILYREALSAVAILABLE"), collected and 0.55 or 1, collected and 0.85 or 1, collected and 0.55 or 1, collected and 0.25 or 1, collected and 1 or 0.82, collected and 0.25 or 0)
+    end
+
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_DAILYREALSRESET"), AzerothCompendium:FormatDailyResetRemaining()), 0.65, 0.65, 0.65)
+    GameTooltip:Show()
+end
+
+function AzerothCompendium:AddBossRealButton(row)
+    local button = CreateFrame("Button", nil, row)
+    button:SetSize(16, 16)
+    button:SetFrameLevel(row:GetFrameLevel() + 2)
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetAllPoints(button)
+    button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    button.status = button:CreateTexture(nil, "OVERLAY")
+    button.status:SetSize(10, 10)
+    button.status:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
+    button.status:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    button.status:Hide()
+    button.worthText = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    button.worthText:SetPoint("RIGHT", button, "LEFT", -2, 0)
+    button.worthText:SetTextColor(1, 0.9, 0.55)
+    button.worthText:Hide()
+    button:SetScript("OnClick", function(sel, btn)
+        if sel.realEntry == nil or selectedInstance == nil then return end
+        if btn == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() then
+            local collected = AzerothCompendium:IsDailyRealCollected(selectedInstance.id, sel.realEntry.key)
+            AzerothCompendium:SetDailyRealCollected(selectedInstance.id, sel.realEntry.key, not collected)
+            return
+        end
+
+        local parent = sel:GetParent()
+        if parent and parent.Click then parent:Click(btn) end
+    end)
+    button:SetScript("OnEnter", function(sel)
+        local entry = sel.realEntry
+        if entry == nil or selectedInstance == nil then return end
+        local collected = AzerothCompendium:IsDailyRealCollected(selectedInstance.id, entry.key)
+        local realName = AzerothCompendium:GetDailyRealName()
+        local realIcon = tostring(AzerothCompendium:GetDailyRealIcon())
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        local title = format("|T%s:16:16:0:0:64:64:5:59:5:59|t %s", realIcon, realName)
+        if entry.worth > 1 then title = format("%s (%dx)", title, entry.worth) end
+        GameTooltip:SetText(title, 1, 0.82, 0)
+        GameTooltip:AddLine(AzerothCompendium:Trans(collected and "LID_DAILYREALSCOLLECTED" or "LID_DAILYREALSAVAILABLE"), collected and 0.25 or 1, collected and 1 or 0.82, collected and 0.25 or 0)
+        GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_DAILYREALSRESET"), AzerothCompendium:FormatDailyResetRemaining()), 0.65, 0.65, 0.65)
+        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), AzerothCompendium:Trans("LID_DAILYREALSTOGGLE"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+    button:Hide()
+    row.realButton = button
+end
+
+function AzerothCompendium:UpdateBossRealButton(row, boss)
+    local button = row.realButton
+    if button == nil then return end
+    local entry = listKind == "dungeon" and AzerothCompendium:IsDailyRealsActive() and AzerothCompendium:GetBossDailyRealEntry(selectedInstance, boss) or nil
+    button.realEntry = entry
+    local rightPad = 6
+    if row.mapButton and row.mapButton:IsShown() then rightPad = rightPad + 18 end
+    if row.unlockButton and row.unlockButton:IsShown() then rightPad = rightPad + 18 end
+    if entry == nil then
+        button:Hide()
+        if UsesBossPortraits() and row.portrait ~= nil then row.text:SetPoint("RIGHT", row, "RIGHT", -rightPad, 0) end
+        return
+    end
+
+    local collected = AzerothCompendium:IsDailyRealCollected(selectedInstance.id, entry.key)
+    button.icon:SetTexture(AzerothCompendium:GetDailyRealIcon())
+    button.icon:SetDesaturated(collected)
+    button.icon:SetAlpha(collected and 0.45 or 1)
+    button.status:SetShown(collected)
+    button:ClearAllPoints()
+    if row.unlockButton and row.unlockButton:IsShown() then
+        button:SetPoint("RIGHT", row.unlockButton, "LEFT", -2, 0)
+    elseif row.mapButton and row.mapButton:IsShown() then
+        button:SetPoint("RIGHT", row.mapButton, "LEFT", -2, 0)
+    else
+        button:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -4)
+    end
+
+    rightPad = rightPad + 18
+    if entry.worth > 1 then
+        button.worthText:SetText(entry.worth .. "x")
+        button.worthText:SetAlpha(collected and 0.45 or 1)
+        button.worthText:Show()
+        rightPad = rightPad + 18
+    else
+        button.worthText:Hide()
+    end
+
+    if UsesBossPortraits() and row.portrait ~= nil then row.text:SetPoint("RIGHT", row, "RIGHT", -rightPad, 0) end
+    button:Show()
 end
 
 function AzerothCompendium:FormatBossUnlockNames(attunement, inst)
@@ -4574,6 +4745,7 @@ function AzerothCompendium:UpdateInstanceFilterBanner(scroller, hidden)
     if listKind == "dungeon" and type(ACOTABPC) == "table" then
         if AzerothCompendium:GetLevelFilterMode() == "mine" then tinsert(names, AzerothCompendium:Trans("LID_ONLYRELEVANT")) end
         if ACOTABPC.HIDECOMPLETED == true then tinsert(names, AzerothCompendium:Trans("LID_HIDECOMPLETED")) end
+        if AzerothCompendium:IsDailyRealsActive() and ACOTABPC.HIDECOMPLETEDREALS == true then tinsert(names, AzerothCompendium:Trans("LID_HIDECOMPLETEDREALS")) end
         if AzerothCompendium:GetFlavor() == FLAVOR_FOREVER and ACOTABPC.HIDENEWFOREVER == true then tinsert(names, AzerothCompendium:Trans("LID_HIDENEWFOREVER")) end
     end
 
@@ -4588,6 +4760,7 @@ function AzerothCompendium:UpdateInstanceFilterBanner(scroller, hidden)
     scroller:SetBanner(AzerothCompendium:Trans("LID_FILTEREDRESULT") .. ": " .. table.concat(names, ", "), AzerothCompendium:Trans("LID_HIDDENCOUNT", nil, hidden or 0), function()
         ACOTABPC.ONLYRELEVANT = false
         ACOTABPC.HIDECOMPLETED = false
+        ACOTABPC.HIDECOMPLETEDREALS = false
         ACOTABPC.HIDENEWFOREVER = false
         ACOTABPC.ONLYMAXLEVEL = false
         if factionSpoiler then ACOTABPC.SPOILERFREE = false end
@@ -7111,7 +7284,7 @@ function AzerothCompendium:NavigateToCatalogItem(entry)
         middleKind, detailKind = questID and "quests" or "bosses", "loot"
         if kind == "dungeon" then
             ACOTABPC = ACOTABPC or {}
-            ACOTABPC.ONLYRELEVANT, ACOTABPC.HIDENEWFOREVER, ACOTABPC.HIDECOMPLETED = false, false, false
+            ACOTABPC.ONLYRELEVANT, ACOTABPC.HIDENEWFOREVER, ACOTABPC.HIDECOMPLETED, ACOTABPC.HIDECOMPLETEDREALS = false, false, false, false
         end
         if kind == "dungeon" or kind == "raid" then
             ACOTABPC = ACOTABPC or {}
@@ -7592,7 +7765,7 @@ function SearchSuggest.OpenInstance(entry)
     end
 
     ACOTABPC = ACOTABPC or {}
-    if kind == "dungeon" then ACOTABPC.ONLYRELEVANT, ACOTABPC.HIDENEWFOREVER, ACOTABPC.HIDECOMPLETED = false, false, false end
+    if kind == "dungeon" then ACOTABPC.ONLYRELEVANT, ACOTABPC.HIDENEWFOREVER, ACOTABPC.HIDECOMPLETED, ACOTABPC.HIDECOMPLETEDREALS = false, false, false, false end
     if journal then
         if not AzerothCompendium:IsMaxLevelInstance(inst) then ACOTABPC.ONLYMAXLEVEL = false end
         local continent = AzerothCompendium:GetSelectedContinent()
@@ -7996,6 +8169,27 @@ function AzerothCompendium:CreateInstanceControls()
     hideCompletedFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
     compendium.hideCompletedFilter = hideCompletedFilter
     compendium.hideCompletedLabel = hideCompletedLabel
+    compendium.hideCompletedRealsFilter = CreateTemplated("CheckButton", "AzerothCompendiumHideCompletedRealsFilter", filterPopup, {"UICheckButtonTemplate", "ChatConfigCheckButtonTemplate"})
+    compendium.hideCompletedRealsFilter:SetSize(24, 24)
+    compendium.hideCompletedRealsFilter:SetPoint("TOPLEFT", filterPopup, "TOPLEFT", 6, -34)
+    compendium.hideCompletedRealsFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.HIDECOMPLETEDREALS == true)
+    compendium.hideCompletedRealsLabel = compendium.hideCompletedRealsFilter:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    compendium.hideCompletedRealsLabel:SetPoint("LEFT", compendium.hideCompletedRealsFilter, "RIGHT", 2, 0)
+    compendium.hideCompletedRealsLabel:SetText(AzerothCompendium:Trans("LID_HIDECOMPLETEDREALS"))
+    compendium.hideCompletedRealsFilter.label = compendium.hideCompletedRealsLabel
+    compendium.hideCompletedRealsFilter:SetScript("OnClick", function(sel)
+        ACOTABPC = ACOTABPC or {}
+        ACOTABPC.HIDECOMPLETEDREALS = sel:GetChecked() == true
+        RefreshInstances()
+        if instancePopup:IsShown() then instancePopup:UpdateHeight() end
+    end)
+    compendium.hideCompletedRealsFilter:SetScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_HIDECOMPLETEDREALS")))
+        GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_HIDECOMPLETEDREALSHINT")), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    compendium.hideCompletedRealsFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
     filterPopup.spoilerFilter = CreateTemplated("CheckButton", "AzerothCompendiumSpoilerFilter", filterPopup, {"UICheckButtonTemplate", "ChatConfigCheckButtonTemplate"})
     filterPopup.spoilerFilter:SetSize(24, 24)
     filterPopup.spoilerFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.SPOILERFREE == true)
@@ -8023,6 +8217,7 @@ function AzerothCompendium:CreateInstanceControls()
             if AzerothCompendium:GetLevelFilterMode() ~= "all" then count = count + 1 end
             if forever and ACOTABPC.HIDENEWFOREVER == true then count = count + 1 end
             if dungeon and ACOTABPC.HIDECOMPLETED == true then count = count + 1 end
+            if dungeon and AzerothCompendium:IsDailyRealsActive() and ACOTABPC.HIDECOMPLETEDREALS == true then count = count + 1 end
         end
         local faction = listKind == "faction"
         if (listKind == "dungeon" or listKind == "raid") and AzerothCompendium:GetSelectedContinent() ~= nil then count = count + 1 end
@@ -8047,6 +8242,7 @@ function AzerothCompendium:CreateInstanceControls()
         end
         hideForeverFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.HIDENEWFOREVER == true)
         hideCompletedFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.HIDECOMPLETED == true)
+        compendium.hideCompletedRealsFilter:SetChecked(type(ACOTABPC) == "table" and ACOTABPC.HIDECOMPLETEDREALS == true)
         AzerothCompendium:SetDropdownText(levelFilter, levelFilter:AcoChoiceText(AzerothCompendium:GetLevelFilterMode()))
         levelFilter:SetWidth(200)
         local classFilter = compendium.factionToggle and compendium.factionToggle.classFilter
@@ -8077,6 +8273,7 @@ function AzerothCompendium:CreateInstanceControls()
         end
         if forever then tinsert(rows, hideForeverFilter) end
         if dungeon then tinsert(rows, hideCompletedFilter) end
+        if dungeon and AzerothCompendium:IsDailyRealsActive() then tinsert(rows, compendium.hideCompletedRealsFilter) end
         if classFilter and not faction then
             classFilter:SetChecked(AzerothCompendium:IsClassFilterOn() == true)
             tinsert(rows, classFilter)
@@ -8087,7 +8284,7 @@ function AzerothCompendium:CreateInstanceControls()
         end
         local popupWidth = 160
         local inlineX = 0
-        for _, check in ipairs({hideForeverFilter, hideCompletedFilter, filterPopup.spoilerFilter}) do
+        for _, check in ipairs({hideForeverFilter, hideCompletedFilter, compendium.hideCompletedRealsFilter, filterPopup.spoilerFilter}) do
             check:Hide()
         end
         if continent and not grouped then continent:Hide() end
@@ -8154,6 +8351,10 @@ function AzerothCompendium:CreateInstanceControls()
             end
             if dungeon and ACOTABPC.HIDECOMPLETED == true then
                 GameTooltip:AddLine(AzerothCompendium:Trans("LID_HIDECOMPLETED"), 1, 0.82, 0)
+                active = true
+            end
+            if dungeon and AzerothCompendium:IsDailyRealsActive() and ACOTABPC.HIDECOMPLETEDREALS == true then
+                GameTooltip:AddLine(AzerothCompendium:Trans("LID_HIDECOMPLETEDREALS"), 1, 0.82, 0)
                 active = true
             end
             if dungeon and AzerothCompendium:GetFlavor() == FLAVOR_FOREVER and ACOTABPC.HIDENEWFOREVER == true then
@@ -8883,6 +9084,7 @@ local function CreateJournal()
         AddBossPortrait(row)
         MapPins.AddRowButton(row)
         AzerothCompendium:AddBossUnlockButton(row)
+        AzerothCompendium:AddBossRealButton(row)
         function row:Update(entry)
             UpdateBossRow(self, entry)
             MapPins.UpdateRowButton(self, entry)
@@ -10160,6 +10362,7 @@ local function CreateJournal()
         AzerothCompendium:SetDropdownText(compendium.overviewButton, AzerothCompendium:Trans("LID_OVERVIEW"))
         compendium.hideForeverLabel:SetText(AzerothCompendium:Trans("LID_HIDENEWFOREVER"))
         compendium.hideCompletedLabel:SetText(AzerothCompendium:Trans("LID_HIDECOMPLETED"))
+        compendium.hideCompletedRealsLabel:SetText(AzerothCompendium:Trans("LID_HIDECOMPLETEDREALS"))
         if compendium.spoilerFilter then compendium.spoilerFilter.label:SetText(AzerothCompendium:Trans("LID_SPOILERFREE")) end
         compendium.filterDropdown:Refresh()
         compendium.continentControl:Refresh()
@@ -11742,6 +11945,8 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
             if compendium == nil or not compendium:IsShown() then return end
             if listKind == "dungeon" then
                 RefreshInstances()
+                if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
+                if compendium.filterDropdown and compendium.filterDropdown.Refresh then compendium.filterDropdown:Refresh() end
                 if middleKind == "quests" and compendium.questTree ~= nil then compendium.questTree:SetGraph(GetQuestGraph()) end
             end
         end, "AzerothCompendium:RelevantLevel")
@@ -11892,3 +12097,17 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         end
     end, "AzerothCompendium:ItemInfo")
 end))
+
+AzerothCompendium:OnDailyRealsChanged(function()
+    if compendium == nil then return end
+    if not compendium:IsShown() then
+        compendium.viewDirty = true
+        return
+    end
+
+    if listKind == "dungeon" then
+        RefreshInstances()
+        if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
+        if middleKind == "bosses" and compendium.bosses:IsShown() then compendium.bosses:Refresh() end
+    end
+end)
