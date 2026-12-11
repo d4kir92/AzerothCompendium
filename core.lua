@@ -1798,8 +1798,8 @@ function AzerothCompendium:AddQuestSplitTooltipLines(questID)
     end
 
     for _, partInfo in ipairs({
-        {"outside", "LID_QUESTSECTION2"},
-        {"inside", "LID_QUESTSECTION3"},
+        {"outside", "LID_QUESTTREEOUTSIDE"},
+        {"inside", "LID_QUESTTREEINSTANCE"},
     }) do
         local owned, total, done, items = AzerothCompendium:GetQuestSplitProgress(questID, partInfo[1])
         if total > 0 then

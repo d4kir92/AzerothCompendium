@@ -3205,7 +3205,7 @@ local function CreateQuestDetail(tree)
 
         local function AddSplitObjectives(questID)
             if AzerothCompendium:GetQuestSplitObjectives(questID) == nil then return end
-            for _, partInfo in ipairs({{"outside", "LID_QUESTSECTION2"}, {"inside", "LID_QUESTSECTION3"}}) do
+            for _, partInfo in ipairs({{"outside", "LID_QUESTTREEOUTSIDE"}, {"inside", "LID_QUESTTREEINSTANCE"}}) do
                 local owned, total, _, items, allDone = AzerothCompendium:GetQuestSplitProgress(questID, partInfo[1])
                 if total > 0 then
                     AddHeader(format("%s (%d/%d)", AzerothCompendium:Trans(partInfo[2]), owned, total))

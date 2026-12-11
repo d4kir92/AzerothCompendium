@@ -363,6 +363,7 @@ AzerothCompendium:AddTrans("ruRU", "LID_QUESTTREEEXTRABOSS", "Открытие �
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTTREEINSTANCE", "Внутри подземелья")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTTREENOAFTER", "Нет последующих заданий")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTTREENOSTART", "Предварительные задания не требуются")
+AzerothCompendium:AddTrans("ruRU", "LID_QUESTTREEOUTSIDE", "Снаружи подземелья")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTTREESCROLL", "Shift+колесо или перетаскивание: прокрутка в сторону")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTTREESTART", "Перед подземельем - взятие и предварительные задания")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTVARIANTS", "У этого задания %d варианта, выполнить можно только один")

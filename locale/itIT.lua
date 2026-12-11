@@ -363,6 +363,7 @@ AzerothCompendium:AddTrans("itIT", "LID_QUESTTREEEXTRABOSS", "Sblocco boss extra
 AzerothCompendium:AddTrans("itIT", "LID_QUESTTREEINSTANCE", "All'interno dell'istanza")
 AzerothCompendium:AddTrans("itIT", "LID_QUESTTREENOAFTER", "Nessuna missione successiva")
 AzerothCompendium:AddTrans("itIT", "LID_QUESTTREENOSTART", "Nessuna missione preliminare richiesta")
+AzerothCompendium:AddTrans("itIT", "LID_QUESTTREEOUTSIDE", "Fuori dall'istanza")
 AzerothCompendium:AddTrans("itIT", "LID_QUESTTREESCROLL", "Maiusc+rotellina o trascina: scorri lateralmente")
 AzerothCompendium:AddTrans("itIT", "LID_QUESTTREESTART", "Prima dell'istanza - Accettazione e prerequisiti")
 AzerothCompendium:AddTrans("itIT", "LID_QUESTVARIANTS", "Questa missione ha %d varianti, se ne può completare solo una")

@@ -363,6 +363,7 @@ AzerothCompendium:AddTrans("koKR", "LID_QUESTTREEEXTRABOSS", "추가 우두머�
 AzerothCompendium:AddTrans("koKR", "LID_QUESTTREEINSTANCE", "인스턴스 내부")
 AzerothCompendium:AddTrans("koKR", "LID_QUESTTREENOAFTER", "후속 퀘스트 없음")
 AzerothCompendium:AddTrans("koKR", "LID_QUESTTREENOSTART", "선행 퀘스트 필요 없음")
+AzerothCompendium:AddTrans("koKR", "LID_QUESTTREEOUTSIDE", "인스턴스 외부")
 AzerothCompendium:AddTrans("koKR", "LID_QUESTTREESCROLL", "Shift+휠 또는 드래그: 좌우 스크롤")
 AzerothCompendium:AddTrans("koKR", "LID_QUESTTREESTART", "인스턴스 이전 - 수락 및 선행 퀘스트")
 AzerothCompendium:AddTrans("koKR", "LID_QUESTVARIANTS", "이 퀘스트는 %d가지 버전이 있으며 그중 하나만 수행할 수 있습니다")

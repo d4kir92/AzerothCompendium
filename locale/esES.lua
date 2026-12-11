@@ -363,6 +363,7 @@ AzerothCompendium:AddTrans("esES", "LID_QUESTTREEEXTRABOSS", "Desbloqueo de jefe
 AzerothCompendium:AddTrans("esES", "LID_QUESTTREEINSTANCE", "Dentro de la instancia")
 AzerothCompendium:AddTrans("esES", "LID_QUESTTREENOAFTER", "Sin misiones de continuación")
 AzerothCompendium:AddTrans("esES", "LID_QUESTTREENOSTART", "No se requieren misiones previas")
+AzerothCompendium:AddTrans("esES", "LID_QUESTTREEOUTSIDE", "Fuera de la estancia")
 AzerothCompendium:AddTrans("esES", "LID_QUESTTREESCROLL", "Mayús+rueda o arrastrar: desplazar lateralmente")
 AzerothCompendium:AddTrans("esES", "LID_QUESTTREESTART", "Antes de la instancia - Aceptar y requisitos")
 AzerothCompendium:AddTrans("esES", "LID_QUESTVARIANTS", "Esta misión tiene %d variantes, solo se puede hacer una")

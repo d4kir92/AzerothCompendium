@@ -363,6 +363,7 @@ AzerothCompendium:AddTrans("enUS", "LID_QUESTTREEEXTRABOSS", "Extra Boss Unlock"
 AzerothCompendium:AddTrans("enUS", "LID_QUESTTREEINSTANCE", "Inside the Instance")
 AzerothCompendium:AddTrans("enUS", "LID_QUESTTREENOAFTER", "No follow-up quests")
 AzerothCompendium:AddTrans("enUS", "LID_QUESTTREENOSTART", "No prerequisite quests required")
+AzerothCompendium:AddTrans("enUS", "LID_QUESTTREEOUTSIDE", "Outside the Instance")
 AzerothCompendium:AddTrans("enUS", "LID_QUESTTREESCROLL", "Shift+wheel or drag: scroll sideways")
 AzerothCompendium:AddTrans("enUS", "LID_QUESTTREESTART", "Before the Instance - Pick-up & Prerequisites")
 AzerothCompendium:AddTrans("enUS", "LID_QUESTVARIANTS", "This quest exists in %d variants, only one of them can be done")

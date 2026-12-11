@@ -363,6 +363,7 @@ AzerothCompendium:AddTrans("zhCN", "LID_QUESTTREEEXTRABOSS", "额外首领解锁
 AzerothCompendium:AddTrans("zhCN", "LID_QUESTTREEINSTANCE", "副本内")
 AzerothCompendium:AddTrans("zhCN", "LID_QUESTTREENOAFTER", "没有后续任务")
 AzerothCompendium:AddTrans("zhCN", "LID_QUESTTREENOSTART", "无需前置任务")
+AzerothCompendium:AddTrans("zhCN", "LID_QUESTTREEOUTSIDE", "副本外")
 AzerothCompendium:AddTrans("zhCN", "LID_QUESTTREESCROLL", "Shift+滚轮或拖动：横向滚动")
 AzerothCompendium:AddTrans("zhCN", "LID_QUESTTREESTART", "副本之前 - 接取与前置任务")
 AzerothCompendium:AddTrans("zhCN", "LID_QUESTVARIANTS", "此任务有%d个版本，只能完成其中一个")

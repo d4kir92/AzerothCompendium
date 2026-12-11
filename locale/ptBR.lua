@@ -363,6 +363,7 @@ AzerothCompendium:AddTrans("ptBR", "LID_QUESTTREEEXTRABOSS", "Desbloqueio de che
 AzerothCompendium:AddTrans("ptBR", "LID_QUESTTREEINSTANCE", "Dentro da instância")
 AzerothCompendium:AddTrans("ptBR", "LID_QUESTTREENOAFTER", "Nenhuma missão de continuação")
 AzerothCompendium:AddTrans("ptBR", "LID_QUESTTREENOSTART", "Nenhuma missão prévia necessária")
+AzerothCompendium:AddTrans("ptBR", "LID_QUESTTREEOUTSIDE", "Fora da instância")
 AzerothCompendium:AddTrans("ptBR", "LID_QUESTTREESCROLL", "Shift+roda ou arrastar: rolar para os lados")
 AzerothCompendium:AddTrans("ptBR", "LID_QUESTTREESTART", "Antes da instância - Aceitar e pré-requisitos")
 AzerothCompendium:AddTrans("ptBR", "LID_QUESTVARIANTS", "Esta missão tem %d variantes, apenas uma pode ser feita")

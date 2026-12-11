@@ -363,6 +363,7 @@ AzerothCompendium:AddTrans("frFR", "LID_QUESTTREEEXTRABOSS", "Déblocage de boss
 AzerothCompendium:AddTrans("frFR", "LID_QUESTTREEINSTANCE", "Dans l'instance")
 AzerothCompendium:AddTrans("frFR", "LID_QUESTTREENOAFTER", "Aucune quête de suite")
 AzerothCompendium:AddTrans("frFR", "LID_QUESTTREENOSTART", "Aucune quête préalable requise")
+AzerothCompendium:AddTrans("frFR", "LID_QUESTTREEOUTSIDE", "En dehors de l'instance")
 AzerothCompendium:AddTrans("frFR", "LID_QUESTTREESCROLL", "Maj+molette ou glisser : défilement horizontal")
 AzerothCompendium:AddTrans("frFR", "LID_QUESTTREESTART", "Avant l'instance - Acceptation et prérequis")
 AzerothCompendium:AddTrans("frFR", "LID_QUESTVARIANTS", "Cette quête existe en %d variantes, une seule peut être accomplie")

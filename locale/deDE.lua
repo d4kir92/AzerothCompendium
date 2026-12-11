@@ -363,6 +363,7 @@ AzerothCompendium:AddTrans("deDE", "LID_QUESTTREEEXTRABOSS", "Extra-Boss-Freisch
 AzerothCompendium:AddTrans("deDE", "LID_QUESTTREEINSTANCE", "In der Instanz")
 AzerothCompendium:AddTrans("deDE", "LID_QUESTTREENOAFTER", "Keine Folgequests")
 AzerothCompendium:AddTrans("deDE", "LID_QUESTTREENOSTART", "Keine Vorquests nötig")
+AzerothCompendium:AddTrans("deDE", "LID_QUESTTREEOUTSIDE", "Außerhalb der Instanz")
 AzerothCompendium:AddTrans("deDE", "LID_QUESTTREESCROLL", "Umschalt+Mausrad oder Ziehen: seitlich scrollen")
 AzerothCompendium:AddTrans("deDE", "LID_QUESTTREESTART", "Vor der Instanz - Annehmen & Vorquests")
 AzerothCompendium:AddTrans("deDE", "LID_QUESTVARIANTS", "Diese Quest gibt es in %d Varianten, nur eine davon ist machbar")
