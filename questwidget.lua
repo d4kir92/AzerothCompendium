@@ -525,6 +525,31 @@ function Widget:ResolveTarget(inst, group, status)
     end
 
     if status == "active" then
+        local split = AzerothCompendium:GetQuestSplitObjectives(id)
+        if split then
+            local outsideDone = AzerothCompendium:IsQuestSplitPartDone(id, "outside")
+            local insideDone = AzerothCompendium:IsQuestSplitPartDone(id, "inside")
+            if not insideDone then
+                target.inside = true
+                target.instanceTarget = inst.id
+                target.zone = AzerothCompendium:GetInstanceName(inst)
+                local entrance = AzerothCompendium:GetInstanceEntrance(inst)
+                if entrance then target.mapID, target.x, target.y = entrance[1], entrance[2], entrance[3] end
+            end
+
+            if not outsideDone then
+                if target.inside then target.outsideAlso = true end
+                if giver then
+                    local mapID, x, y, instanceID = AzerothCompendium:GetQuestGiverLocation(id)
+                    target.npc = giver[5]
+                    if mapID then target.mapID, target.x, target.y = mapID, x, y end
+                    if not target.inside then target.zone = AzerothCompendium:GetQuestGiverInstanceName(instanceID) or GetMapName(mapID) end
+                end
+            end
+
+            return target
+        end
+
         local objNode = group.objective or group.last
         if objNode.section == 3 or (AzerothCompendium.QUESTINSIDE and AzerothCompendium.QUESTINSIDE[id] == true) then
             target.inside = true
@@ -579,7 +604,7 @@ function Widget:IsTargetInLocation(inst, target, location)
         return false
     end
 
-    if target.inside then return false end
+    if target.inside and not target.outsideAlso then return false end
     if target.mapID and location.mapSet[target.mapID] then return true end
     if target.mapID and target.x and target.y then
         for mapID in pairs(location.mapSet) do
@@ -1052,6 +1077,7 @@ function Widget:ShowQuestTooltip(row, anchor, isMapPin)
     if reqItemText then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTREQUIREDITEM")), reqItemText, 0.9, 0.9, 0.9, 1, 1, 1) end
     local note = AzerothCompendium:GetQuestNote(id)
     if note then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(note), 1, 0.82, 0, true) end
+    AzerothCompendium:AddQuestSplitTooltipLines(id)
 
     local target = entry.target
     if target.npc or target.zone then
@@ -1322,6 +1348,21 @@ function Widget:BuildEntryLines(entry)
             else
                 local text, r, g, b = self:FormatRowSubtext(entry)
                 tinsert(lines, {text, r, g, b})
+            end
+        end
+
+        local split = AzerothCompendium:GetQuestSplitObjectives(entry.id)
+        if split then
+            for _, part in ipairs({"outside", "inside"}) do
+                local _, total, done = AzerothCompendium:GetQuestSplitProgress(entry.id, part)
+                local note = total > 0 and AzerothCompendium:GetQuestSplitNote(entry.id, part)
+                if note then
+                    if done then
+                        tinsert(lines, {"- " .. note, 0.25, 1, 0.25})
+                    else
+                        tinsert(lines, {"- " .. note, 1, 0.82, 0})
+                    end
+                end
             end
         end
 

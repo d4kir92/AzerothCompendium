@@ -229,7 +229,11 @@ local function GetQuestStatus(questID, node)
     local phases = node and node.phases
     if phases == nil or phases.turnin then return status end
     if status == "ready" then return "complete" end
-    if status == "active" and not phases.objective then return "complete" end
+    if status == "active" then
+        if phases.outsideObjective then return AzerothCompendium:IsQuestSplitPartDone(questID, "outside") and "complete" or "active" end
+        if phases.splitInside then return AzerothCompendium:IsQuestSplitPartDone(questID, "inside") and "complete" or "active" end
+        if not phases.objective then return "complete" end
+    end
 
     return status
 end
@@ -564,6 +568,7 @@ local function ShowNodeTooltip(button)
     if node.outside then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTOUTSIDE")), 1, 0.82, 0) end
     local note = AzerothCompendium:GetQuestNote(node.id)
     if note then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(note), 1, 0.82, 0, true) end
+    AzerothCompendium:AddQuestSplitTooltipLines(node.id)
     local giver = AzerothCompendium.QUESTGIVERS and AzerothCompendium.QUESTGIVERS[node.id]
     local startItem = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[node.id]
     if startItem then
@@ -926,6 +931,9 @@ local function GetNodeNote(node)
 
         return base
     end
+
+    if node.phases and node.phases.outsideObjective then return AzerothCompendium:GetQuestSplitNote(node.id, "outside") end
+    if node.phases and node.phases.splitInside then return AzerothCompendium:GetQuestSplitNote(node.id, "inside") end
 
     return AzerothCompendium:GetQuestNote(node.id)
 end
@@ -3195,6 +3203,22 @@ local function CreateQuestDetail(tree)
             y = y + 4 + DETAIL_ITEM_H
         end
 
+        local function AddSplitObjectives(questID)
+            if AzerothCompendium:GetQuestSplitObjectives(questID) == nil then return end
+            for _, partInfo in ipairs({{"outside", "LID_QUESTSECTION2"}, {"inside", "LID_QUESTSECTION3"}}) do
+                local owned, total, _, items, allDone = AzerothCompendium:GetQuestSplitProgress(questID, partInfo[1])
+                if total > 0 then
+                    AddHeader(format("%s (%d/%d)", AzerothCompendium:Trans(partInfo[2]), owned, total))
+                    for _, entry in ipairs(items) do
+                        local hasItem = allDone or AzerothCompendium:HasAttunementKey(entry.id)
+                        local statusMark = hasItem and ("|T" .. KEY_OWNED_ICON .. ":12:12:0:0|t ") or ("|T" .. KEY_MISSING_ICON .. ":12:12:0:0|t ")
+                        local hint = entry.hintKey and AzerothCompendium:Trans(entry.hintKey) or entry.npc or ""
+                        AddItem(entry.id, 1, statusMark .. hint)
+                    end
+                end
+            end
+        end
+
         local function AddQuestLines(list)
             for _, other in ipairs(list) do
                 local icon = IsNodeDone(other) and KEY_OWNED_ICON or STATUS_ICON.open[1]
@@ -3226,7 +3250,7 @@ local function CreateQuestDetail(tree)
         local profText = AzerothCompendium:GetQuestProfessionText(node.id)
         if profText then AddBody(AzerothCompendium:Trans("LID_REQUIRESPROFESSION", nil, profText), 0.75, 0.75, 0.75) end
         if node.outside then AddBody(AzerothCompendium:Trans("LID_QUESTOUTSIDE"), 1, 0.82, 0) end
-        local note = not masked and AzerothCompendium:GetQuestNote(node.id)
+        local note = not masked and GetNodeNote(node)
         if note then AddBody(note, 1, 0.82, 0) end
         local giver = nil
         if node.step then
@@ -3287,6 +3311,8 @@ local function CreateQuestDetail(tree)
                     end, "AzerothCompendium:QuestDetail")
                 end
             end
+
+            AddSplitObjectives(node.id)
 
             local reqItemID = AzerothCompendium:GetQuestRequiredItem(node.id)
             if reqItemID then

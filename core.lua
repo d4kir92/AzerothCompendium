@@ -1711,7 +1711,116 @@ AzerothCompendium.QUESTREQUIREDITEMS = AzerothCompendium.QUESTREQUIREDITEMS or {
 AzerothCompendium.QUESTNOTES = {
     [959] = "LID_QUESTOUTSIDESOLO",
     [2418] = "LID_QUESTLOWDROPNOTWORTH",
+    [7067] = "LID_PARIAHSUMMARY",
 }
+
+AzerothCompendium.QUESTSPLITOBJECTIVES = {
+    [7067] = {
+        outsideItems = {
+            {id = 17757, npc = "The Nameless Prophet", hintKey = "LID_PARIAHNAMELESS"},
+            {id = 17761, npc = "Spirit of Kolk", hintKey = "LID_PARIAHKOLK"},
+            {id = 17762, npc = "Spirit of Gelk", hintKey = "LID_PARIAHGELK"},
+            {id = 17763, npc = "Spirit of Magra", hintKey = "LID_PARIAHMAGRA"},
+        },
+        insideItems = {
+            {id = 17764, npc = "Spirit of Maraudos", hintKey = "LID_PARIAHMARAUDOS"},
+            {id = 17765, npc = "Spirit of Veng", hintKey = "LID_PARIAHVENG"},
+        },
+        doneItems = {17758},
+        outsideNote = "LID_PARIAHOUTSIDE",
+        insideNote = "LID_PARIAHINSIDE",
+        summaryNote = "LID_PARIAHSUMMARY",
+    },
+}
+
+function AzerothCompendium:GetQuestSplitObjectives(questID)
+    return AzerothCompendium.QUESTSPLITOBJECTIVES and AzerothCompendium.QUESTSPLITOBJECTIVES[questID] or nil
+end
+
+function AzerothCompendium:GetQuestSplitProgress(questID, part)
+    local split = AzerothCompendium:GetQuestSplitObjectives(questID)
+    if split == nil then return 0, 0, false, nil end
+    local items = part == "inside" and split.insideItems or split.outsideItems
+    local total = items and #items or 0
+    if total == 0 then return 0, 0, false, items end
+    local allDone = AzerothCompendium:IsQuestCompleted(questID) or AzerothCompendium:IsQuestReadyForTurnIn(questID)
+    if not allDone then
+        for _, itemID in ipairs(split.doneItems or {}) do
+            if AzerothCompendium:HasAttunementKey(itemID) then
+                allDone = true
+                break
+            end
+        end
+    end
+
+    if allDone then return total, total, true, items, true end
+    local owned = 0
+    for _, entry in ipairs(items) do
+        if AzerothCompendium:HasAttunementKey(entry.id) then owned = owned + 1 end
+    end
+
+    return owned, total, owned >= total, items, false
+end
+
+function AzerothCompendium:IsQuestSplitPartDone(questID, part)
+    local _, total, done = AzerothCompendium:GetQuestSplitProgress(questID, part)
+
+    return total > 0 and done
+end
+
+function AzerothCompendium:GetQuestSplitNote(questID, part)
+    local split = AzerothCompendium:GetQuestSplitObjectives(questID)
+    if split == nil then return nil end
+    local key = part == "outside" and split.outsideNote or part == "inside" and split.insideNote or split.summaryNote
+    if key == nil then return nil end
+    local text = AzerothCompendium:Trans(key)
+    if part == "outside" or part == "inside" then
+        local owned, total = AzerothCompendium:GetQuestSplitProgress(questID, part)
+        if total > 0 and (AzerothCompendium:IsQuestActive(questID) or owned > 0) then
+            return format("%s (%d/%d)", text, owned, total)
+        end
+    end
+
+    return text
+end
+
+function AzerothCompendium:AddQuestSplitTooltipLines(questID)
+    local split = AzerothCompendium:GetQuestSplitObjectives(questID)
+    if split == nil then return end
+    local allDone = AzerothCompendium:IsQuestCompleted(questID) or AzerothCompendium:IsQuestReadyForTurnIn(questID)
+    if not allDone then
+        for _, itemID in ipairs(split.doneItems or {}) do
+            if AzerothCompendium:HasAttunementKey(itemID) then
+                allDone = true
+                break
+            end
+        end
+    end
+
+    for _, partInfo in ipairs({
+        {"outside", "LID_QUESTSECTION2"},
+        {"inside", "LID_QUESTSECTION3"},
+    }) do
+        local owned, total, done, items = AzerothCompendium:GetQuestSplitProgress(questID, partInfo[1])
+        if total > 0 then
+            local header = format("%s (%d/%d)", AzerothCompendium:Trans(partInfo[2]), owned, total)
+            GameTooltip:AddLine(header, done and 0.25 or 1, done and 1 or 0.82, done and 0.25 or 0)
+            for _, entry in ipairs(items) do
+                local hasItem = allDone or AzerothCompendium:HasAttunementKey(entry.id)
+                local name = AzerothCompendium:GetItemDisplay(entry.id)
+                if name == nil and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(entry.id) end
+                local icon = hasItem and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady"
+                local left = format("|T%s:12:12:0:0|t %s", icon, name or ("#" .. entry.id))
+                local right = entry.hintKey and AzerothCompendium:Trans(entry.hintKey) or entry.npc or ""
+                if hasItem then
+                    GameTooltip:AddDoubleLine(left, right, 0.25, 1, 0.25, 0.55, 0.85, 0.55)
+                else
+                    GameTooltip:AddDoubleLine(left, right, 0.92, 0.92, 0.92, 0.72, 0.72, 0.72)
+                end
+            end
+        end
+    end
+end
 
 function AzerothCompendium:GetQuestNote(questID)
     local key = AzerothCompendium.QUESTNOTES and AzerothCompendium.QUESTNOTES[questID]
@@ -3045,10 +3154,12 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     end
 
     local instanceAncestors = {}
+    local splitObjectives = AzerothCompendium.QUESTSPLITOBJECTIVES or {}
     local phaseKeys = {"accept", "objective", "turnin"}
     local function GetPhaseGroups(node)
         local id = node.id
-        local doInside = inside[id]
+        local split = splitObjectives[id]
+        local doInside = split ~= nil or inside[id]
         if doInside == nil then doInside = not HasInstanceAncestor(node, instanceAncestors, {}) end
         local endInside = doInside
         if enders[id] then endInside = enders[id][7] ~= nil end
@@ -3064,6 +3175,13 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
             end
 
             group[phaseKeys[index]] = true
+        end
+
+        if split ~= nil then
+            for _, group in ipairs(groups) do
+                if group.section == 2 and group.accept then group.outsideObjective = true end
+                if group.section == 3 and group.objective then group.splitInside = true end
+            end
         end
 
         if not seenInside and HasInstanceAncestor(node, instanceAncestors, {}) then groups[1].section = 4 end
@@ -4713,7 +4831,19 @@ function AzerothCompendium:PreloadItems()
         end
     end
 
-    local sources = {{AzerothCompendium.INSTANCES or {}, ScanInstance}, {AzerothCompendium.VENDORS or {}, ScanInstance}, {AzerothCompendium.QUESTSTARTITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.QUESTREQUIREDITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.ATTUNEMENTS or {}, ScanAttunement, true}, {AzerothCompendium.WORLDQUESTITEMS or {}, ScanWorldQuest}, {AzerothCompendium.QUESTREWARDS or {}, ScanRewards, true}}
+    local function ScanSplitObjectives(entry)
+        for _, list in ipairs({entry.outsideItems, entry.insideItems}) do
+            for _, item in ipairs(list or {}) do
+                Enqueue(item.id)
+            end
+        end
+
+        for _, itemID in ipairs(entry.doneItems or {}) do
+            Enqueue(itemID)
+        end
+    end
+
+    local sources = {{AzerothCompendium.INSTANCES or {}, ScanInstance}, {AzerothCompendium.VENDORS or {}, ScanInstance}, {AzerothCompendium.QUESTSTARTITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.QUESTREQUIREDITEMS or {}, function(entry) Enqueue(entry[1]) end, true}, {AzerothCompendium.QUESTSPLITOBJECTIVES or {}, ScanSplitObjectives, true}, {AzerothCompendium.ATTUNEMENTS or {}, ScanAttunement, true}, {AzerothCompendium.WORLDQUESTITEMS or {}, ScanWorldQuest}, {AzerothCompendium.QUESTREWARDS or {}, ScanRewards, true}}
     local sourceIndex, cursor, index = 1, nil, 1
     local function Scan(budget)
         local deadline = debugprofilestop() + budget
