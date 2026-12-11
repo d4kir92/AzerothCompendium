@@ -258,6 +258,15 @@ function WorldMap.GetPins(level)
                     if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
                     tinsert(rows, row)
                 end
+            elseif kind == "marker" and entry[4] ~= nil and entry[4] ~= "" then
+                local row = {"marker", entry[2], entry[3], entry[4]}
+                if entry.label ~= nil and entry.label ~= "" then row.label = entry.label end
+                if entry.tip ~= nil and entry.tip ~= "" then row.tip = entry.tip end
+                if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
+                local qid = type(entry.quest) == "number" and entry.quest or (type(entry.quest) == "table" and entry.quest[1] or nil)
+                if entry.quest ~= nil then row.quest = entry.quest end
+                if type(qid) == "number" and qid > 0 then row.questName = AzerothCompendium:GetQuestNameByID(qid) end
+                tinsert(rows, row)
             elseif kind == "entrance" then
                 tinsert(rows, {"entrance", entry[2], entry[3], inst ~= nil and inst.type == "raid" and "raid" or nil})
             end
@@ -354,6 +363,11 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["isGroupPosEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEGROUPPOS") end,
     ["isQuestPinVisible"] = function(row) return AzerothCompendium.MapPins.IsQuestPinVisible(row) end,
     ["isItemPinVisible"] = function(row) return AzerothCompendium.MapPins.IsItemPinVisible(row) end,
+    ["isMarkerPinVisible"] = function(row) return AzerothCompendium.MapPins.IsMarkerPinVisible(row) end,
+    ["getQuestName"] = function(row)
+        local qid = row[1] == "marker" and (type(row.quest) == "number" and row.quest or type(row.quest) == "table" and row.quest[1]) or row[4]
+        return type(qid) == "number" and qid > 0 and AzerothCompendium:GetQuestNameByID(qid) or row.questName or row[5] or ""
+    end,
     ["isBossKilled"] = function(row) return AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(row[4]) end,
     ["getQuestKindText"] = function(row) return AzerothCompendium:Trans(row[1] == "queststart" and "LID_MAPPINQUESTSTART" or "LID_MAPPINQUESTEND") end,
     ["setPinEnabled"] = function(kind, enabled) AzerothCompendium:SetSharedOption("INSTANCEPINS_" .. strupper(kind), enabled) end,

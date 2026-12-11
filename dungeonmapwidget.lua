@@ -427,6 +427,21 @@ function MapWidget:OnPinEnter(pin)
         GameTooltip:SetText(row[5] or "")
         GameTooltip:AddLine(AzerothCompendium:Trans(row[1] == "queststart" and "LID_MAPPINQUESTSTART" or "LID_MAPPINQUESTEND"), 1, 0.82, 0)
         if row.hint ~= nil and row.hint ~= "" then GameTooltip:AddLine(row.hint, 0.6, 0.9, 1, true) end
+    elseif row[1] == "marker" then
+        if row.label ~= nil and row.label ~= "" then
+            GameTooltip:SetText(row.label)
+            if row.tip ~= nil and row.tip ~= "" then GameTooltip:AddLine(row.tip, 1, 1, 1, true) end
+        elseif row.tip ~= nil and row.tip ~= "" then
+            GameTooltip:SetText(row.tip)
+        else
+            GameTooltip:SetText(" ")
+        end
+        if row.quest ~= nil then
+            local qid = type(row.quest) == "number" and row.quest or (type(row.quest) == "table" and row.quest[1] or nil)
+            local questName = type(qid) == "number" and qid > 0 and AzerothCompendium:GetQuestNameByID(qid) or row.questName
+            if questName ~= nil and questName ~= "" then GameTooltip:AddLine(questName, 1, 0.82, 0, true) end
+        end
+        if row.hint ~= nil and row.hint ~= "" then GameTooltip:AddLine(row.hint, 0.6, 0.9, 1, true) end
     elseif row[1] == "level" then
         local target = self.levels and self.levels[pin.level]
         local wm = AzerothCompendium.WorldMap
@@ -493,6 +508,7 @@ function MapWidget:RefreshPins()
             ["isEnabled"] = function(kind) return AzerothCompendium.MapPins ~= nil and AzerothCompendium.MapPins.IsEnabled(kind) end,
             ["isQuestVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsQuestPinVisible(row) end,
             ["isItemVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsItemPinVisible(row) end,
+            ["isMarkerVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsMarkerPinVisible(row) end,
             ["isBossKilled"] = function(row) return AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(row[4]) end,
             ["getBossScale"] = function() return MapWidget:GetBossPinScale() end,
         })

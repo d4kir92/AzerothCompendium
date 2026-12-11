@@ -3090,6 +3090,7 @@ function MapPins.Style(pin)
     pin.icon:SetTexCoord(0, 1, 0, 1)
     pin.highlight:SetTexCoord(0, 1, 0, 1)
     if MapPins.extraKinds[pin.kind] then
+        pin.portraitModel = nil
         MapPins.ApplyExtraIcon(pin)
         return
     end
@@ -3157,12 +3158,13 @@ function MapPins.Style(pin)
 end
 
 MapPins.extraKinds = {queststart = true, questend = true, marker = true}
-MapPins.tier = {boss = 2, item = 3, queststart = 4, questend = 4}
+MapPins.tier = {boss = 2, item = 3, marker = 3, queststart = 4, questend = 4}
 MapPins.questIcons = {
     queststart = {{"QuestNormal", "Quest-Available"}, "Interface\\GossipFrame\\AvailableQuestIcon"},
     questend = {{"QuestTurnin", "Quest-Complete"}, "Interface\\GossipFrame\\ActiveQuestIcon"},
 }
 MapPins.markerIcons = {
+    {"Stone tablet", "Interface\\Icons\\INV_Misc_StoneTablet_04"},
     {"Serpent", "Interface\\Icons\\Ability_Hunter_Pet_WindSerpent"},
     {"Serpent statue", "Interface\\AddOns\\AzerothCompendium\\media\\serpentstatue"},
     {"Idol", "Interface\\Icons\\INV_Misc_Idol_02"},
@@ -3177,6 +3179,12 @@ MapPins.markerIcons = {
     {"Exclamation", "Interface\\GossipFrame\\AvailableQuestIcon"},
 }
 
+function MapPins.IsSquareIcon(icon)
+    if type(icon) == "number" then return true end
+    if type(icon) ~= "string" then return false end
+    return strfind(strlower(icon), "^interface\\icons\\") ~= nil
+end
+
 function MapPins.SetIcon(texture, icon)
     if type(icon) == "string" and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(icon) then
         texture:SetAtlas(icon)
@@ -3187,17 +3195,33 @@ end
 
 function MapPins.ApplyExtraIcon(pin)
     local icon = pin.entry[4]
-    if pin.kind ~= "marker" then
-        local def = MapPins.questIcons[pin.kind]
-        icon = ResolveIcon(def[1], def[2])[1]
+    if pin.kind == "marker" and MapPins.IsSquareIcon(icon) then
+        pin.icon:Hide()
+        pin.portrait:Show()
+        pin.portrait:SetTexture(icon or 134400)
+        pcall(pin.portrait.SetTexCoord, pin.portrait, 0.07, 0.93, 0.07, 0.93)
+        if pin.entry.quest ~= nil then
+            pin.rankBorder:SetVertexColor(1, 0.82, 0.2, 1)
+        else
+            pin.rankBorder:SetVertexColor(1, 1, 1, 1)
+        end
+        pin.rankBorder:Show()
+        pin.highlight:SetTexture(nil)
+    else
+        if pin.kind ~= "marker" then
+            local def = MapPins.questIcons[pin.kind]
+            icon = ResolveIcon(def[1], def[2])[1]
+        end
+        pin.portrait:Hide()
+        pin.icon:Show()
+        pin.icon:ClearAllPoints()
+        pin.icon:SetAllPoints(pin)
+        pin.highlight:ClearAllPoints()
+        pin.highlight:SetAllPoints(pin)
+        MapPins.SetIcon(pin.icon, icon)
+        MapPins.SetIcon(pin.highlight, icon)
     end
 
-    pin.icon:ClearAllPoints()
-    pin.icon:SetAllPoints(pin)
-    pin.highlight:ClearAllPoints()
-    pin.highlight:SetAllPoints(pin)
-    MapPins.SetIcon(pin.icon, icon)
-    MapPins.SetIcon(pin.highlight, icon)
     local label = pin.kind == "marker" and pin.entry.label or nil
     pin.label:SetText(label or "")
     pin.label:SetShown(label ~= nil and label ~= "")
@@ -3227,11 +3251,50 @@ function MapPins.IsItemPinVisible(entry)
     return true
 end
 
+function MapPins.IsMarkerPinVisible(entry)
+    if MapPins.debug then return true end
+    local quest = entry ~= nil and entry.quest or nil
+    if quest == nil then return true end
+    local function CheckQuest(questID)
+        if type(questID) ~= "number" or questID <= 0 then return false end
+        local data = AzerothCompendium:GetQuestDataByID(questID)
+        if data ~= nil and not AzerothCompendium:IsQuestSideVisible(data[3]) then return false end
+        if AzerothCompendium:IsQuestCompleted(questID) then return false end
+        return AzerothCompendium:IsQuestActive(questID) and not AzerothCompendium:IsQuestReadyForTurnIn(questID)
+    end
+
+    if type(quest) == "number" then return quest <= 0 or CheckQuest(quest) end
+    if type(quest) == "table" then
+        if #quest == 0 then return true end
+        for _, questID in ipairs(quest) do
+            if CheckQuest(questID) then return true end
+        end
+
+        return false
+    end
+
+    return true
+end
+
 function MapPins.ShowExtraTooltip(pin)
     local entry = pin.entry
     if entry[1] == "marker" then
-        GameTooltip:SetText(entry.label ~= nil and entry.label ~= "" and entry.label or " ")
-        if entry.tip ~= nil and entry.tip ~= "" then GameTooltip:AddLine(entry.tip, 1, 1, 1, true) end
+        if entry.label ~= nil and entry.label ~= "" then
+            GameTooltip:SetText(entry.label)
+            if entry.tip ~= nil and entry.tip ~= "" then GameTooltip:AddLine(entry.tip, 1, 1, 1, true) end
+        elseif entry.tip ~= nil and entry.tip ~= "" then
+            GameTooltip:SetText(entry.tip)
+        else
+            GameTooltip:SetText(" ")
+        end
+        if entry.quest ~= nil then
+            local qid = type(entry.quest) == "number" and entry.quest or (type(entry.quest) == "table" and entry.quest[1] or nil)
+            if type(qid) == "number" and qid > 0 then
+                GameTooltip:AddLine(AzerothCompendium:GetQuestNameByID(qid), 1, 0.82, 0, true)
+                if C_QuestLog and C_QuestLog.RequestLoadQuestByID then pcall(C_QuestLog.RequestLoadQuestByID, qid) end
+            end
+        end
+        if entry.hint ~= nil and entry.hint ~= "" then GameTooltip:AddLine(entry.hint, 0.6, 0.9, 1, true) end
         return
     end
 
@@ -3601,9 +3664,10 @@ function MapPins.Update(view)
             level = MapPins.FindLevel(maps, entry[4])
         end
 
-        local extra = kind == "marker" or (kind == "queststart" or kind == "questend") and MapPins.IsQuestPinVisible(entry)
+        local extra = kind == "marker" and MapPins.IsMarkerPinVisible(entry) or (kind == "queststart" or kind == "questend") and MapPins.IsQuestPinVisible(entry)
         local itemVisible = kind == "item" and type(entry[4]) == "number" and MapPins.IsItemPinVisible(entry)
-        if MapPins.IsEnabled(kind) and not MapPins.IsHidden(entry) and (kind == "entrance" or extra or itemVisible or boss ~= nil or level ~= nil) then
+        local toggleKind = kind == "marker" and entry.quest ~= nil and "quest" or kind
+        if MapPins.IsEnabled(toggleKind) and not MapPins.IsHidden(entry) and (kind == "entrance" or extra or itemVisible or boss ~= nil or level ~= nil) then
             count = count + 1
             local pin = MapPins.pool[count]
             if pin == nil then
@@ -10179,9 +10243,11 @@ function MapPins.Insert(save)
     entry.path = MapPins.ClonePath(save.path)
     entry.loop = save.loop == true or nil
     entry.speed = tonumber(save.speed)
+    entry.quest = tonumber(save.quest)
     entry.origPath = MapPins.ClonePath(save.path)
     entry.origLoop = save.loop == true
     entry.origSpeed = tonumber(save.speed)
+    entry.origQuest = tonumber(save.quest)
     MapPins.CopyTexts(save, entry)
     entry.origText = {}
     MapPins.CopyTexts(save, entry.origText)
@@ -10207,6 +10273,7 @@ function MapPins.Init()
             entry.origPath = MapPins.ClonePath(entry.path)
             entry.origLoop = entry.loop == true
             entry.origSpeed = tonumber(entry.speed)
+            entry.origQuest = tonumber(entry.quest)
             entry.origText = {}
             MapPins.CopyTexts(entry, entry.origText)
             entry.parked = MapPins.IsParked(entry[2], entry[3])
@@ -10219,10 +10286,10 @@ function MapPins.Init()
         tinsert(fileEntries, entry)
     end
 
-    local function InFile(kind, art, x, y, arg, up, texts, path, loop, speed)
+    local function InFile(kind, art, x, y, arg, up, texts, path, loop, speed, quest)
         for _, entry in ipairs(fileEntries) do
             local orig = entry.orig
-            if entry[1] == kind and orig[1] == art and orig[4] == arg and orig[5] == (up == true) and abs(orig[2] - x) <= 0.0005 and abs(orig[3] - y) <= 0.0005 and MapPins.SameTexts(entry.origText, texts or entry.origText) and MapPins.SamePath(entry.origPath, path) and (entry.origLoop == true) == (loop == true) and entry.origSpeed == speed then return true end
+            if entry[1] == kind and orig[1] == art and orig[4] == arg and orig[5] == (up == true) and abs(orig[2] - x) <= 0.0005 and abs(orig[3] - y) <= 0.0005 and MapPins.SameTexts(entry.origText, texts or entry.origText) and MapPins.SamePath(entry.origPath, path) and (entry.origLoop == true) == (loop == true) and entry.origSpeed == speed and entry.origQuest == quest then return true end
         end
 
         return false
@@ -10240,7 +10307,8 @@ function MapPins.Init()
             local editPath = edit.path == false and nil or (type(edit.path) == "table" and edit.path or entry.origPath)
             local editLoop = edit.path == false and false or (edit.path ~= nil and edit.loop == true or entry.origLoop)
             local editSpeed = edit.path == false and nil or (edit.path ~= nil and tonumber(edit.speed) or entry.origSpeed)
-            local applied = not edit.del and tonumber(edit[1]) and InFile(entry[1], edit[1], edit[2], edit[3], edit.arg == nil and entry[4] or edit.arg, edit.up, edit.text or entry.origText, editPath, editLoop, editSpeed)
+            local editQuest = edit.quest == false and nil or (edit.quest ~= nil and tonumber(edit.quest) or entry.origQuest)
+            local applied = not edit.del and tonumber(edit[1]) and InFile(entry[1], edit[1], edit[2], edit[3], edit.arg == nil and entry[4] or edit.arg, edit.up, edit.text or entry.origText, editPath, editLoop, editSpeed, editQuest)
             if stale or applied then
                 ACOTAB["MAPPINEDITS"][entry.key] = nil
                 edit = nil
@@ -10251,6 +10319,11 @@ function MapPins.Init()
             if edit.arg ~= nil then entry[4] = edit.arg end
             if edit.up ~= nil then entry[5] = edit.up == true or nil end
             if type(edit.text) == "table" then MapPins.CopyTexts(edit.text, entry) end
+            if edit.quest == false then
+                entry.quest = nil
+            elseif edit.quest ~= nil then
+                entry.quest = tonumber(edit.quest)
+            end
             if edit.path == false then
                 entry.path = nil
                 entry.loop = nil
@@ -10280,7 +10353,7 @@ function MapPins.Init()
 
     for index = #ACOTAB["MAPPINADDS"], 1, -1 do
         local save = ACOTAB["MAPPINADDS"][index]
-        if type(save) ~= "table" or type(save.kind) ~= "string" or not tonumber(save.art) or not tonumber(save.x) or not tonumber(save.y) or InFile(save.kind, save.art, save.x, save.y, save.arg, save.up, save, save.path, save.loop, tonumber(save.speed)) then tremove(ACOTAB["MAPPINADDS"], index) end
+        if type(save) ~= "table" or type(save.kind) ~= "string" or not tonumber(save.art) or not tonumber(save.x) or not tonumber(save.y) or InFile(save.kind, save.art, save.x, save.y, save.arg, save.up, save, save.path, save.loop, tonumber(save.speed), tonumber(save.quest)) then tremove(ACOTAB["MAPPINADDS"], index) end
     end
 
     for _, save in ipairs(ACOTAB["MAPPINADDS"]) do
@@ -10292,6 +10365,7 @@ function MapPins.IsChanged(entry)
     if entry.added or entry.deleted then return true end
     if entry[4] ~= entry.orig[4] or (entry[5] == true) ~= entry.orig[5] then return true end
     if not MapPins.SameTexts(entry, entry.origText or {}) then return true end
+    if tonumber(entry.quest) ~= entry.origQuest then return true end
     if not MapPins.SamePath(entry.path, entry.origPath) or (entry.loop == true) ~= (entry.origLoop == true) or tonumber(entry.speed) ~= entry.origSpeed then return true end
     return entry.art ~= entry.orig[1] or abs(entry[2] - entry.orig[2]) > 0.0005 or abs(entry[3] - entry.orig[3]) > 0.0005
 end
@@ -10310,6 +10384,7 @@ function MapPins.Edit(entry, art, x, y)
         entry.save.path = MapPins.ClonePath(entry.path)
         entry.save.loop = entry.loop == true or nil
         entry.save.speed = tonumber(entry.speed)
+        entry.save.quest = tonumber(entry.quest)
         MapPins.CopyTexts(entry, entry.save)
     elseif MapPins.IsChanged(entry) then
         local text = {}
@@ -10319,6 +10394,10 @@ function MapPins.Edit(entry, art, x, y)
         if pathChanged then
             savedPath = (type(entry.path) == "table" and #entry.path > 0) and MapPins.ClonePath(entry.path) or false
         end
+        local savedQuest = nil
+        if tonumber(entry.quest) ~= entry.origQuest then
+            savedQuest = tonumber(entry.quest) or false
+        end
         ACOTAB["MAPPINEDITS"][entry.key] = {
             art,
             x,
@@ -10327,6 +10406,7 @@ function MapPins.Edit(entry, art, x, y)
             up = entry[5] == true,
             del = entry.deleted == true,
             text = text,
+            quest = savedQuest,
             path = savedPath,
             loop = savedPath and (entry.loop == true) or nil,
             speed = savedPath and tonumber(entry.speed) or nil,
@@ -10347,6 +10427,7 @@ function MapPins.Reset(entry)
     entry.path = MapPins.ClonePath(entry.origPath)
     entry.loop = entry.origLoop == true or nil
     entry.speed = entry.origSpeed
+    entry.quest = entry.origQuest
     MapPins.patrolPoint = nil
     MapPins.patrolMode = false
     MapPins.CopyTexts(entry.origText or {}, entry)
@@ -10531,13 +10612,15 @@ function MapPins.FormatEntry(entry)
         local value = (entry.deleted and entry.origText or entry)[key]
         if value ~= nil then text = text .. format(", %s = %q", key, value) end
     end
+    local questVal = entry.deleted and entry.origQuest or tonumber(entry.quest)
+    if questVal ~= nil and questVal > 0 then text = text .. format(", quest = %d", questVal) end
     local patrolSrc = entry.deleted and entry.origPath or entry.path
     local patrolLoop = entry.deleted and entry.origLoop or entry.loop
     local patrolSpeed = entry.deleted and entry.origSpeed or entry.speed
     local patrolStr = MapPins.FormatPatrol(patrolSrc, patrolLoop, patrolSpeed)
     if patrolStr ~= nil then text = text .. ", " .. patrolStr end
     text = text .. "},"
-    local name = entry[1] == "boss" and MapPins.GetNpcName(src[4]) or entry[1] == "item" and MapPins.GetItemName(src[4]) or (entry[1] == "queststart" or entry[1] == "questend") and type(src[4]) == "number" and AzerothCompendium:GetQuestNameByID(src[4]) or nil
+    local name = entry[1] == "boss" and MapPins.GetNpcName(src[4]) or entry[1] == "item" and MapPins.GetItemName(src[4]) or (entry[1] == "queststart" or entry[1] == "questend") and type(src[4]) == "number" and AzerothCompendium:GetQuestNameByID(src[4]) or entry[1] == "marker" and questVal ~= nil and questVal > 0 and AzerothCompendium:GetQuestNameByID(questVal) or nil
     if name then text = text .. " -- " .. name end
     if entry.deleted then return text .. " (delete)" end
     if entry.added then return text .. " (add)" end
@@ -10742,6 +10825,11 @@ function MapPins.CreateDebugUI()
         icon = MapPins.CreateTextInput(editor, "Icon", -224, function(entry, value) MapPins.SetArg(entry, tonumber(value) or value) end),
         label = MapPins.CreateTextInput(editor, "Text", -248, function(entry, value) MapPins.SetText(entry, "label", value) end),
         tip = MapPins.CreateTextInput(editor, "Tooltip", -272, function(entry, value) MapPins.SetText(entry, "tip", value) end),
+        quest = MapPins.CreateTextInput(editor, "Quest", -296, function(entry, value)
+            local qid = tonumber(value)
+            entry.quest = qid ~= nil and qid > 0 and floor(qid) or nil
+            MapPins.Edit(entry, entry.art, entry[2], entry[3])
+        end),
         hint = MapPins.CreateTextInput(editor, "Hint", -224, function(entry, value) MapPins.SetText(entry, "hint", value) end),
         itemId = MapPins.CreateTextInput(editor, "Item ID", -224, function(entry, value) MapPins.SetArg(entry, value) end),
     }
@@ -10903,6 +10991,7 @@ function MapPins.CreateDebugUI()
                 entry.path = MapPins.ClonePath(entry.origPath)
                 entry.loop = entry.origLoop == true or nil
                 entry.speed = entry.origSpeed
+                entry.quest = entry.origQuest
                 MapPins.CopyTexts(entry.origText or {}, entry)
                 entry.deleted = nil
                 MapPins.Place(entry, entry.orig[1], entry.orig[2], entry.orig[3])
@@ -11030,7 +11119,7 @@ function MapPins.DebugRefresh()
         patrol.previewBtn:SetEnabled(pts >= 2)
     end
 
-    MapPins.editor:SetHeight((isBoss and 322) or (entry[1] == "marker" and 300) or (isItem and 276) or (isQuest and 252) or (entry[1] == "entrance" and 202) or 226)
+    MapPins.editor:SetHeight((isBoss and 322) or (entry[1] == "marker" and 324) or (isItem and 276) or (isQuest and 252) or (entry[1] == "entrance" and 202) or 226)
     MapPins.editor.up:SetShown(entry[1] == "level")
     MapPins.editor.up:SetText(entry[5] == true and "Up" or "Down")
     MapPins.editor.delete:SetEnabled(not entry.deleted)
