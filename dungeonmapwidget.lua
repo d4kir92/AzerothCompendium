@@ -506,6 +506,7 @@ function MapWidget:RefreshPins()
             ["onMouseUp"] = function(pin, button) self:OnPinMouseUp(pin, button) end,
             ["getLevel"] = function(row) return self:FindLevelIndex(row[4]) end,
             ["isEnabled"] = function(kind) return AzerothCompendium.MapPins ~= nil and AzerothCompendium.MapPins.IsEnabled(kind) end,
+            ["isPatrolEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL") end,
             ["isQuestVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsQuestPinVisible(row) end,
             ["isItemVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsItemPinVisible(row) end,
             ["isMarkerVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsMarkerPinVisible(row) end,
@@ -1081,6 +1082,13 @@ function MapWidget:ToggleSettingsPopover()
                     ["max"] = 200,
                     ["get"] = function() return MapWidget:GetPinSize("boss") * 100 end,
                     ["set"] = function(value) MapWidget:SetBossPinSize(value / 100) end,
+                },
+                {
+                    ["type"] = "checkbox",
+                    ["label"] = "LID_ANIMATEPATROLBOSSES",
+                    ["tooltip"] = "LID_ANIMATEPATROLBOSSESDESC",
+                    ["get"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL") end,
+                    ["set"] = function(value) AzerothCompendium:SetSharedOption("INSTANCEPINS_PATROL", value) end,
                 },
             }
         )

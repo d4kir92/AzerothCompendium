@@ -56,6 +56,7 @@ local WorldMap = {
         ["MEETINGSTONEWORLDMAPPINS"] = "MEETINGSTONEWORLDMAPPINS",
         ["MEETINGSTONEMINIMAPPINS"] = "MEETINGSTONEMINIMAPPINS",
         ["INSTANCEPINS_BOSS"] = "MAPPINS_BOSS",
+        ["INSTANCEPINS_PATROL"] = "INSTANCEPINS_PATROL",
         ["INSTANCEPINS_ITEM"] = "MAPPINS_ITEM",
         ["INSTANCEPINS_QUEST"] = "MAPPINS_QUEST",
         ["INSTANCEPINS_ENTRANCE"] = "MAPPINS_ENTRANCE",
@@ -130,7 +131,7 @@ function AzerothCompendium:SetSharedOption(key, value)
 end
 
 AzerothCompendium:RegisterSharedSettings({
-    ["keys"] = {"DUNGEONWORLDMAPPINS", "MEETINGSTONEWORLDMAPPINS", "DUNGEONMINIMAPPINS", "MEETINGSTONEMINIMAPPINS", "INSTANCEPINS_BOSS", "INSTANCEPINS_ITEM", "INSTANCEPINS_QUEST", "INSTANCEPINS_ENTRANCE", "INSTANCEPINS_LEVEL", "INSTANCEPLAYERPOS", "INSTANCEGROUPPOS", "LIBRARYBOOKWORLDMAPPINS", "BOSSDRAGONS", "BOSSRAREDRAGONS", "RAREALERT_DUNGEON", "RAREALERT_WORLD"},
+    ["keys"] = {"DUNGEONWORLDMAPPINS", "MEETINGSTONEWORLDMAPPINS", "DUNGEONMINIMAPPINS", "MEETINGSTONEMINIMAPPINS", "INSTANCEPINS_BOSS", "INSTANCEPINS_PATROL", "INSTANCEPINS_ITEM", "INSTANCEPINS_QUEST", "INSTANCEPINS_ENTRANCE", "INSTANCEPINS_LEVEL", "INSTANCEPLAYERPOS", "INSTANCEGROUPPOS", "LIBRARYBOOKWORLDMAPPINS", "BOSSDRAGONS", "BOSSRAREDRAGONS", "RAREALERT_DUNGEON", "RAREALERT_WORLD"},
     ["rawKeys"] = {"DESIGN"},
     ["getDB"] = function() return ACOTAB end,
     ["get"] = function(key) return AzerothCompendium:GetSharedOption(key) end,
@@ -361,6 +362,7 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["setBossScale"] = function(value) AzerothCompendium:SetConfig("MAPPINS_BOSSSCALE", value) end,
     ["getBossScaleText"] = function(percent) return format(AzerothCompendium:Trans("LID_BOSSPINSCALE"), percent) end,
     ["isPinEnabled"] = function(kind) return AzerothCompendium.MapPins.IsEnabled(kind) end,
+    ["isPatrolEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL") end,
     ["isPlayerPosEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPLAYERPOS") end,
     ["isGroupPosEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEGROUPPOS") end,
     ["isQuestPinVisible"] = function(row) return AzerothCompendium.MapPins.IsQuestPinVisible(row) end,
@@ -373,9 +375,13 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["isBossKilled"] = function(row) return AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(row[4]) end,
     ["getQuestKindText"] = function(row) return AzerothCompendium:Trans(row[1] == "queststart" and "LID_MAPPINQUESTSTART" or "LID_MAPPINQUESTEND") end,
     ["setPinEnabled"] = function(kind, enabled) AzerothCompendium:SetSharedOption("INSTANCEPINS_" .. strupper(kind), enabled) end,
+    ["setPatrolEnabled"] = function(enabled) AzerothCompendium:SetSharedOption("INSTANCEPINS_PATROL", enabled) end,
     ["getToggleText"] = function(kind, enabled)
         local def = WorldMap.GetPinType(kind)
         return def ~= nil and AzerothCompendium:Trans((enabled and "LID_HIDE" or "LID_SHOW") .. def[3]) or ""
+    end,
+    ["getPatrolToggleText"] = function(enabled)
+        return AzerothCompendium:Trans(enabled and "LID_PAUSEPATROLBOSSES" or "LID_PLAYPATROLBOSSES")
     end,
 })
 

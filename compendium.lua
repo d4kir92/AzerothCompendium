@@ -3788,6 +3788,7 @@ function MapPins.Layout(view)
     wipe(MapPins.patrolPins)
     wipe(MapPins.patrolItems)
     local now = GetTime()
+    local patrolEnabled = AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL")
     for _, pin in ipairs(MapPins.pool) do
         if pin:IsShown() then
             local entry = pin.entry
@@ -3795,7 +3796,7 @@ function MapPins.Layout(view)
             local hasPath = isBoss and type(entry.path) == "table" and #entry.path >= 2
             local isSel = MapPins.debug and MapPins.selected ~= nil and MapPins.selected == entry
             local killed = isBoss and AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(entry[4]) == true
-            local animate = hasPath and not killed and not (isSel and not MapPins.patrolPreview) and AzerothCompendium.EvalInstancePatrol ~= nil
+            local animate = hasPath and not killed and ((isSel and MapPins.patrolPreview) or (not isSel and patrolEnabled)) and AzerothCompendium.EvalInstancePatrol ~= nil
             local px, py = pin.x, pin.y
             if animate then
                 local ex, ey = AzerothCompendium:EvalInstancePatrol(entry.path, entry.loop, entry.speed, now)
@@ -4004,6 +4005,36 @@ function MapPins.UpdateToggle(view)
     end
 
     local last = view.pinToggles[#MapPins.types]
+    if last and AzerothCompendium.CreateInstancePatrolToggle ~= nil then
+        local patrolToggle = view.patrolToggle
+        if patrolToggle == nil then
+            local function ShowPatrolTooltip(sel)
+                local enabled = AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL")
+                GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+                GameTooltip:SetText(AzerothCompendium:Trans(enabled and "LID_PAUSEPATROLBOSSES" or "LID_PLAYPATROLBOSSES"))
+                GameTooltip:Show()
+            end
+
+            patrolToggle = AzerothCompendium:CreateInstancePatrolToggle(view, {
+                ["size"] = 20,
+                ["onEnter"] = ShowPatrolTooltip,
+                ["onLeave"] = function() AzerothCompendium:HideGameTooltip() end,
+                ["onClick"] = function(sel)
+                    AzerothCompendium:SetSharedOption("INSTANCEPINS_PATROL", not AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL"))
+                    if GameTooltip:IsOwned(sel) then ShowPatrolTooltip(sel) end
+                end,
+            })
+            view.patrolToggle = patrolToggle
+        end
+
+        local showPatrol = view.info ~= nil and #MapPins.patrolItems > 0
+        patrolToggle:ClearAllPoints()
+        patrolToggle:SetPoint("RIGHT", last, "LEFT", -8, 0)
+        patrolToggle:SetFrameLevel((view.pinTopLevel or view:GetFrameLevel()) + 1)
+        patrolToggle:SetPlaying(AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL"))
+        patrolToggle:SetShown(showPatrol)
+        if showPatrol then last = patrolToggle end
+    end
     if last and view.spoilerToggle == nil then
         view.spoilerToggle = CreateFrame("CheckButton", nil, view, "UICheckButtonTemplate")
         view.spoilerToggle:SetSize(24, 24)
@@ -4135,8 +4166,8 @@ function MapPins.Update(view)
     view.spoilerNotice.text:SetText(AzerothCompendium:Trans("LID_SPOILERFREEMAP", nil, spoilerHidden))
     view.spoilerNotice:SetShown(spoilerHidden > 0 and view.info ~= nil)
     if compendium.mapLevel and compendium.mapLevel:IsShown() then compendium.mapLevel:SetFrameLevel(view.pinTopLevel + 5) end
-    MapPins.UpdateToggle(view)
     MapPins.Layout(view)
+    MapPins.UpdateToggle(view)
     MapPins.DebugRefresh()
 end
 
@@ -6556,7 +6587,12 @@ function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor, ext
         end
     end
 
-    pop:SetSize(220, 14 + #rowDefs * 60)
+    local totalH = 14
+    for i = 1, #rowDefs do
+        totalH = totalH + (rowDefs[i].type == "checkbox" and 30 or 60)
+    end
+
+    pop:SetSize(220, totalH)
     pop:SetFrameStrata("DIALOG")
     pop:SetClampedToScreen(true)
     pop:EnableMouse(true)
@@ -6578,6 +6614,39 @@ function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor, ext
         local row = {
             ["def"] = def,
         }
+
+        if def.type == "checkbox" then
+            local cb = CreateFrame("CheckButton", nil, pop, "UICheckButtonTemplate")
+            cb:SetSize(22, 22)
+            cb:SetPoint("TOPLEFT", pop, "TOPLEFT", 10, -(top + 2))
+            row.label = pop:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            row.label:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+            row.label:SetPoint("RIGHT", pop, "RIGHT", -12, 0)
+            row.label:SetJustifyH("LEFT")
+            row.label:SetWordWrap(true)
+            cb:SetScript("OnClick", function(sel)
+                if pop.updating then return end
+                def.set(sel:GetChecked() == true)
+            end)
+            if def.tooltip ~= nil then
+                cb:SetScript("OnEnter", function(sel)
+                    GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+                    GameTooltip:SetText(AzerothCompendium:Trans(def.label))
+                    GameTooltip:AddLine(AzerothCompendium:Trans(def.tooltip), 1, 1, 1, true)
+                    GameTooltip:Show()
+                end)
+                cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            end
+            row.checkbox = cb
+            row.Refresh = function()
+                pop.updating = true
+                row.label:SetText(AzerothCompendium:Trans(def.label))
+                cb:SetChecked(def.get() == true)
+                pop.updating = nil
+            end
+
+            return row
+        end
 
         local minV, maxV = def.min or 0, def.max or 100
         local wheelStep = def.wheelStep or 5
@@ -6647,13 +6716,19 @@ function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor, ext
         end
 
         row.slider = slider
+        row.Refresh = function()
+            row.label:SetText(AzerothCompendium:Trans(def.label))
+            row.SetPercent(floor(def.get() + 0.5))
+        end
 
         return row
     end
 
     pop.rows = {}
+    local rowTop = 12
     for i = 1, #rowDefs do
-        pop.rows[i] = BuildRow(rowDefs[i], 12 + (i - 1) * 60)
+        pop.rows[i] = BuildRow(rowDefs[i], rowTop)
+        rowTop = rowTop + (rowDefs[i].type == "checkbox" and 30 or 60)
     end
 
     pop.label = pop.rows[1].label
@@ -6687,9 +6762,7 @@ function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor, ext
         end
 
         for i = 1, #pop.rows do
-            local row = pop.rows[i]
-            row.label:SetText(AzerothCompendium:Trans(row.def.label))
-            row.SetPercent(floor(row.def.get() + 0.5))
+            pop.rows[i].Refresh()
         end
 
         pop:ClearAllPoints()
