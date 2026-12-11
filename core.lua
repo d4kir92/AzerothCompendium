@@ -2465,6 +2465,79 @@ function AzerothCompendium:GetInstanceByID(id)
     return nil
 end
 
+function AzerothCompendium:GetVendorByFactionID(factionID)
+    if factionID == nil then return nil end
+    for _, inst in ipairs(AzerothCompendium.VENDORS or {}) do
+        if inst.factionID == factionID then return inst end
+    end
+
+    return nil
+end
+
+function AzerothCompendium:GetStandingLabel(standing)
+    if type(standing) ~= "number" then return "" end
+
+    return _G["FACTION_STANDING_LABEL" .. standing] or tostring(standing)
+end
+
+function AzerothCompendium:GetFactionName(factionID)
+    if factionID == nil then return "" end
+    local rep = AzerothCompendium:GetFactionReputation(factionID)
+    if rep and type(rep.name) == "string" and rep.name ~= "" then return rep.name end
+    local name = AzerothCompendium:ReadReputationByID(factionID)
+    if type(name) == "string" and name ~= "" then return name end
+    local vendor = AzerothCompendium:GetVendorByFactionID(factionID)
+
+    return vendor and vendor.name or ("Faction " .. tostring(factionID))
+end
+
+function AzerothCompendium:HasAttunementStanding(factionID, standing)
+    if factionID == nil or standing == nil then return true, nil end
+    local rep = AzerothCompendium:GetFactionReputation(factionID)
+    if rep == nil or type(rep.standing) ~= "number" then return false, rep end
+
+    return rep.standing >= standing, rep
+end
+
+function AzerothCompendium:GetInstanceFaction(inst)
+    if inst == nil then return nil end
+    if inst.factionID ~= nil then return inst.factionID end
+    local attunement = AzerothCompendium:GetAttunement(inst)
+
+    return attunement and attunement.factionID or nil
+end
+
+function AzerothCompendium:GetBossUnlock(inst, boss)
+    if inst == nil or boss == nil or boss.all or boss.trash then return nil end
+    local attunement = AzerothCompendium:GetAttunement(inst)
+    if attunement == nil then return nil end
+    if attunement.summonsBoss ~= nil then
+        for _, npcID in ipairs(boss.npcs or {}) do
+            if npcID == attunement.summonsBoss then return attunement end
+        end
+    end
+
+    if attunement.unlocksBosses ~= nil then
+        for _, targetID in ipairs(attunement.unlocksBosses) do
+            for _, npcID in ipairs(boss.npcs or {}) do
+                if npcID == targetID then return attunement end
+            end
+        end
+    end
+
+    return nil
+end
+
+function AzerothCompendium:CountAttunementShards(shards)
+    local owned, total = 0, 0
+    for _, itemID in ipairs(shards or {}) do
+        total = total + 1
+        if AzerothCompendium:HasAttunementKey(itemID) then owned = owned + 1 end
+    end
+
+    return owned, total
+end
+
 function AzerothCompendium:GetAttunement(inst)
     if inst == nil or inst.id == nil then return nil end
 
@@ -2483,6 +2556,14 @@ function AzerothCompendium:IsAttunementStepDone(step)
         if AzerothCompendium:HasAttunementKey(itemID) then return true end
     end
 
+    for _, questID in ipairs(step.doneQuests or {}) do
+        if AzerothCompendium:IsQuestCompleted(questID) then return true end
+    end
+
+    if step.item == nil and step.factionID ~= nil and step.standing ~= nil then
+        return AzerothCompendium:HasAttunementStanding(step.factionID, step.standing)
+    end
+
     return false
 end
 
@@ -2492,6 +2573,13 @@ function AzerothCompendium:GetAttunementStepName(step)
         local name = AzerothCompendium:GetItemDisplay(step.item)
         if name == nil and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(step.item) end
         if type(name) == "string" and name ~= "" then return name end
+    end
+
+    if step.factionID ~= nil then
+        local factionName = AzerothCompendium:GetFactionName(step.factionID)
+        if step.standing ~= nil then return format("%s (%s)", factionName, AzerothCompendium:GetStandingLabel(step.standing)) end
+
+        return factionName
     end
 
     if step.titleKey then return AzerothCompendium:Trans(step.titleKey) end
@@ -4611,9 +4699,13 @@ function AzerothCompendium:PreloadItems()
 
     local function ScanAttunement(entry)
         Enqueue(entry.key)
+        Enqueue(entry.repItem)
         for _, step in ipairs(entry.steps or {}) do
             Enqueue(step.item)
             Enqueue(step.provides)
+            for _, shardID in ipairs(step.shards or {}) do
+                Enqueue(shardID)
+            end
         end
     end
 

@@ -51,6 +51,9 @@ local TAB_ICONS = {
     },
     ["model"] = {
         texture = "Interface\\Icons\\INV_Misc_Head_Dragon_01"
+    },
+    ["reputation"] = {
+        texture = "Interface\\Icons\\INV_Shirt_GuildTabard_01"
     }
 }
 
@@ -788,7 +791,7 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
         if self.bar then self.bar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -7, -6 - offset) end
     end
 
-    function scroller:SetBanner(text, info, onClear)
+    function scroller:SetBanner(text, info, onClear, options)
         local banner = self.banner
         if text == nil then
             if banner then banner:Hide() end
@@ -806,6 +809,21 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
             banner.background = banner:CreateTexture(nil, "BACKGROUND")
             banner.background:SetAllPoints(banner)
             banner.background:SetColorTexture(1, 0.82, 0, 0.15)
+            banner.highlight = banner:CreateTexture(nil, "BORDER")
+            banner.highlight:SetAllPoints(banner)
+            banner.highlight:SetColorTexture(1, 1, 1, 0.08)
+            banner.highlight:Hide()
+            banner:SetScript("OnMouseUp", function(sel, button)
+                if sel.onClick then sel.onClick(sel, button) end
+            end)
+            banner:SetScript("OnEnter", function(sel)
+                if sel.clickable then sel.highlight:Show() end
+                if sel.onEnter then sel.onEnter(sel) end
+            end)
+            banner:SetScript("OnLeave", function(sel)
+                sel.highlight:Hide()
+                if sel.onLeave then sel.onLeave(sel) end
+            end)
             local ok, close = pcall(CreateFrame, "Button", nil, banner, "UIPanelCloseButton")
             if not ok or close == nil then
                 close = CreateFrame("Button", nil, banner)
@@ -836,6 +854,27 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
             self.banner = banner
         end
 
+        local hideClose = options and options.hideClose == true
+        banner.close:SetShown(not hideClose)
+        banner.info:ClearAllPoints()
+        if hideClose then
+            banner.info:SetPoint("RIGHT", banner, "RIGHT", -8, 0)
+        else
+            banner.info:SetPoint("RIGHT", banner.close, "LEFT", -2, 0)
+        end
+
+        local color = options and options.color
+        if color then
+            banner.background:SetColorTexture(color[1], color[2], color[3], color[4] or 0.15)
+        else
+            banner.background:SetColorTexture(1, 0.82, 0, 0.15)
+        end
+
+        banner.clickable = options and options.clickable == true or false
+        banner.onClick = options and options.onClick or nil
+        banner.onEnter = options and options.onEnter or nil
+        banner.onLeave = options and options.onLeave or nil
+        banner.highlight:Hide()
         banner.text:SetText(text)
         banner.info:SetText(info or "")
         banner.onClear = onClear
@@ -2858,6 +2897,200 @@ end
 
 function MapPins.UpdateRowButton(row, boss)
     row.mapButton:SetShown(MapPins.GetBossLevel(boss) ~= nil)
+    AzerothCompendium:UpdateBossUnlockButton(row, boss)
+end
+
+function AzerothCompendium:FormatBossUnlockNames(attunement, inst)
+    if attunement == nil then return nil end
+    local names = {}
+    local targetList = attunement.unlocksBosses or (attunement.summonsBoss and {attunement.summonsBoss}) or {}
+    local searchInst = inst or selectedInstance
+    for _, npcID in ipairs(targetList) do
+        local found = nil
+        for _, boss in ipairs(searchInst and searchInst.bosses or {}) do
+            for _, id in ipairs(boss.npcs or {}) do
+                if id == npcID then
+                    found = AzerothCompendium:GetBossName(boss)
+                    break
+                end
+            end
+            if found then break end
+        end
+        if found then tinsert(names, found) end
+    end
+
+    return #names > 0 and table.concat(names, ", ") or nil
+end
+
+function AzerothCompendium:FormatReputationProgress(rep)
+    if rep == nil then return nil end
+    local label = AzerothCompendium:GetStandingLabel(rep.standing)
+    if rep.standing >= 8 then return label end
+    local maxValue = max(1, (rep.barMax or 0) - (rep.barMin or 0))
+    local curValue = max(0, (rep.value or 0) - (rep.barMin or 0))
+
+    return format("%s %d/%d", label, curValue, maxValue)
+end
+
+function AzerothCompendium:ShowBossUnlockTooltip(owner, attunement, boss, inst)
+    if attunement == nil then return end
+    local targetInst = inst or selectedInstance
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(AzerothCompendium:Trans("LID_QUESTTREEEXTRABOSS"), 1, 0.82, 0)
+    if attunement.key ~= nil then
+        local name, link, quality, _, icon = AzerothCompendium:GetItemDisplay(attunement.key)
+        if name == nil and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(attunement.key) end
+        local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+        local itemName = link or (color and color.hex and (color.hex .. (name or ("Item " .. attunement.key)) .. "|r")) or name or ("Item " .. attunement.key)
+        local itemText = (icon and format("|T%s:14:14:0:0:64:64:5:59:5:59|t ", tostring(icon)) or "") .. itemName
+        local hasKey = AzerothCompendium:HasAttunementKey(attunement.key)
+        GameTooltip:AddDoubleLine(itemText, AzerothCompendium:Trans(hasKey and "LID_ATTUNEHASKEY" or "LID_ATTUNENOKEY"), 1, 1, 1, hasKey and 0.25 or 1, hasKey and 1 or 0.25, 0.25)
+    end
+
+    if attunement.factionID ~= nil and attunement.standing ~= nil then
+        local factionName = AzerothCompendium:GetFactionName(attunement.factionID)
+        local reqLabel = AzerothCompendium:GetStandingLabel(attunement.standing)
+        local met, rep = AzerothCompendium:HasAttunementStanding(attunement.factionID, attunement.standing)
+        local statusText = rep and AzerothCompendium:FormatReputationProgress(rep) or reqLabel
+        GameTooltip:AddDoubleLine(format("%s (%s)", factionName, reqLabel), statusText, 0.9, 0.9, 0.9, met and 0.25 or 1, met and 1 or 0.4, met and 0.25 or 0.25)
+    end
+
+    if attunement.repItem ~= nil then
+        local name, link, quality, _, icon = AzerothCompendium:GetItemDisplay(attunement.repItem)
+        if name == nil and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(attunement.repItem) end
+        local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+        local itemName = link or (color and color.hex and (color.hex .. (name or ("Item " .. attunement.repItem)) .. "|r")) or name or ("Item " .. attunement.repItem)
+        local itemText = (icon and format("|T%s:14:14:0:0:64:64:5:59:5:59|t ", tostring(icon)) or "") .. itemName
+        local hasItem = AzerothCompendium:HasAttunementKey(attunement.repItem) or (attunement.key ~= nil and AzerothCompendium:HasAttunementKey(attunement.key))
+        GameTooltip:AddDoubleLine(itemText, AzerothCompendium:Trans(hasItem and "LID_ATTUNEHASKEY" or "LID_ATTUNENOKEY"), 1, 1, 1, hasItem and 0.25 or 1, hasItem and 1 or 0.5, 0.25)
+    end
+
+    if boss == nil then
+        local bossNames = AzerothCompendium:FormatBossUnlockNames(attunement, targetInst)
+        if bossNames then
+            local key = attunement.unlocksBosses and "LID_ATTUNEUNLOCKSBOSSES" or "LID_ATTUNESUMMONSBOSS"
+            GameTooltip:AddLine(format(AzerothCompendium:Trans(key), bossNames), 1, 1, 1, true)
+        end
+    end
+
+    if attunement.hintKey then GameTooltip:AddLine(AzerothCompendium:Trans(attunement.hintKey), 1, 0.82, 0, true) end
+    GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_ATTUNEVIEWSTEPS"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    if attunement.factionID ~= nil and AzerothCompendium:GetVendorByFactionID(attunement.factionID) ~= nil then
+        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), format(AzerothCompendium:Trans("LID_ATTUNEOPENFACTION"), AzerothCompendium:GetFactionName(attunement.factionID)), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    end
+
+    GameTooltip:Show()
+end
+
+function AzerothCompendium:BuildBossUnlockBanner(attunement, boss, compact)
+    if attunement == nil or attunement.key == nil then return nil end
+    local name, _, quality, _, icon = AzerothCompendium:GetItemDisplay(attunement.key)
+    if name == nil and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(attunement.key) end
+    local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+    local itemName = color and color.hex and (color.hex .. (name or ("Item " .. attunement.key)) .. "|r") or name or ("Item " .. attunement.key)
+    local hasKey = AzerothCompendium:HasAttunementKey(attunement.key)
+    local iconTag = format("|T%s:14:14:0:0:64:64:5:59:5:59|t ", tostring(icon or 134400))
+    local statusTag = format("|T%s:12:12|t ", hasKey and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady")
+    local text
+    if compact and attunement.unlocksBosses ~= nil then
+        text = iconTag .. statusTag .. format(AzerothCompendium:Trans("LID_ATTUNEBOSSCOUNT"), #attunement.unlocksBosses, itemName)
+    else
+        text = iconTag .. statusTag .. format(AzerothCompendium:Trans("LID_ATTUNEREQUIRESKEY"), itemName)
+    end
+
+    local info = ""
+    if attunement.factionID ~= nil and attunement.standing ~= nil then
+        local met = AzerothCompendium:HasAttunementStanding(attunement.factionID, attunement.standing)
+        local repColor = met and "|cff40ff40" or "|cffff6640"
+        local repText = format("%s (%s)", AzerothCompendium:GetFactionName(attunement.factionID), AzerothCompendium:GetStandingLabel(attunement.standing))
+        if compact then
+            info = repColor .. AzerothCompendium:GetStandingLabel(attunement.standing) .. "|r"
+        else
+            info = repColor .. repText .. "|r"
+        end
+    elseif boss == nil and attunement.summonsBoss ~= nil then
+        local bossNames = AzerothCompendium:FormatBossUnlockNames(attunement, selectedInstance)
+        if bossNames then info = bossNames end
+    end
+
+    local options = {
+        hideClose = true,
+        clickable = true,
+        color = hasKey and {0.15, 0.65, 0.2, 0.16} or {0.85, 0.55, 0.1, 0.18},
+        onClick = function(_, button)
+            if button == "RightButton" and attunement.factionID ~= nil then
+                AzerothCompendium:OpenFaction(attunement.factionID)
+            else
+                AzerothCompendium:OpenAttunementSteps(selectedInstance)
+            end
+        end,
+        onEnter = function(sel) AzerothCompendium:ShowBossUnlockTooltip(sel, attunement, boss, selectedInstance) end,
+        onLeave = function() AzerothCompendium:HideGameTooltip() end,
+    }
+
+    return text, info, options
+end
+
+function AzerothCompendium:AddBossUnlockButton(row)
+    local button = CreateFrame("Button", nil, row)
+    button:SetSize(16, 16)
+    button:SetFrameLevel(row:GetFrameLevel() + 2)
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetAllPoints(button)
+    button.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    button.status = button:CreateTexture(nil, "OVERLAY")
+    button.status:SetSize(10, 10)
+    button.status:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
+    button.highlight = button:CreateTexture(nil, "HIGHLIGHT")
+    button.highlight:SetAllPoints(button)
+    button.highlight:SetColorTexture(1, 1, 1, 0.25)
+    button:SetScript("OnClick", function(sel, btn)
+        local unlock = sel.unlock
+        if unlock == nil then return end
+        if btn == "RightButton" and unlock.factionID ~= nil then
+            AzerothCompendium:OpenFaction(unlock.factionID)
+        else
+            AzerothCompendium:OpenAttunementSteps(selectedInstance)
+        end
+    end)
+    button:SetScript("OnEnter", function(sel)
+        if sel.unlock == nil then return end
+        AzerothCompendium:ShowBossUnlockTooltip(sel, sel.unlock, sel:GetParent().entry, selectedInstance)
+    end)
+    button:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+    button:Hide()
+    row.unlockButton = button
+end
+
+function AzerothCompendium:UpdateBossUnlockButton(row, boss)
+    local button = row.unlockButton
+    if button == nil then return end
+    local unlock = (listKind == "dungeon" or listKind == "raid") and AzerothCompendium:GetBossUnlock(selectedInstance, boss) or nil
+    button.unlock = unlock
+    if unlock == nil or unlock.key == nil then
+        button:Hide()
+        if UsesBossPortraits() and row.portrait ~= nil then
+            row.text:SetPoint("RIGHT", row, "RIGHT", row.mapButton and row.mapButton:IsShown() and -22 or -6, 0)
+        end
+        return
+    end
+
+    local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(unlock.key)
+    local hasKey = AzerothCompendium:HasAttunementKey(unlock.key)
+    button.icon:SetTexture(icon or 134400)
+    button.icon:SetDesaturated(not hasKey)
+    button.icon:SetAlpha(hasKey and 1 or 0.7)
+    button.status:SetTexture(hasKey and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady")
+    button:ClearAllPoints()
+    if row.mapButton and row.mapButton:IsShown() then
+        button:SetPoint("RIGHT", row.mapButton, "LEFT", -2, 0)
+        if UsesBossPortraits() and row.portrait ~= nil then row.text:SetPoint("RIGHT", row, "RIGHT", -40, 0) end
+    else
+        button:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -4)
+        if UsesBossPortraits() and row.portrait ~= nil then row.text:SetPoint("RIGHT", row, "RIGHT", -22, 0) end
+    end
+    button:Show()
 end
 
 function MapPins.FindLevel(maps, artID)
@@ -3629,7 +3862,7 @@ function MapPins.UpdateToggle(view)
     if last and compendium.detailCount and view:IsShown() then
         compendium.detailCount:ClearAllPoints()
         compendium.detailCount:SetPoint("RIGHT", last, "LEFT", -8, 0)
-        local left = compendium.difficultyControl and compendium.difficultyControl:IsShown() and compendium.difficultyControl:GetRight() or compendium.middleTabs.quests:GetRight()
+        local left = compendium.difficultyControl and compendium.difficultyControl:IsShown() and compendium.difficultyControl:GetRight() or compendium.repTab and compendium.repTab:IsShown() and compendium.repTab:GetRight() or compendium.middleTabs.quests:GetRight()
         local right = last:GetLeft()
         if left and right then
             compendium.detailCount:SetWidth(max(1, right - left - 16))
@@ -4006,7 +4239,13 @@ local function RefreshDetail(keepLootScroll)
                 AzerothCompendium:SetScopedClassFilter(false)
             end)
         else
-            compendium.loot:SetBanner(nil)
+            local bossUnlock = (listKind == "dungeon" or listKind == "raid") and AzerothCompendium:GetBossUnlock(selectedInstance, selectedBoss) or nil
+            if bossUnlock ~= nil then
+                local text, info, options = AzerothCompendium:BuildBossUnlockBanner(bossUnlock, selectedBoss, false)
+                compendium.loot:SetBanner(text, info, nil, options)
+            else
+                compendium.loot:SetBanner(nil)
+            end
         end
 
         compendium.loot:SetData(lootList, keepLootScroll)
@@ -4147,6 +4386,7 @@ local function RefreshBosses()
         for _, frame in ipairs({compendium.bosses, compendium.bossTitle, compendium.questTree, compendium.detailQuestTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.empty}) do frame:Hide() end
         if compendium.model then compendium.model:Hide() end
         for _, tab in pairs(compendium.middleTabs) do tab:Hide() end
+        if compendium.repTab then compendium.repTab:Hide() end
         compendium.lfgTab:Hide()
         for _, tab in pairs(compendium.detailTabs) do tab:Hide() end
         if compendium.difficultyControl then compendium.difficultyControl:Hide() end
@@ -4163,6 +4403,15 @@ local function RefreshBosses()
         else
             tab:Hide()
         end
+    end
+
+    local instFactionID = showMiddleTabs and AzerothCompendium:GetInstanceFaction(selectedInstance) or nil
+    local instFactionVendor = instFactionID and AzerothCompendium:GetVendorByFactionID(instFactionID) or nil
+    local showRepTab = showMiddleTabs and instFactionVendor ~= nil and IsInstanceVisible(instFactionVendor)
+    if compendium.repTab then
+        compendium.repTab.factionID = showRepTab and instFactionID or nil
+        compendium.repTab:SetShown(showRepTab)
+        if AzerothCompendium.LayoutEntries[compendium.lfgTab] then AzerothCompendium.LayoutEntries[compendium.lfgTab](AzerothCompendium.Theme:IsModern()) end
     end
 
     compendium.lfgTab:SetShown(showMiddleTabs and AzerothCompendium:GetLFGClickButton() ~= nil)
@@ -4204,7 +4453,13 @@ local function RefreshBosses()
             AzerothCompendium:RefreshCompendium()
         end)
     else
-        compendium.bosses:SetBanner(nil)
+        local instAttune = (listKind == "dungeon" or listKind == "raid") and AzerothCompendium:GetAttunement(selectedInstance) or nil
+        if instAttune ~= nil and instAttune.optional == true and (instAttune.unlocksBosses ~= nil or instAttune.summonsBoss ~= nil) then
+            local text, info, options = AzerothCompendium:BuildBossUnlockBanner(instAttune, nil, true)
+            compendium.bosses:SetBanner(text, info, nil, options)
+        else
+            compendium.bosses:SetBanner(nil)
+        end
     end
 
     compendium.bosses:SetData(list)
@@ -6315,6 +6570,7 @@ local function SetSpecialMode(mode)
     end
 
     if compendium.lfgTab and enabled then compendium.lfgTab:Hide() end
+    if compendium.repTab and enabled then compendium.repTab:Hide() end
 
     for _, frame in ipairs(regular) do
         if enabled then
@@ -8626,6 +8882,7 @@ local function CreateJournal()
         local row = CreateTextRow(scroller, OnBossClick)
         AddBossPortrait(row)
         MapPins.AddRowButton(row)
+        AzerothCompendium:AddBossUnlockButton(row)
         function row:Update(entry)
             UpdateBossRow(self, entry)
             MapPins.UpdateRowButton(self, entry)
@@ -8660,6 +8917,10 @@ local function CreateJournal()
         compendium.search:SetText("")
         RefreshCurrentView()
         SaveNavigationState()
+    end
+
+    questTree.OpenFaction = function(factionID)
+        AzerothCompendium:OpenFaction(factionID)
     end
 
     questTree.onViewModeChanged = function()
@@ -9225,12 +9486,40 @@ local function CreateJournal()
     end)
 
     AzerothCompendium:AnchorContentTab(questTab, bosses, bossTab)
+    local repTab = CreateTabButton(compendium, "LID_REPUTATION", TAB_ICONS["reputation"], function(sel)
+        if sel.factionID ~= nil then AzerothCompendium:OpenFaction(sel.factionID) end
+    end)
+    AzerothCompendium:AnchorContentTab(repTab, bosses, questTab)
+    repTab:SetScript("OnEnter", function(sel)
+        local factionID = sel.factionID
+        if factionID == nil then return end
+        local factionName = AzerothCompendium:GetFactionName(factionID)
+        local rep = AzerothCompendium:GetFactionReputation(factionID)
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(factionName, 1, 0.82, 0)
+        if rep then
+            local color = FACTION_BAR_COLORS and FACTION_BAR_COLORS[rep.standing] or {r = 0.8, g = 0.8, b = 0.8}
+            GameTooltip:AddLine(AzerothCompendium:FormatReputationProgress(rep), color.r, color.g, color.b)
+        end
+        local attunement = AzerothCompendium:GetAttunement(selectedInstance)
+        if attunement and attunement.factionID == factionID and attunement.standing ~= nil then
+            local met = AzerothCompendium:HasAttunementStanding(factionID, attunement.standing)
+            local keyName = attunement.key and AzerothCompendium:GetItemDisplay(attunement.key) or nil
+            local reqLine = keyName and format("%s (%s) · %s", AzerothCompendium:Trans("LID_REPUTATION"), AzerothCompendium:GetStandingLabel(attunement.standing), keyName) or format("%s: %s", AzerothCompendium:Trans("LID_REPUTATION"), AzerothCompendium:GetStandingLabel(attunement.standing))
+            GameTooltip:AddLine(reqLine, met and 0.25 or 1, met and 1 or 0.5, 0.25, true)
+        end
+        GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_ATTUNEOPENFACTION"), factionName), 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    repTab:Hide()
+    compendium.repTab = repTab
     local lfgTab = CreateFrame("Button", nil, compendium)
     lfgTab:SetSize(32, 32)
     lfgTab:SetFrameLevel(compendium:GetFrameLevel() + 4)
     AzerothCompendium:AddLayout(lfgTab, function(modern)
         lfgTab:ClearAllPoints()
-        lfgTab:SetPoint("LEFT", questTab, "RIGHT", 10, modern and 0 or 4)
+        local anchor = repTab:IsShown() and repTab or questTab
+        lfgTab:SetPoint("LEFT", anchor, "RIGHT", 10, modern and 0 or 4)
     end)
     lfgTab.ring = lfgTab:CreateTexture(nil, "BACKGROUND", nil, -1)
     lfgTab.ring:SetAllPoints()
@@ -11223,6 +11512,43 @@ function AzerothCompendium:OpenInstanceQuests(instID, questID)
     return true
 end
 
+function AzerothCompendium:OpenFaction(factionID)
+    local vendor = AzerothCompendium:GetVendorByFactionID(factionID)
+    if vendor == nil or not IsInstanceVisible(vendor) then return false end
+    AzerothCompendium:HideGameTooltip()
+    AzerothCompendium:OpenCompendium()
+    compendium.overviewActive = false
+    listKind, selectedInstance, selectedBoss, middleKind, detailKind = "faction", vendor, nil, "bosses", "loot"
+    searchText = ""
+    UpdateKindTabs()
+    compendium.search:SetText("")
+    RefreshCurrentView()
+    SaveNavigationState()
+
+    return true
+end
+
+function AzerothCompendium:OpenAttunementSteps(inst)
+    local targetInst = inst or selectedInstance
+    if targetInst == nil then return end
+    local attunement = AzerothCompendium:GetAttunement(targetInst)
+    AzerothCompendium:HideGameTooltip()
+    middleKind = "quests"
+    if searchText ~= "" then compendium.search:SetText("") end
+    SaveNavigationState()
+    RefreshBosses()
+    if attunement and attunement.steps and #attunement.steps > 0 and compendium.questTree and compendium.questTree.FocusQuest then
+        local target = attunement.steps[#attunement.steps]
+        for _, step in ipairs(attunement.steps) do
+            if not AzerothCompendium:IsAttunementStepDone(step) then
+                target = step
+                break
+            end
+        end
+        if target then compendium.questTree:FocusQuest(target.id) end
+    end
+end
+
 function MapPins.GetArt(key)
     if MapPins.artKeys == nil then
         MapPins.artKeys = {}
@@ -11466,24 +11792,32 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
             compendium.viewDirty = true
             return
         end
-        if sel.factionRefreshPending or compendium == nil or listKind ~= "faction" then return end
+        if sel.factionRefreshPending or compendium == nil or (listKind ~= "faction" and listKind ~= "dungeon" and listKind ~= "raid") then return end
         sel.factionRefreshPending = true
         AzerothCompendium:After(0.25, function()
             sel.factionRefreshPending = false
-            if compendium == nil or not compendium:IsShown() or listKind ~= "faction" then return end
-            RefreshInstances()
-            if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
+            if compendium == nil or not compendium:IsShown() then return end
+            if listKind == "faction" then
+                RefreshInstances()
+                if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
+            elseif listKind == "dungeon" or listKind == "raid" then
+                RefreshBosses()
+            end
         end, "AzerothCompendium:Reputation")
         return
     end
 
     if event == "BAG_UPDATE_DELAYED" then
         if compendium ~= nil and not compendium:IsShown() then
-            if compendium.mapView ~= nil and compendium.mapView:IsShown() or middleKind == "quests" then compendium.viewDirty = true end
+            if compendium.mapView ~= nil and compendium.mapView:IsShown() or middleKind == "quests" or middleKind == "bosses" then compendium.viewDirty = true end
             return
         end
         AzerothCompendium:RefreshMapPins()
-        if middleKind == "quests" and compendium ~= nil and compendium.questTree ~= nil then compendium.questTree:SetGraph(GetQuestGraph()) end
+        if middleKind == "quests" and compendium ~= nil and compendium.questTree ~= nil then
+            compendium.questTree:SetGraph(GetQuestGraph())
+        elseif middleKind == "bosses" and compendium ~= nil and (listKind == "dungeon" or listKind == "raid") and AzerothCompendium:GetAttunement(selectedInstance) ~= nil then
+            RefreshBosses()
+        end
         return
     end
 

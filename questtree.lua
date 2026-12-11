@@ -67,13 +67,13 @@ local SECTION_TITLES = {"LID_QUESTTREEATTUNE", "LID_QUESTTREESTART", "LID_QUESTT
 local SECTION_EMPTY = {"LID_NOENTRIES", "LID_QUESTTREENOSTART", "LID_NOENTRIES", "LID_QUESTTREENOAFTER"}
 
 local function GetSectionTitleKey(section, attunement)
-    if section == 1 and attunement ~= nil and attunement.optional == true and attunement.summonsBoss ~= nil then return "LID_QUESTTREEEXTRABOSS" end
+    if section == 1 and attunement ~= nil and attunement.optional == true and (attunement.summonsBoss ~= nil or attunement.unlocksBosses ~= nil) then return "LID_QUESTTREEEXTRABOSS" end
 
     return SECTION_TITLES[section] or SECTION_TITLES[2]
 end
 
 local function GetSectionInfoKey(section, attunement)
-    if section == 1 and attunement ~= nil and attunement.optional == true and attunement.summonsBoss ~= nil then return "LID_QUESTSECTIONINFOEXTRABOSS" end
+    if section == 1 and attunement ~= nil and attunement.optional == true and (attunement.summonsBoss ~= nil or attunement.unlocksBosses ~= nil) then return "LID_QUESTSECTIONINFOEXTRABOSS" end
 
     return "LID_QUESTSECTIONINFO" .. (section or 2)
 end
@@ -507,6 +507,25 @@ local function ShowNodeTooltip(button)
             GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(_G.ITEM or "Item"), itemText, 0.9, 0.9, 0.9, 1, 1, 1)
         end
 
+        if step.factionID and step.standing then
+            local factionName = AzerothCompendium:GetFactionName(step.factionID)
+            local reqLabel = AzerothCompendium:GetStandingLabel(step.standing)
+            local met, rep = AzerothCompendium:HasAttunementStanding(step.factionID, step.standing)
+            local statusText = rep and AzerothCompendium.FormatReputationProgress and AzerothCompendium:FormatReputationProgress(rep) or reqLabel
+            GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(format("%s (%s)", factionName, reqLabel)), statusText, 0.9, 0.9, 0.9, met and 0.25 or 1, met and 1 or 0.4, met and 0.25 or 0.25)
+        end
+
+        if step.shards then
+            local owned, total = AzerothCompendium:CountAttunementShards(step.shards)
+            GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_ATTUNESHARDS")), format("%d/%d", owned, total), 0.9, 0.9, 0.9, owned >= total and 0.25 or 1, owned >= total and 1 or 0.82, owned >= total and 0.25 or 0)
+            for _, shardID in ipairs(step.shards) do
+                local sName, sLink, _, _, sIcon = AzerothCompendium:GetItemDisplay(shardID)
+                local hasShard = AzerothCompendium:HasAttunementKey(shardID)
+                local shardText = (sIcon and format("|T%s:14:14:0:0:64:64:5:59:5:59|t ", tostring(sIcon)) or "") .. (sLink or sName or ("Item " .. shardID))
+                GameTooltip:AddDoubleLine("  " .. shardText, AzerothCompendium:Trans(hasShard and "LID_ATTUNEHASKEY" or "LID_ATTUNENOKEY"), 1, 1, 1, hasShard and 0.25 or 0.65, hasShard and 1 or 0.65, hasShard and 0.25 or 0.65)
+            end
+        end
+
         local npcName = step.npcKey and AzerothCompendium:Trans(step.npcKey) or step.npc
         local mapName = step.mapID and GetMapName(step.mapID)
         if npcName or mapName then
@@ -891,7 +910,22 @@ end
 
 local function GetNodeNote(node)
     if node == nil or Spoiler.IsMasked(node) then return nil end
-    if node.step then return node.step.shortKey and AzerothCompendium:Trans(node.step.shortKey) or nil end
+    if node.step then
+        local step = node.step
+        local base = step.shortKey and AzerothCompendium:Trans(step.shortKey) or nil
+        if step.shards and not AzerothCompendium:IsAttunementStepDone(step) then
+            local owned, total = AzerothCompendium:CountAttunementShards(step.shards)
+            if total > 0 then return base and format("%s (%d/%d)", base, owned, total) or format("%d/%d", owned, total) end
+        end
+
+        if step.item == nil and step.factionID ~= nil and not AzerothCompendium:IsAttunementStepDone(step) then
+            local rep = AzerothCompendium:GetFactionReputation(step.factionID)
+            local prog = rep and AzerothCompendium.FormatReputationProgress and AzerothCompendium:FormatReputationProgress(rep)
+            if prog then return base and format("%s · %s", prog, base) or prog end
+        end
+
+        return base
+    end
 
     return AzerothCompendium:GetQuestNote(node.id)
 end
@@ -979,6 +1013,8 @@ local function UpdateNode(button, node, width, metrics)
     if iconItemID then
         local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(iconItemID)
         prefix = format("|T%s:%d:%d:0:0:64:64:5:59:5:59|t ", tostring(icon or 134400), STATUS_ICON_SIZE, STATUS_ICON_SIZE)
+    elseif node.step and node.step.factionID then
+        prefix = format("|T%s:%d:%d:0:0:64:64:5:59:5:59|t ", "Interface\\Icons\\INV_Shirt_GuildTabard_01", STATUS_ICON_SIZE, STATUS_ICON_SIZE)
     end
 
     if node.outside then button.outsideIcon:Show() else button.outsideIcon:Hide() end
@@ -1675,6 +1711,23 @@ local function GetAttunementDetail(attunement)
         return opens
     end
 
+    if attunement.unlocksBosses ~= nil then
+        local names = {}
+        for _, npcID in ipairs(attunement.unlocksBosses) do
+            local bossName = GetBossNameByNpcID(npcID)
+            if bossName then tinsert(names, bossName) end
+        end
+
+        if #names > 0 then
+            local detail = format(AzerothCompendium:Trans("LID_ATTUNEUNLOCKSBOSSES"), table.concat(names, ", "))
+            if attunement.factionID ~= nil and attunement.standing ~= nil then
+                detail = detail .. " · " .. format("%s (%s)", AzerothCompendium:GetFactionName(attunement.factionID), AzerothCompendium:GetStandingLabel(attunement.standing))
+            end
+
+            return detail
+        end
+    end
+
     if attunement.summonsBoss ~= nil then
         local bossName = GetBossNameByNpcID(attunement.summonsBoss)
         if bossName then return format(AzerothCompendium:Trans("LID_ATTUNESUMMONSBOSS"), bossName) end
@@ -1688,6 +1741,7 @@ local function CreateKeyLine(box, tree)
     line:SetHeight(KEY_LINE_H)
     line:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -HEADER_H)
     line:SetPoint("TOPRIGHT", box, "TOPRIGHT", -10, -HEADER_H)
+    line:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     line.icon = line:CreateTexture(nil, "ARTWORK")
     line.icon:SetSize(ICON_SIZE, ICON_SIZE)
     line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
@@ -1711,15 +1765,31 @@ local function CreateKeyLine(box, tree)
             GameTooltip:AddLine(AzerothCompendium:Trans("LID_ATTUNENOKEY"), 1, 0.25, 0.25)
         end
 
+        if attunement.factionID ~= nil and attunement.standing ~= nil then
+            local met, rep = AzerothCompendium:HasAttunementStanding(attunement.factionID, attunement.standing)
+            local factionName = AzerothCompendium:GetFactionName(attunement.factionID)
+            local reqLabel = AzerothCompendium:GetStandingLabel(attunement.standing)
+            local statusText = rep and AzerothCompendium.FormatReputationProgress and AzerothCompendium:FormatReputationProgress(rep) or reqLabel
+            GameTooltip:AddDoubleLine(format("%s (%s)", factionName, reqLabel), statusText, 0.9, 0.9, 0.9, met and 0.25 or 1, met and 1 or 0.4, met and 0.25 or 0.25)
+        end
+
         GameTooltip:AddLine(GetAttunementDetail(attunement), 1, 1, 1, true)
         if attunement.hintKey then GameTooltip:AddLine(AzerothCompendium:Trans(attunement.hintKey), 1, 0.82, 0, true) end
         if attunement.source ~= nil and tree.OpenInstance then GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_ATTUNEOPENSOURCE"), GetInstanceLabel(attunement.source)), 0.6, 0.6, 0.6, true) end
+        if attunement.factionID ~= nil and tree.OpenFaction and AzerothCompendium:GetVendorByFactionID(attunement.factionID) ~= nil then
+            GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), format(AzerothCompendium:Trans("LID_ATTUNEOPENFACTION"), AzerothCompendium:GetFactionName(attunement.factionID)), 0.9, 0.9, 0.9, 1, 0.82, 0)
+        end
         GameTooltip:Show()
     end)
 
     line:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
-    line:SetScript("OnClick", function(sel)
+    line:SetScript("OnClick", function(sel, button)
         if sel.attunement == nil then return end
+        if button == "RightButton" and sel.attunement.factionID ~= nil and tree.OpenFaction then
+            tree.OpenFaction(sel.attunement.factionID)
+            return
+        end
+
         if sel.attunement.source ~= nil and tree.OpenInstance then
             tree.OpenInstance(sel.attunement.source)
         elseif sel.attunement.steps ~= nil and #sel.attunement.steps > 0 then
@@ -2382,9 +2452,13 @@ function ListBox.UpdateCard(card, child, selected)
     if provided then
         local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(provided)
         card.key:SetTexture(icon or 134400)
+        card.key:Show()
+    elseif node.step and node.step.factionID then
+        card.key:SetTexture("Interface\\Icons\\INV_Shirt_GuildTabard_01")
+        card.key:Show()
+    else
+        card.key:Hide()
     end
-
-    card.key:SetShown(provided ~= nil and provided ~= false)
     card:Show()
 end
 
@@ -2512,6 +2586,8 @@ local function GetListQuestRight(node)
     if stepItem and stepItem ~= providedItem then
         local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(stepItem)
         text = text .. format(" |T%s:%d:%d:0:0:64:64:5:59:5:59|t", tostring(icon or 134400), STATUS_ICON_SIZE, STATUS_ICON_SIZE)
+    elseif not stepItem and not providedItem and node.step and node.step.factionID then
+        text = text .. format(" |T%s:%d:%d:0:0:64:64:5:59:5:59|t", "Interface\\Icons\\INV_Shirt_GuildTabard_01", STATUS_ICON_SIZE, STATUS_ICON_SIZE)
     end
 
     if providedItem then
@@ -3157,9 +3233,32 @@ local function CreateQuestDetail(tree)
             local step = node.step
             AddHeader(AzerothCompendium:Trans("LID_QUESTOBJECTIVE"))
             AddBody(step.descKey and AzerothCompendium:Trans(step.descKey) or "-")
+            if step.factionID and step.standing then
+                AddHeader(AzerothCompendium:Trans("LID_REPUTATION"))
+                local met, rep = AzerothCompendium:HasAttunementStanding(step.factionID, step.standing)
+                local factionName = AzerothCompendium:GetFactionName(step.factionID)
+                local reqLabel = AzerothCompendium:GetStandingLabel(step.standing)
+                local prog = rep and AzerothCompendium.FormatReputationProgress and AzerothCompendium:FormatReputationProgress(rep)
+                local repLine = prog and format("%s: %s (%s)", factionName, reqLabel, prog) or format("%s: %s", factionName, reqLabel)
+                AddBody(repLine, met and 0.25 or 1, met and 1 or 0.5, 0.25)
+            end
+
+            if step.shards then
+                local owned, total = AzerothCompendium:CountAttunementShards(step.shards)
+                AddHeader(format("%s (%d/%d)", AzerothCompendium:Trans("LID_ATTUNESHARDS"), owned, total))
+                for _, shardID in ipairs(step.shards) do
+                    AddItem(shardID)
+                end
+            end
+
             if step.item then
                 AddHeader(_G.ITEM or "Item")
                 AddItem(step.item)
+            end
+
+            if step.provides and step.provides ~= step.item then
+                AddHeader(AzerothCompendium:Trans("LID_QUESTPROVIDEDITEM"))
+                AddItem(step.provides)
             end
 
             local npcName = step.npcKey and AzerothCompendium:Trans(step.npcKey) or step.npc
