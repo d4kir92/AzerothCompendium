@@ -255,6 +255,38 @@ local function IsGatedByLaterSection(node, section)
     return false
 end
 
+local function LeadsToSection(node, targetSection)
+    local seen, stack = {[node] = true}, {node}
+    while #stack > 0 do
+        local current = tremove(stack)
+        for _, child in ipairs(current.children or {}) do
+            if not seen[child] then
+                seen[child] = true
+                if (child.section or 2) == targetSection then return true end
+                tinsert(stack, child)
+            end
+        end
+    end
+
+    return false
+end
+
+local function GraphHasSection(graph, targetSection)
+    for _, node in ipairs(graph or {}) do
+        if (node.section or 2) == targetSection then return true end
+    end
+
+    return false
+end
+
+local function IsExcludedFromSectionProgress(node, section, hasInside)
+    section = section or node.section or 2
+    if IsGatedByLaterSection(node, section) then return true end
+    if hasInside and section == 2 and not node.step and node.phases == nil and not LeadsToSection(node, 3) then return true end
+
+    return false
+end
+
 local Spoiler = {}
 function Spoiler.IsMasked(node)
     if node == nil or node.step or not AzerothCompendium:IsSpoilerFree() or AzerothCompendium:IsQuestKnown(node.id) then return false end
@@ -1879,10 +1911,11 @@ local function BuildListTree(graph)
         end
     end
 
+    local hasInside = GraphHasSection(graph, 3)
     local progress = {}
     for _, root in ipairs(roots) do
         progress[root.section] = progress[root.section] or {done = 0, total = 0}
-        if not IsGatedByLaterSection(root.node, root.section) then
+        if not IsExcludedFromSectionProgress(root.node, root.section, hasInside) then
             progress[root.section].total = progress[root.section].total + 1
             if GetQuestStatus(root.node.id, root.node) == "complete" then progress[root.section].done = progress[root.section].done + 1 end
         end
@@ -4289,9 +4322,10 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             box.progress = {done = 0, total = 0}
         end
 
+        local hasInside = GraphHasSection(graph, 3)
         for _, node in ipairs(graph) do
             local progress = self.boxes[node.section] and self.boxes[node.section].progress
-            if progress and not IsGatedByLaterSection(node) then
+            if progress and not IsExcludedFromSectionProgress(node, node.section, hasInside) then
                 progress.total = progress.total + 1
                 if GetQuestStatus(node.id, node) == "complete" then progress.done = progress.done + 1 end
             end
