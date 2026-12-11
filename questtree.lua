@@ -556,9 +556,9 @@ local function ShowNodeTooltip(button)
             GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_ATTUNESHARDS")), format("%d/%d", owned, total), 0.9, 0.9, 0.9, owned >= total and 0.25 or 1, owned >= total and 1 or 0.82, owned >= total and 0.25 or 0)
             for _, shardID in ipairs(step.shards) do
                 local sName, sLink, _, _, sIcon = AzerothCompendium:GetItemDisplay(shardID)
-                local hasShard = AzerothCompendium:HasAttunementKey(shardID)
+                local hasShard, shardInBank = AzerothCompendium:HasAttunementKey(shardID)
                 local shardText = (sIcon and format("|T%s:14:14:0:0:64:64:5:59:5:59|t ", tostring(sIcon)) or "") .. (sLink or sName or ("Item " .. shardID))
-                GameTooltip:AddDoubleLine("  " .. shardText, AzerothCompendium:Trans(hasShard and "LID_ATTUNEHASKEY" or "LID_ATTUNENOKEY"), 1, 1, 1, hasShard and 0.25 or 0.65, hasShard and 1 or 0.65, hasShard and 0.25 or 0.65)
+                GameTooltip:AddDoubleLine("  " .. shardText, AzerothCompendium:FormatAttunementKeyStatus(hasShard, shardInBank), 1, 1, 1, hasShard and 0.25 or 0.65, hasShard and 1 or 0.65, hasShard and 0.25 or 0.65)
             end
         end
 
@@ -1799,11 +1799,8 @@ local function CreateKeyLine(box, tree)
         if attunement == nil then return end
         GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
         GameTooltip:SetItemByID(attunement.key)
-        if AzerothCompendium:HasAttunementKey(attunement.key) then
-            GameTooltip:AddLine(AzerothCompendium:Trans("LID_ATTUNEHASKEY"), 0.25, 1, 0.25)
-        else
-            GameTooltip:AddLine(AzerothCompendium:Trans("LID_ATTUNENOKEY"), 1, 0.25, 0.25)
-        end
+        local hasKey, inBank = AzerothCompendium:HasAttunementKey(attunement.key)
+        GameTooltip:AddLine(AzerothCompendium:FormatAttunementKeyStatus(hasKey, inBank), hasKey and 0.25 or 1, hasKey and 1 or 0.25, 0.25)
 
         if attunement.factionID ~= nil and attunement.standing ~= nil then
             local met, rep = AzerothCompendium:HasAttunementStanding(attunement.factionID, attunement.standing)

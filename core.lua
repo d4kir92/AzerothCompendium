@@ -1889,8 +1889,7 @@ function AzerothCompendium:IsQuestUnavailable(questID)
     if holidayKey ~= nil and not AzerothCompendium:IsHolidayActive(holidayKey) and not AzerothCompendium:IsQuestActive(questID) then return true end
     local itemID = AzerothCompendium.ITEMGATEDQUESTS[questID]
     if itemID == nil or AzerothCompendium:IsQuestActive(questID) then return false end
-    local getCount = C_Item and C_Item.GetItemCount or GetItemCount
-    return getCount == nil or (getCount(itemID) or 0) == 0
+    return not AzerothCompendium:HasAttunementKey(itemID)
 end
 
 function AzerothCompendium:GetItemGatedQuestState()
@@ -2175,8 +2174,7 @@ function AzerothCompendium:GetQuestRequiredItemText(questID)
     local name, _, quality, _, icon = AzerothCompendium:GetItemDisplay(itemID)
     if name == nil and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
     local displayName = name or fallbackName or ("Item " .. itemID)
-    local getCount = C_Item and C_Item.GetItemCount or GetItemCount
-    local owned = getCount ~= nil and (getCount(itemID) or 0) > 0
+    local owned = AzerothCompendium:HasAttunementKey(itemID)
     local colorHex
     if owned or AzerothCompendium:IsQuestActive(questID) or AzerothCompendium:IsQuestCompleted(questID) then
         local itemColor = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
@@ -2702,14 +2700,29 @@ function AzerothCompendium:GetAttunementStepName(step)
     return step.fallbackName or ""
 end
 
-function AzerothCompendium:HasAttunementKey(itemID)
-    if itemID == nil then return false end
-    local getCount = C_Item and C_Item.GetItemCount or GetItemCount
-    if getCount then
-        local ok, count = pcall(getCount, itemID)
-        if ok and type(count) == "number" and count > 0 then return true end
-    end
+AzerothCompendium.BankItems = {
+    open = false,
+    frame = CreateFrame("Frame"),
+}
 
+function AzerothCompendium:GetOwnedItemCount(itemID, includeBank)
+    if itemID == nil then return 0 end
+    local getCount = C_Item and C_Item.GetItemCount or GetItemCount
+    if getCount == nil then return 0 end
+    local ok, count
+    if includeBank then
+        ok, count = pcall(getCount, itemID, true, false, true)
+        if not ok then ok, count = pcall(getCount, itemID, true) end
+    else
+        ok, count = pcall(getCount, itemID)
+    end
+    if not ok or type(count) ~= "number" or (issecretvalue ~= nil and issecretvalue(count)) then return 0 end
+
+    return count
+end
+
+function AzerothCompendium:HasKeyringItem(itemID)
+    if itemID == nil then return false end
     local container = KEYRING_CONTAINER or -2
     local getSlots = C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
     local getItemID = C_Container and C_Container.GetContainerItemID or GetContainerItemID
@@ -2722,6 +2735,95 @@ function AzerothCompendium:HasAttunementKey(itemID)
     end
 
     return false
+end
+
+function AzerothCompendium:ScanBankItems()
+    if AzerothCompendium.BankItems.open ~= true then return false end
+    local getSlots = C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
+    local getItemID = C_Container and C_Container.GetContainerItemID or GetContainerItemID
+    if getSlots == nil or getItemID == nil then return false end
+    local items = {}
+    local scannedAny = false
+    local seenBags = {}
+    local function ScanContainer(bag)
+        if type(bag) ~= "number" or seenBags[bag] then return end
+        seenBags[bag] = true
+        local ok, slots = pcall(getSlots, bag)
+        if not ok or type(slots) ~= "number" or slots <= 0 then return end
+        scannedAny = true
+        for slot = 1, slots do
+            local okItem, id = pcall(getItemID, bag, slot)
+            if okItem and type(id) == "number" then items[id] = true end
+        end
+    end
+
+    ScanContainer(BANK_CONTAINER or -1)
+    if type(REAGENTBANK_CONTAINER) == "number" then ScanContainer(REAGENTBANK_CONTAINER) end
+    local firstBankBag = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0) + 1
+    local numBankBags = NUM_BANKBAGSLOTS or 7
+    for bag = firstBankBag, firstBankBag + numBankBags - 1 do
+        ScanContainer(bag)
+    end
+    if Enum and Enum.BagIndex then
+        for i = 1, 6 do
+            local tabBag = Enum.BagIndex["CharacterBankTab_" .. i]
+            if type(tabBag) == "number" then ScanContainer(tabBag) end
+        end
+    end
+
+    if not scannedAny then return false end
+    ACOTABPC = ACOTABPC or {}
+    ACOTABPC.BANKITEMS = items
+
+    return true
+end
+
+function AzerothCompendium:HasCachedBankItem(itemID)
+    if itemID == nil or type(ACOTABPC) ~= "table" then return false end
+    if type(ACOTABPC.BANKITEMS) == "table" then return ACOTABPC.BANKITEMS[itemID] == true end
+    if type(ACOTABPC.LIBRARYBOOKS) == "table" and type(ACOTABPC.LIBRARYBOOKS.bank) == "table" then
+        return ACOTABPC.LIBRARYBOOKS.bank[itemID] == true
+    end
+
+    return false
+end
+
+for _, bankEvent in ipairs({"BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "PLAYERREAGENTBANKSLOTS_CHANGED", "BAG_UPDATE_DELAYED"}) do
+    pcall(AzerothCompendium.BankItems.frame.RegisterEvent, AzerothCompendium.BankItems.frame, bankEvent)
+end
+
+AzerothCompendium.BankItems.frame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("core BankItems", function(_, event)
+    if event == "BANKFRAME_OPENED" then
+        AzerothCompendium.BankItems.open = true
+        AzerothCompendium:ScanBankItems()
+    elseif event == "BANKFRAME_CLOSED" then
+        AzerothCompendium.BankItems.open = false
+    elseif AzerothCompendium.BankItems.open == true then
+        AzerothCompendium:ScanBankItems()
+    end
+end))
+
+function AzerothCompendium:HasAttunementKey(itemID)
+    if itemID == nil then return false, false end
+    if AzerothCompendium:GetOwnedItemCount(itemID, false) > 0 then return true, false end
+    if AzerothCompendium:HasKeyringItem(itemID) then return true, false end
+    if AzerothCompendium:GetOwnedItemCount(itemID, true) > 0 then return true, true end
+    if AzerothCompendium:HasCachedBankItem(itemID) then return true, true end
+
+    return false, false
+end
+
+function AzerothCompendium:FormatAttunementKeyStatus(hasKey, inBank)
+    if not hasKey then return AzerothCompendium:Trans("LID_ATTUNENOKEY") end
+    local text = AzerothCompendium:Trans("LID_ATTUNEHASKEY")
+    if inBank then
+        local bankText = AzerothCompendium:Trans("LID_LIBRARY_bank")
+        if type(bankText) == "string" and bankText ~= "" and bankText ~= "LID_LIBRARY_bank" then
+            return format("%s (%s)", text, bankText)
+        end
+    end
+
+    return text
 end
 
 function AzerothCompendium:IsAttuned(inst)

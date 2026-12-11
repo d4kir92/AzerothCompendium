@@ -1552,7 +1552,8 @@ local function UpdateInstanceBackground(row, inst)
             GameTooltip:SetText(AzerothCompendium:Trans("LID_QUESTTREEATTUNE"))
             local name = AzerothCompendium:GetItemDisplay(attunement.key) or tostring(attunement.key)
             if AzerothCompendium:IsAttuned(parent.entry) then
-                GameTooltip:AddLine(name .. ": " .. AzerothCompendium:Trans("LID_ATTUNEHASKEY"), 0.25, 1, 0.25)
+                local hasKey, inBank = AzerothCompendium:HasAttunementKey(attunement.key)
+                GameTooltip:AddLine(name .. ": " .. AzerothCompendium:FormatAttunementKeyStatus(true, hasKey and inBank), 0.25, 1, 0.25)
             else
                 GameTooltip:AddLine(name .. ": " .. AzerothCompendium:Trans("LID_ATTUNENOKEY"), 1, 0.25, 0.25)
             end
@@ -3114,8 +3115,8 @@ function AzerothCompendium:ShowBossUnlockTooltip(owner, attunement, boss, inst)
         local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
         local itemName = link or (color and color.hex and (color.hex .. (name or ("Item " .. attunement.key)) .. "|r")) or name or ("Item " .. attunement.key)
         local itemText = (icon and format("|T%s:14:14:0:0:64:64:5:59:5:59|t ", tostring(icon)) or "") .. itemName
-        local hasKey = AzerothCompendium:HasAttunementKey(attunement.key)
-        GameTooltip:AddDoubleLine(itemText, AzerothCompendium:Trans(hasKey and "LID_ATTUNEHASKEY" or "LID_ATTUNENOKEY"), 1, 1, 1, hasKey and 0.25 or 1, hasKey and 1 or 0.25, 0.25)
+        local hasKey, inBank = AzerothCompendium:HasAttunementKey(attunement.key)
+        GameTooltip:AddDoubleLine(itemText, AzerothCompendium:FormatAttunementKeyStatus(hasKey, inBank), 1, 1, 1, hasKey and 0.25 or 1, hasKey and 1 or 0.25, 0.25)
     end
 
     if attunement.factionID ~= nil and attunement.standing ~= nil then
@@ -3132,8 +3133,12 @@ function AzerothCompendium:ShowBossUnlockTooltip(owner, attunement, boss, inst)
         local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
         local itemName = link or (color and color.hex and (color.hex .. (name or ("Item " .. attunement.repItem)) .. "|r")) or name or ("Item " .. attunement.repItem)
         local itemText = (icon and format("|T%s:14:14:0:0:64:64:5:59:5:59|t ", tostring(icon)) or "") .. itemName
-        local hasItem = AzerothCompendium:HasAttunementKey(attunement.repItem) or (attunement.key ~= nil and AzerothCompendium:HasAttunementKey(attunement.key))
-        GameTooltip:AddDoubleLine(itemText, AzerothCompendium:Trans(hasItem and "LID_ATTUNEHASKEY" or "LID_ATTUNENOKEY"), 1, 1, 1, hasItem and 0.25 or 1, hasItem and 1 or 0.5, 0.25)
+        local hasRep, repInBank = AzerothCompendium:HasAttunementKey(attunement.repItem)
+        local hasMain, mainInBank = false, false
+        if not hasRep and attunement.key ~= nil then hasMain, mainInBank = AzerothCompendium:HasAttunementKey(attunement.key) end
+        local hasItem = hasRep or hasMain
+        local itemInBank = hasRep and repInBank or (not hasRep and hasMain and mainInBank)
+        GameTooltip:AddDoubleLine(itemText, AzerothCompendium:FormatAttunementKeyStatus(hasItem, itemInBank), 1, 1, 1, hasItem and 0.25 or 1, hasItem and 1 or 0.5, 0.25)
     end
 
     if boss == nil then
@@ -11853,6 +11858,10 @@ AzerothCompendium:RegisterEvent(loader, "QUEST_PROGRESS")
 AzerothCompendium:RegisterEvent(loader, "QUEST_COMPLETE")
 AzerothCompendium:RegisterEvent(loader, "SKILL_LINES_CHANGED")
 AzerothCompendium:RegisterEvent(loader, "BAG_UPDATE_DELAYED")
+AzerothCompendium:RegisterEvent(loader, "BANKFRAME_OPENED")
+AzerothCompendium:RegisterEvent(loader, "PLAYERBANKSLOTS_CHANGED")
+AzerothCompendium:RegisterEvent(loader, "PLAYERBANKBAGSLOTS_CHANGED")
+AzerothCompendium:RegisterEvent(loader, "PLAYERREAGENTBANKSLOTS_CHANGED")
 loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent", function(sel, event, itemID, success)
     if event == "QUEST_ACCEPTED" then
         AzerothCompendium:MarkQuestSeen(success or itemID)
@@ -12012,7 +12021,8 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         return
     end
 
-    if event == "BAG_UPDATE_DELAYED" then
+    if event == "BAG_UPDATE_DELAYED" or event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYERBANKBAGSLOTS_CHANGED" or event == "PLAYERREAGENTBANKSLOTS_CHANGED" then
+        AzerothCompendium:ScanBankItems()
         if compendium ~= nil and not compendium:IsShown() then
             if compendium.mapView ~= nil and compendium.mapView:IsShown() or middleKind == "quests" or middleKind == "bosses" then compendium.viewDirty = true end
             return
