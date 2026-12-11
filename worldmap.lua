@@ -153,6 +153,8 @@ end
 function WorldMap.IsNative()
     if WorldMap.native ~= nil then return WorldMap.native end
     WorldMap.native = false
+    local iface = AzerothCompendium.PerfCache ~= nil and AzerothCompendium.PerfCache.interface or nil
+    if type(iface) == "number" and iface < 20000 then return false end
     if C_Map == nil or C_Map.GetMapInfo == nil then return false end
     if C_Map.GetMapInfo(947) == nil then
         WorldMap.native = true
