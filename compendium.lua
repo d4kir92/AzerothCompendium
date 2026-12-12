@@ -3292,6 +3292,14 @@ function MapPins.IsBagSlotQuestItem(bag, slot, id, getQuestInfo, questClass)
     return classID == questClass
 end
 
+function MapPins.GetItemIcon(itemID)
+    if type(itemID) ~= "number" or itemID <= 0 then return nil end
+    local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(itemID)
+    if icon ~= nil then return icon end
+    local _, _, _, _, instantIcon = AzerothCompendium:GetItemInfoInstant(itemID)
+    return instantIcon or 134400
+end
+
 function MapPins.AddBagQuestItems(items, seen)
     local getSlots = C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
     local getItemID = C_Container and C_Container.GetContainerItemID or GetContainerItemID
@@ -3306,7 +3314,7 @@ function MapPins.AddBagQuestItems(items, seen)
             if type(id) == "number" and id > 0 and not seen[id] and MapPins.IsBagSlotQuestItem(bag, slot, id, getQuestInfo, questClass) then
                 seen[id] = true
                 local name = AzerothCompendium:GetItemDisplay(id) or tostring(id)
-                tinsert(items, {format("%s (%d) - Bag", name, id), id})
+                tinsert(items, {format("%s (%d) - Bag", name, id), id, MapPins.GetItemIcon(id)})
             end
         end
     end
@@ -3324,7 +3332,7 @@ function MapPins.GetQuestItems()
         if type(itemID) ~= "number" or itemID <= 0 or seen[itemID] then return end
         seen[itemID] = true
         local name = AzerothCompendium:GetItemDisplay(itemID) or fallbackName or tostring(itemID)
-        tinsert(items, {label ~= nil and label ~= "" and format("%s (%d) - %s", name, itemID, label) or format("%s (%d)", name, itemID), itemID})
+        tinsert(items, {label ~= nil and label ~= "" and format("%s (%d) - %s", name, itemID, label) or format("%s (%d)", name, itemID), itemID, MapPins.GetItemIcon(itemID)})
     end
 
     local function AddQuestID(qid, title)
@@ -11390,8 +11398,10 @@ end
 function MapPins.ShowMenu(owner, options, current, onSelect)
     local entries = {}
     for _, option in ipairs(options) do
+        local label = option[1]
+        if option[3] ~= nil then label = format("|T%s:16:16:0:0:64:64:4:60:4:60|t %s", tostring(option[3]), label) end
         tinsert(entries, {
-            text = option[1],
+            text = label,
             checked = current == option[2],
             func = function() onSelect(option[2]) end
         })
@@ -12244,7 +12254,9 @@ function MapPins.DebugRefresh()
         MapPins.editor.arg:SetText(format("Boss: %s (%d)", MapPins.GetNpcName(entry[4]) or "?", entry[4]))
     elseif entry[1] == "item" then
         if type(entry[4]) == "number" and entry[4] > 0 then
-            MapPins.editor.arg:SetText(format("Item: %s (%d)", MapPins.GetItemName(entry[4]), entry[4]))
+            local icon = MapPins.GetItemIcon(entry[4])
+            local prefix = icon ~= nil and format("|T%s:14:14:0:0:64:64:4:60:4:60|t ", tostring(icon)) or ""
+            MapPins.editor.arg:SetText(format("Item: %s%s (%d)", prefix, MapPins.GetItemName(entry[4]), entry[4]))
         else
             MapPins.editor.arg:SetText("Item: pick from list or enter ID")
         end
