@@ -1003,12 +1003,37 @@ local function IsCompactNode(node)
     return node.step ~= nil or node.phases ~= nil and not node.phases.turnin
 end
 
-local function GetNodeHeight(node, metrics)
+local function GetNoteHeight(note, width, tree)
+    if note == nil then return 0 end
+    local textW = max(80, (width or NODE_MIN_W) - 2 * NODE_PAD_X)
+    if tree and tree.canvas then
+        if tree.noteMeasure == nil then
+            local measure = tree.canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+            measure:SetJustifyH("LEFT")
+            measure:SetWordWrap(true)
+            measure:Hide()
+            tree.noteMeasure = measure
+        end
+
+        tree.noteMeasure:SetWidth(textW)
+        tree.noteMeasure:SetHeight(0)
+        tree.noteMeasure:SetText(note)
+        local measured = tree.noteMeasure:GetStringHeight()
+        if type(measured) == "number" and measured > 0 then return max(2 * TEXT_LINE_H, ceil((measured + 2) / TEXT_LINE_H) * TEXT_LINE_H) end
+    end
+
+    local charsPerLine = max(18, floor(textW / 5.5))
+
+    return max(2, ceil(#note / charsPerLine)) * TEXT_LINE_H
+end
+
+local function GetNodeHeight(node, metrics, width, tree)
     metrics = metrics or TREE_METRICS.normal
     local height = metrics.padTop + TITLE_H + metrics.padBottom
     if metrics.compact then return height end
     if GetPhaseText(node) then height = height + TEXT_LINE_H end
-    if GetNodeNote(node) then height = height + 2 * TEXT_LINE_H end
+    local note = GetNodeNote(node)
+    if note then height = height + GetNoteHeight(note, width, tree) end
     if GetProvidedItem(node.id, node) then height = height + REWARD_LINE_H end
     if not IsCompactNode(node) then height = height + REWARD_LINE_H + TEXT_LINE_H end
 
@@ -1166,10 +1191,11 @@ local function UpdateNode(button, node, width, metrics)
     end
 
     if note then
-        PlaceLine(button.noteText, button, y, 2 * TEXT_LINE_H)
+        local noteH = GetNoteHeight(note, width, button.tree)
+        PlaceLine(button.noteText, button, y, noteH)
         button.noteText:SetText(note)
         button.noteText:Show()
-        y = y + 2 * TEXT_LINE_H
+        y = y + noteH
     else
         button.noteText:Hide()
     end
@@ -2216,10 +2242,90 @@ end
 function ListBox.SetFlowWidth(width)
     local flow = ListBox.flow
     flow.activeColumns = max(1, min(flow.columns, floor((width + flow.gap) / (flow.minCardW + flow.gap))))
+    flow.cardW = max(flow.minCardW, floor((width - (flow.activeColumns - 1) * flow.gap) / flow.activeColumns))
+end
+
+function ListBox.CountCardLines(lines)
+    if lines == nil or #lines == 0 then return 1 end
+    local flow = ListBox.flow
+    local textW = max(100, (flow.cardW or flow.minCardW) - 40)
+    local charsPerLine = max(18, floor(textW / 5.5))
+    local total = 0
+    for _, line in ipairs(lines) do
+        local plain = line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        total = total + max(1, ceil(#plain / charsPerLine))
+    end
+
+    return total
+end
+
+function ListBox.GetSplitSuffix(node)
+    if node == nil or Spoiler.IsMasked(node) or node.phases == nil then return nil end
+    local split = AzerothCompendium:GetQuestSplitObjectives(node.id)
+    if split == nil then return nil end
+    if node.phases.outsideObjective then
+        local owned, total, done = AzerothCompendium:GetQuestSplitProgress(node.id, "outside")
+        if total > 0 then
+            local label = split.outsideShort and AzerothCompendium:Trans(split.outsideShort)
+            local color = done and "|cff40ff40" or "|cffffd100"
+            return label and format("%s%s (%d/%d)|r", color, label, owned, total) or format("%s(%d/%d)|r", color, owned, total)
+        end
+    elseif node.phases.splitInside then
+        local owned, total, done = AzerothCompendium:GetQuestSplitProgress(node.id, "inside")
+        if total > 0 then
+            local label = split.insideShort and AzerothCompendium:Trans(split.insideShort)
+            local color = done and "|cff40ff40" or "|cffffd100"
+            return label and format("%s%s (%d/%d)|r", color, label, owned, total) or format("%s(%d/%d)|r", color, owned, total)
+        elseif split.insideShort then
+            local color = GetQuestStatus(node.id, node) == "complete" and "|cff40ff40" or "|cffffd100"
+            return format("%s%s|r", color, AzerothCompendium:Trans(split.insideShort))
+        end
+    end
+
+    return nil
 end
 
 function ListBox.GetCardLines(node)
-    if node == nil or GetQuestStatus(node.id, node) ~= "active" or Spoiler.IsMasked(node) then return nil end
+    if node == nil or Spoiler.IsMasked(node) then return nil end
+    local status = GetQuestStatus(node.id, node)
+    local phases = node.phases
+    if phases and phases.outsideObjective then
+        if status == "complete" then return nil end
+        local splitNote = AzerothCompendium:GetQuestSplitNote(node.id, "outside")
+        if splitNote then
+            if status == "active" then return {"|cffffd100" .. splitNote .. "|r"} end
+            return {AzerothCompendium:Trans(STATUS_TEXT[status] or "LID_QUESTNOTACCEPTED"), "|cffffd100" .. splitNote .. "|r"}
+        end
+    end
+
+    if phases and phases.splitInside and status ~= "complete" then
+        local splitNote = AzerothCompendium:GetQuestSplitNote(node.id, "inside")
+        if status ~= "active" then
+            if splitNote then return {AzerothCompendium:Trans(STATUS_TEXT[status] or "LID_QUESTNOTACCEPTED"), "|cffffd100" .. splitNote .. "|r"} end
+            return nil
+        end
+
+        local lines = {}
+        local widget = AzerothCompendium.QuestWidget
+        if widget and widget.GetQuestObjectives then
+            local activeID = widget.GetActiveQuestID and widget:GetActiveQuestID(node.id) or node.id
+            local objectives = widget:GetQuestObjectives(activeID)
+            if #objectives > 0 then
+                for _, obj in ipairs(objectives) do
+                    tinsert(lines, (obj.finished and "|cff40ff40" or "|cffebebeb") .. obj.text .. "|r")
+                end
+            elseif widget.GetQuestLogObjectiveText then
+                local text = widget:GetQuestLogObjectiveText(activeID)
+                if text then tinsert(lines, text) end
+            end
+        end
+
+        if splitNote then tinsert(lines, "|cffffd100" .. splitNote .. "|r") end
+
+        return #lines > 0 and lines or nil
+    end
+
+    if status ~= "active" then return nil end
     local widget = AzerothCompendium.QuestWidget
     if widget == nil or widget.GetQuestObjectives == nil then return nil end
     local activeID = widget.GetActiveQuestID and widget:GetActiveQuestID(node.id) or node.id
@@ -2242,8 +2348,9 @@ end
 function ListBox.GetCardHeight(child)
     local flow = ListBox.flow
     local lines = child and child.node and ListBox.GetCardLines(child.node)
+    local visualLines = ListBox.CountCardLines(lines)
 
-    return flow.cardH + max(0, (lines and #lines or 1) - 1) * flow.lineH
+    return flow.cardH + max(0, visualLines - 1) * flow.lineH
 end
 
 function ListBox.GetFlowLineHeights(cards)
@@ -2476,8 +2583,9 @@ function ListBox.UpdateCard(card, child, selected)
     end
 
     local lines = ListBox.GetCardLines(node)
+    local visualLines = ListBox.CountCardLines(lines)
     card.sub:SetWordWrap(lines ~= nil)
-    if card.sub.SetMaxLines then card.sub:SetMaxLines(lines and #lines or 1) end
+    if card.sub.SetMaxLines then card.sub:SetMaxLines(lines and visualLines or 1) end
     if lines then
         card.sub:SetText(table.concat(lines, "\n"))
     elseif node.step and node.step.shortKey and status ~= "complete" then
@@ -2924,6 +3032,8 @@ local function UpdateListRow(row, entry, index, expanded, selectedKey)
         row.icon:Show()
         row.text:SetFontObject("GameFontNormal")
         local title = GetListQuestTitle(node)
+        local splitSuffix = ListBox.GetSplitSuffix(node)
+        if splitSuffix then title = title .. "  " .. splitSuffix end
         if entry.number then title = format("|cffa0a0a0%d.|r %s", entry.number, title) end
         row.text:SetText(title)
         row.right:SetText(GetListQuestRight(node))
@@ -3234,7 +3344,8 @@ local function CreateQuestDetail(tree)
         end
 
         local function AddSplitObjectives(questID)
-            if AzerothCompendium:GetQuestSplitObjectives(questID) == nil then return end
+            local split = AzerothCompendium:GetQuestSplitObjectives(questID)
+            if split == nil then return end
             for _, partInfo in ipairs({{"outside", "LID_QUESTTREEOUTSIDE"}, {"inside", "LID_QUESTTREEINSTANCE"}}) do
                 local owned, total, _, items, allDone = AzerothCompendium:GetQuestSplitProgress(questID, partInfo[1])
                 if total > 0 then
@@ -3245,6 +3356,9 @@ local function CreateQuestDetail(tree)
                         local hint = entry.hintKey and AzerothCompendium:Trans(entry.hintKey) or entry.npc or ""
                         AddItem(entry.id, 1, statusMark .. hint)
                     end
+                elseif partInfo[1] == "inside" and split.insideNote then
+                    AddHeader(AzerothCompendium:Trans(partInfo[2]))
+                    AddBody(AzerothCompendium:Trans(split.insideNote), 1, 0.82, 0)
                 end
             end
         end
@@ -4397,16 +4511,16 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             end
         end
 
-        local nodeH = 0
-        for _, node in ipairs(graph) do
-            node.h = GetNodeHeight(node, metrics)
-            nodeH = max(nodeH, node.h)
-        end
-
         local viewCols = max(1, floor((viewW - 2 * pad + gapX) / (metrics.minW + gapX)))
         local cols = max(viewCols, totalCols)
         local nodeW = metrics.minW
         if cols == viewCols then nodeW = max(metrics.minW, min(metrics.maxW, floor((viewW - 2 * pad - (cols - 1) * gapX) / cols))) end
+        local nodeH = 0
+        for _, node in ipairs(graph) do
+            node.h = GetNodeHeight(node, metrics, nodeW, self)
+            nodeH = max(nodeH, node.h)
+        end
+
         local rowStep = nodeH + gapY
         local colStep = nodeW + gapX
         local function HeaderHeight(section)

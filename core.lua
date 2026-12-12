@@ -1735,12 +1735,36 @@ AzerothCompendium.QUESTREQUIREDITEMS = AzerothCompendium.QUESTREQUIREDITEMS or {
 AzerothCompendium.QUESTNOTES = {
     [959] = "LID_QUESTOUTSIDESOLO",
     [2418] = "LID_QUESTLOWDROPNOTWORTH",
+    [7029] = "LID_QUESTVYLETONGUE",
+    [7041] = "LID_QUESTVYLETONGUE",
     [7067] = "LID_PARIAHSUMMARY",
     [7068] = "LID_QUESTOUTSIDEPOORGROUP",
     [7070] = "LID_QUESTOUTSIDEPOORGROUP",
 }
 
 AzerothCompendium.QUESTSPLITOBJECTIVES = {
+    [7029] = {
+        outsideItems = {
+            {id = 17696, hintKey = "LID_VYLETONGUEPOOL"},
+        },
+        insideItems = {},
+        outsideNote = "LID_VYLETONGUEOUTSIDE",
+        insideNote = "LID_VYLETONGUEINSIDE",
+        outsideShort = "LID_VYLETONGUEOUTSIDESHORT",
+        insideShort = "LID_VYLETONGUEINSIDESHORT",
+        summaryNote = "LID_QUESTVYLETONGUE",
+    },
+    [7041] = {
+        outsideItems = {
+            {id = 17696, hintKey = "LID_VYLETONGUEPOOL"},
+        },
+        insideItems = {},
+        outsideNote = "LID_VYLETONGUEOUTSIDE",
+        insideNote = "LID_VYLETONGUEINSIDE",
+        outsideShort = "LID_VYLETONGUEOUTSIDESHORT",
+        insideShort = "LID_VYLETONGUEINSIDESHORT",
+        summaryNote = "LID_QUESTVYLETONGUE",
+    },
     [7067] = {
         outsideItems = {
             {id = 17757, npc = "The Nameless Prophet", hintKey = "LID_PARIAHNAMELESS"},

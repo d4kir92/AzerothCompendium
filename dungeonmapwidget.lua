@@ -427,14 +427,15 @@ function MapWidget:OnPinEnter(pin)
         GameTooltip:SetText(row[5] or "")
         GameTooltip:AddLine(AzerothCompendium:Trans(row[1] == "queststart" and "LID_MAPPINQUESTSTART" or "LID_MAPPINQUESTEND"), 1, 0.82, 0)
         if row.hint ~= nil and row.hint ~= "" then GameTooltip:AddLine(row.hint, 0.6, 0.9, 1, true) end
-    elseif row[1] == "marker" then
+    elseif row[1] == "marker" or row[1] == "objective" then
         if row.label ~= nil and row.label ~= "" then
             GameTooltip:SetText(row.label)
             if row.tip ~= nil and row.tip ~= "" then GameTooltip:AddLine(row.tip, 1, 1, 1, true) end
         elseif row.tip ~= nil and row.tip ~= "" then
             GameTooltip:SetText(row.tip)
         else
-            GameTooltip:SetText(" ")
+            local fallbackTitle = row[1] == "objective" and row.questName or " "
+            GameTooltip:SetText(fallbackTitle ~= "" and fallbackTitle or " ")
         end
         if row.quest ~= nil then
             local qid = type(row.quest) == "number" and row.quest or (type(row.quest) == "table" and row.quest[1] or nil)

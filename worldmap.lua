@@ -261,8 +261,8 @@ function WorldMap.GetPins(level)
                     if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
                     tinsert(rows, row)
                 end
-            elseif kind == "marker" and entry[4] ~= nil and entry[4] ~= "" then
-                local row = {"marker", entry[2], entry[3], entry[4]}
+            elseif (kind == "marker" or kind == "objective") and entry[4] ~= nil and entry[4] ~= "" then
+                local row = {kind, entry[2], entry[3], entry[4]}
                 if entry.label ~= nil and entry.label ~= "" then row.label = entry.label end
                 if entry.tip ~= nil and entry.tip ~= "" then row.tip = entry.tip end
                 if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
@@ -369,7 +369,7 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["isItemPinVisible"] = function(row) return AzerothCompendium.MapPins.IsItemPinVisible(row) end,
     ["isMarkerPinVisible"] = function(row) return AzerothCompendium.MapPins.IsMarkerPinVisible(row) end,
     ["getQuestName"] = function(row)
-        local qid = row[1] == "marker" and (type(row.quest) == "number" and row.quest or type(row.quest) == "table" and row.quest[1]) or row[4]
+        local qid = (row[1] == "marker" or row[1] == "objective") and (type(row.quest) == "number" and row.quest or type(row.quest) == "table" and row.quest[1]) or row[4]
         return type(qid) == "number" and qid > 0 and AzerothCompendium:GetQuestNameByID(qid) or row.questName or row[5] or ""
     end,
     ["isBossKilled"] = function(row) return AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(row[4]) end,
@@ -823,6 +823,225 @@ function WorldMap.IsLocationOwner()
     return WorldMap.locationOwner
 end
 
+WorldMap.customPins = {}
+WorldMap.customState = {}
+
+function WorldMap.IsCustomSquareIcon(icon)
+    if type(icon) == "number" then return true end
+    if type(icon) ~= "string" then return false end
+    return strfind(strlower(icon), "^interface\\icons\\") ~= nil
+end
+
+function WorldMap.CreateCustomPin(parent)
+    local pin = CreateFrame("Button", nil, parent)
+    pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    pin.icon = pin:CreateTexture(nil, "ARTWORK")
+    pin.icon:SetAllPoints(pin)
+    pin.portrait = pin:CreateTexture(nil, "ARTWORK")
+    pin.portrait:SetPoint("TOPLEFT", pin, "TOPLEFT", 2, -2)
+    pin.portrait:SetPoint("BOTTOMRIGHT", pin, "BOTTOMRIGHT", -2, 2)
+    if pin.CreateMaskTexture ~= nil and pin.portrait.AddMaskTexture ~= nil then
+        pin.mask = pin:CreateMaskTexture()
+        pin.mask:SetAllPoints(pin.portrait)
+        pin.mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        pin.portrait:AddMaskTexture(pin.mask)
+    end
+    pin.ring = pin:CreateTexture(nil, "OVERLAY")
+    pin.ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    pin.ring:SetTexCoord(0, 0.6, 0, 0.6)
+    pin.ring:SetPoint("CENTER", pin, "CENTER", 0, 0)
+    pin.owned = pin:CreateTexture(nil, "OVERLAY", nil, 2)
+    pin.owned:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    pin.owned:SetSize(12, 12)
+    pin.owned:SetPoint("BOTTOMRIGHT", pin, "BOTTOMRIGHT", 2, -2)
+    pin.label = pin:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    pin.label:SetPoint("CENTER", pin, "CENTER", 0, 0)
+    local font, size = pin.label:GetFont()
+    if font ~= nil then pin.label:SetFont(font, size, "OUTLINE") end
+    pin:SetScript("OnEnter", function(sel)
+        local entry = sel.entry
+        if entry == nil then return end
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        local kind = entry[1]
+        if kind == "item" and type(entry[4]) == "number" then
+            if GameTooltip.SetItemByID ~= nil then
+                GameTooltip:SetItemByID(entry[4])
+            else
+                GameTooltip:SetHyperlink("item:" .. entry[4])
+            end
+            if entry.hint ~= nil and entry.hint ~= "" then GameTooltip:AddLine(entry.hint, 0.6, 0.9, 1, true) end
+        elseif kind == "queststart" or kind == "questend" then
+            GameTooltip:SetText(type(entry[4]) == "number" and AzerothCompendium:GetQuestNameByID(entry[4]) or "")
+            GameTooltip:AddLine(AzerothCompendium:Trans(kind == "queststart" and "LID_MAPPINQUESTSTART" or "LID_MAPPINQUESTEND"), 1, 0.82, 0)
+            if entry.hint ~= nil and entry.hint ~= "" then GameTooltip:AddLine(entry.hint, 0.6, 0.9, 1, true) end
+        elseif kind == "marker" or kind == "objective" then
+            local qid = type(entry.quest) == "number" and entry.quest or (type(entry.quest) == "table" and entry.quest[1] or nil)
+            local qName = type(qid) == "number" and qid > 0 and AzerothCompendium:GetQuestNameByID(qid) or nil
+            if entry.label ~= nil and entry.label ~= "" then
+                GameTooltip:SetText(entry.label)
+                if entry.tip ~= nil and entry.tip ~= "" then GameTooltip:AddLine(entry.tip, 1, 1, 1, true) end
+            elseif entry.tip ~= nil and entry.tip ~= "" then
+                GameTooltip:SetText(entry.tip)
+            else
+                GameTooltip:SetText(qName or " ")
+            end
+            if qName ~= nil and qName ~= "" and qName ~= entry.tip then GameTooltip:AddLine(qName, 1, 0.82, 0, true) end
+            if entry.hint ~= nil and entry.hint ~= "" then GameTooltip:AddLine(entry.hint, 0.6, 0.9, 1, true) end
+        end
+
+        GameTooltip:Show()
+    end)
+    pin:SetScript("OnLeave", function(sel)
+        if GameTooltip:IsOwned(sel) then GameTooltip:Hide() end
+    end)
+    pin:SetScript("OnClick", function(sel, button)
+        local hook = WorldMap.debugHook
+        if hook ~= nil and hook.isDebug ~= nil and hook.isDebug() and hook.onZonePinClick ~= nil and sel.entry ~= nil then
+            hook.onZonePinClick(sel.entry, button)
+        end
+    end)
+    return pin
+end
+
+function WorldMap.StyleCustomPin(pin, entry, size, isDebug)
+    local kind = entry[1]
+    pin.owned:Hide()
+    pin.label:Hide()
+    if kind == "item" then
+        local _, _, _, _, tex = AzerothCompendium:GetItemDisplay(entry[4])
+        pin.icon:Hide()
+        pin.portrait:SetTexture(tex or 134400)
+        pcall(pin.portrait.SetTexCoord, pin.portrait, 0.07, 0.93, 0.07, 0.93)
+        pin.portrait:Show()
+        pin.ring:SetSize(size * 1.45, size * 1.45)
+        pin.ring:SetVertexColor(1, 1, 1, 1)
+        pin.ring:Show()
+        local owned = not isDebug and AzerothCompendium.IsInstanceItemOwned ~= nil and AzerothCompendium:IsInstanceItemOwned(entry[4])
+        pin.portrait:SetVertexColor(owned and 0.65 or 1, owned and 0.65 or 1, owned and 0.65 or 1)
+        if owned then pin.owned:Show() end
+        return
+    end
+
+    if kind == "marker" or kind == "objective" then
+        local icon = entry[4] or 134400
+        if WorldMap.IsCustomSquareIcon(icon) then
+            pin.icon:Hide()
+            pin.portrait:SetTexture(icon)
+            pcall(pin.portrait.SetTexCoord, pin.portrait, 0.07, 0.93, 0.07, 0.93)
+            pin.portrait:SetVertexColor(1, 1, 1)
+            pin.portrait:Show()
+            pin.ring:SetSize(size * 1.45, size * 1.45)
+            local gold = kind == "objective" or entry.quest ~= nil
+            pin.ring:SetVertexColor(1, gold and 0.82 or 1, gold and 0.2 or 1, 1)
+            pin.ring:Show()
+        else
+            pin.portrait:Hide()
+            pin.ring:Hide()
+            pin.icon:Show()
+            if type(icon) == "string" and C_Texture ~= nil and C_Texture.GetAtlasInfo ~= nil and C_Texture.GetAtlasInfo(icon) ~= nil then
+                pin.icon:SetAtlas(icon)
+            else
+                pin.icon:SetTexture(tonumber(icon) or icon)
+            end
+        end
+        if entry.label ~= nil and entry.label ~= "" then
+            pin.label:SetText(entry.label)
+            pin.label:Show()
+        end
+        return
+    end
+
+    pin.portrait:Hide()
+    pin.ring:Hide()
+    pin.icon:Show()
+    pin.icon:SetTexture(kind == "queststart" and "Interface\\GossipFrame\\AvailableQuestIcon" or "Interface\\GossipFrame\\ActiveQuestIcon")
+end
+
+function WorldMap.IsCustomPinVisible(MapPins, entry, isDebug)
+    local kind = entry[1]
+    if kind ~= "item" and kind ~= "objective" and kind ~= "marker" and kind ~= "queststart" and kind ~= "questend" then return false end
+    if MapPins.IsHidden(entry) then return false end
+    if isDebug then return true end
+    if kind == "item" then return type(entry[4]) == "number" and MapPins.IsItemPinVisible(entry) end
+    if kind == "queststart" or kind == "questend" then return MapPins.IsQuestPinVisible(entry) end
+    return MapPins.IsMarkerPinVisible(entry)
+end
+
+function WorldMap.TryZoneDebugClick(button)
+    local hook = WorldMap.debugHook
+    if not IsShiftKeyDown() or not WorldMapFrame:IsShown() or (WorldMap.map ~= nil and WorldMap.map:IsShown()) then return false end
+    if hook == nil or hook.isDebug == nil or not hook.isDebug() or hook.onZoneCanvasClick == nil then return false end
+    local stitched = OpenMapAPI ~= nil and OpenMapAPI.IsStitched ~= nil and OpenMapAPI.IsStitched() or false
+    if stitched or (hook.isCursorOverDebugUI ~= nil and hook.isCursorOverDebugUI()) then return false end
+    local child = WorldMap.GetCanvas()
+    local mapID = WorldMapFrame.GetMapID ~= nil and WorldMapFrame:GetMapID() or nil
+    if child == nil or mapID == nil then return false end
+    local left, top = child:GetLeft(), child:GetTop()
+    local w, h = child:GetWidth(), child:GetHeight()
+    local scale = child:GetEffectiveScale()
+    if left == nil or top == nil or w == nil or w <= 0 or h == nil or h <= 0 or scale == nil or scale <= 0 then return false end
+    local cx, cy = GetCursorPosition()
+    local u = (cx / scale - left) / w
+    local v = (top - cy / scale) / h
+    if u < 0 or u > 1 or v < 0 or v > 1 then return false end
+    return hook.onZoneCanvasClick(mapID, u, v, button) == true
+end
+
+function WorldMap.UpdateCustomPins(force)
+    local child = WorldMap.GetCanvas()
+    if child == nil or WorldMapFrame == nil or WorldMapFrame.GetMapID == nil then return end
+    local mapID = WorldMapFrame:GetMapID()
+    local scale = child:GetScale()
+    local poiScale = WorldMap.GetPoiScale()
+    local isInstShown = WorldMap.map ~= nil and WorldMap.map:IsShown() == true
+    local hook = WorldMap.debugHook
+    local isDebug = hook ~= nil and hook.isDebug ~= nil and hook.isDebug() == true
+    local stitched = OpenMapAPI ~= nil and OpenMapAPI.IsStitched ~= nil and OpenMapAPI.IsStitched() or false
+    local last = WorldMap.customState
+    if not force and WorldMap.customKey == true and last.mapID == mapID and abs((last.scale or 0) - (scale or 0)) < 0.00005 and abs((last.poiScale or 0) - poiScale) < 0.00005 and last.isInstShown == isInstShown and last.isDebug == isDebug and last.stitched == stitched then return end
+    WorldMap.customKey = true
+    last.mapID, last.scale, last.poiScale, last.isInstShown, last.isDebug, last.stitched = mapID, scale, poiScale, isInstShown, isDebug, stitched
+    for _, pin in ipairs(WorldMap.customPins) do
+        pin:Hide()
+    end
+
+    if isInstShown or stitched or mapID == nil or scale == nil or scale <= 0 then return end
+    local MapPins = AzerothCompendium.MapPins
+    if MapPins == nil then return end
+    MapPins.Init()
+    local list = AzerothCompendium.INSTANCEMAPPINS and AzerothCompendium.INSTANCEMAPPINS[mapID]
+    if list == nil or #list == 0 then return end
+    local w, h = child:GetWidth(), child:GetHeight()
+    if w == nil or w <= 0 or h == nil or h <= 0 then return end
+    local count = 0
+    for _, entry in ipairs(list) do
+        if WorldMap.IsCustomPinVisible(MapPins, entry, isDebug) then
+            count = count + 1
+            local pin = WorldMap.customPins[count]
+            if pin == nil then
+                pin = WorldMap.CreateCustomPin(child)
+                WorldMap.customPins[count] = pin
+            end
+
+            local size = 24 * poiScale / scale
+            pin.entry = entry
+            pin:SetSize(size, size)
+            pin:SetFrameLevel(child:GetFrameLevel() + PIN_LEVEL + 5)
+            WorldMap.StyleCustomPin(pin, entry, size, isDebug)
+            local alpha = 1
+            if isDebug and hook.getPinAlpha ~= nil then
+                alpha = hook.getPinAlpha({debugEntry = entry}) or 1
+            elseif not isDebug and entry[1] == "item" and AzerothCompendium.IsInstanceItemQuestCompleted ~= nil and AzerothCompendium:IsInstanceItemQuestCompleted(entry[4]) then
+                alpha = 0.5
+            end
+            pin:SetAlpha(alpha)
+            pin:ClearAllPoints()
+            pin:SetPoint("CENTER", child, "TOPLEFT", w * entry[2], -h * entry[3])
+            pin:Show()
+        end
+    end
+end
+
 function WorldMap.UpdateLocations()
     local child = WorldMap.GetCanvas()
     if child == nil or WorldMapFrame.GetMapID == nil then return end
@@ -833,6 +1052,11 @@ function WorldMap.UpdateLocations()
     local meetingStonesOn = AzerothCompendium:GetSharedOption("MEETINGSTONEWORLDMAPPINS")
     local stitched = OpenMapAPI ~= nil and OpenMapAPI.IsStitched ~= nil and OpenMapAPI.IsStitched() or false
     local last = WorldMap.locationState
+    local prevMapID = last.mapID
+    WorldMap.UpdateCustomPins(false)
+    if WorldMap.debugHook ~= nil and WorldMap.debugHook.isDebug ~= nil and WorldMap.debugHook.isDebug() and WorldMap.debugHook.onWorldMapChanged ~= nil and prevMapID ~= mapID then
+        WorldMap.debugHook.onWorldMapChanged()
+    end
     if WorldMap.locationKey == true and last.mapID == mapID and abs((last.scale or 0) - (scale or 0)) < 0.00005 and abs(last.poiScale - poiScale) < 0.00005 and last.entrancesOn == entrancesOn and last.meetingStonesOn == meetingStonesOn and last.stitched == stitched then return end
     WorldMap.locationKey = true
     last.mapID, last.scale, last.poiScale, last.entrancesOn, last.meetingStonesOn, last.stitched = mapID, scale, poiScale, entrancesOn, meetingStonesOn, stitched
@@ -871,7 +1095,12 @@ if WorldMapFrame ~= nil then
     WorldMapFrame:HookScript("OnShow", AzerothCompendium.Profile("worldmap WorldMap OnShow", function()
         WorldMap.openMapReturnView = nil
         wipe(WorldMap.pinCache)
+        WorldMap.customKey = nil
         WorldMap.map:Invalidate()
+        if WorldMap.debugHook ~= nil and WorldMap.debugHook.onWorldMapChanged ~= nil then WorldMap.debugHook.onWorldMapChanged() end
+    end))
+    WorldMapFrame:HookScript("OnHide", AzerothCompendium.Profile("worldmap WorldMap OnHide", function()
+        if WorldMap.debugHook ~= nil and WorldMap.debugHook.onWorldMapChanged ~= nil then WorldMap.debugHook.onWorldMapChanged() end
     end))
 
     local updater = CreateFrame("FRAME", nil, WorldMapFrame)
@@ -891,6 +1120,7 @@ if WorldMapFrame ~= nil then
     clicks:SetScript("OnEvent", AzerothCompendium.ProfileEvent("worldmap Click", function(_, event, button)
         if button ~= "LeftButton" then return end
         if event == "GLOBAL_MOUSE_DOWN" then
+            if WorldMap.TryZoneDebugClick(button) then return end
             local insts, focus = WorldMap.GetOpenMapEntrance()
             local x, y = GetCursorPosition()
             local view = insts ~= nil and OpenMapAPI.GetView ~= nil and {OpenMapAPI.GetView()} or nil
@@ -970,5 +1200,38 @@ end
 
 function AzerothCompendiumAPI.RefreshInstanceMap()
     wipe(WorldMap.pinCache)
+    WorldMap.customKey = nil
     if WorldMap.map ~= nil then WorldMap.map:Invalidate() end
+    if WorldMapFrame ~= nil and WorldMapFrame:IsShown() then WorldMap.UpdateCustomPins(true) end
+end
+
+function AzerothCompendiumAPI.GetWorldMapDebugTarget()
+    if WorldMapFrame == nil or not WorldMapFrame:IsShown() then return nil end
+    if WorldMap.map ~= nil and WorldMap.map:IsShown() and WorldMap.map.GetCurrentLevel ~= nil then
+        local level, artFrame, levels = WorldMap.map:GetCurrentLevel()
+        if level ~= nil and artFrame ~= nil then
+            return {
+                kind = "worldmap_instance",
+                art = level.key,
+                frame = artFrame,
+                level = level,
+                levels = levels,
+                inst = level.inst,
+                name = level.name,
+            }
+        end
+    end
+
+    local mapID = WorldMapFrame.GetMapID ~= nil and WorldMapFrame:GetMapID() or nil
+    local canvas = WorldMap.GetCanvas()
+    if mapID == nil or canvas == nil then return nil end
+    local stitched = OpenMapAPI ~= nil and OpenMapAPI.IsStitched ~= nil and OpenMapAPI.IsStitched() or false
+    local info = C_Map ~= nil and C_Map.GetMapInfo ~= nil and C_Map.GetMapInfo(mapID) or nil
+    return {
+        kind = "worldmap_zone",
+        art = mapID,
+        frame = canvas,
+        name = info and info.name or nil,
+        stitched = stitched,
+    }
 end

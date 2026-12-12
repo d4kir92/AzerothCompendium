@@ -1355,7 +1355,7 @@ function Widget:BuildEntryLines(entry)
         if split then
             for _, part in ipairs({"outside", "inside"}) do
                 local _, total, done = AzerothCompendium:GetQuestSplitProgress(entry.id, part)
-                local note = total > 0 and AzerothCompendium:GetQuestSplitNote(entry.id, part)
+                local note = (total > 0 or (part == "inside" and split.insideNote ~= nil)) and AzerothCompendium:GetQuestSplitNote(entry.id, part)
                 if note then
                     if done then
                         tinsert(lines, {"- " .. note, 0.25, 1, 0.25})
