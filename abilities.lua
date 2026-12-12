@@ -415,9 +415,10 @@ function Abilities:FormatSectionChatLine(boss, section, lang, includeBoss, useLi
     if desc == noDesc then desc = "" end
 
     local prefix = ""
-    if includeBoss and boss then
-        local bossName = StripTitleTag(AzerothCompendium:GetBossName(boss, lang))
-        if bossName ~= "" then prefix = "[" .. bossName .. "] " end
+    if includeBoss then
+        local tag = "[" .. AzerothCompendium:Trans("LID_TITLE", lang) .. "] "
+        local bossName = boss and StripTitleTag(AzerothCompendium:GetBossName(boss, lang)) or ""
+        prefix = bossName ~= "" and (tag .. "[" .. bossName .. "] ") or tag
     end
 
     if desc ~= "" then return prefix .. label .. ": " .. desc end
@@ -429,11 +430,14 @@ function Abilities:FormatBossChatLines(boss, lang)
     local sections, overviewKey = self:GetBossSections(boss)
     local bossName = StripTitleTag(AzerothCompendium:GetBossName(boss, lang))
     local lines = {}
+    local tag = "[" .. AzerothCompendium:Trans("LID_TITLE", lang) .. "] "
     local overview = overviewKey and CleanText(self:GetText(overviewKey, lang)) or ""
     if overview ~= "" then
-        tinsert(lines, "[" .. bossName .. "] " .. overview)
+        tinsert(lines, tag .. "[" .. bossName .. "] " .. overview)
     elseif bossName ~= "" then
-        tinsert(lines, "[" .. bossName .. "] " .. AzerothCompendium:Trans("LID_ABILITIES", lang) .. ":")
+        tinsert(lines, tag .. "[" .. bossName .. "] " .. AzerothCompendium:Trans("LID_ABILITIES", lang) .. ":")
+    else
+        tinsert(lines, tag .. AzerothCompendium:Trans("LID_ABILITIES", lang) .. ":")
     end
 
     local AppendSection = nil
@@ -511,9 +515,15 @@ function Abilities:PostLines(lines, channel)
 
     if target == nil then
         if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+            local title = AzerothCompendium:Trans("LID_TITLE")
+            local plainTag = "[" .. title .. "]"
+            local coloredTag = "|cff55d2ff" .. plainTag .. "|r"
             for _, line in ipairs(lines) do
                 for _, chunk in ipairs(self:SplitChatMessage(line, 245)) do
-                    DEFAULT_CHAT_FRAME:AddMessage("|cff55d2ff[AzerothCompendium]|r " .. chunk)
+                    if strsub(chunk, 1, #plainTag) == plainTag then
+                        chunk = coloredTag .. strsub(chunk, #plainTag + 1)
+                    end
+                    DEFAULT_CHAT_FRAME:AddMessage(chunk)
                 end
             end
         end
