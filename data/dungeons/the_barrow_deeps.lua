@@ -89,6 +89,24 @@ local instance = {
 		},
 	},
 }
-local trash = {{18291}, {275985}, {278992}, {279511}, {279512},}
+local trash = {
+	{18291},
+	{275985},
+	{
+		[1] = 278992,
+		["itemClass"] = 4,
+	},
+	{279302},
+	{279304},
+	{279321},
+	{
+		[1] = 279511,
+		["itemClass"] = 4,
+	},
+	{
+		[1] = 279512,
+		["itemClass"] = 4,
+	},
+}
 tinsert(AzerothCompendium.INSTANCES, instance)
 AzerothCompendium.TRASH[instance.name] = trash
