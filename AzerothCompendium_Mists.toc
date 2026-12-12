@@ -98,11 +98,13 @@ data\mists\continents.lua
 
 data\mists\instance_wings.lua
 
+data\boss_abilities.lua
 profiler.lua
 core.lua
 wishliststars.lua
 questtree.lua
 itembrowser.lua
+abilities.lua
 theme.lua
 compendium.lua
 worldmap.lua

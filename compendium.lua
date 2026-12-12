@@ -2471,20 +2471,6 @@ local function GetLootList()
     return grouped, hidden, pending, #own + #shared
 end
 
-local function GetSpellList()
-    local list = {}
-    if selectedBoss == nil then return list end
-    local seen = {}
-    for _, spellID in ipairs(selectedBoss.spells or {}) do
-        local name = AzerothCompendium:GetSpellInfo(spellID)
-        if name ~= nil and not seen[name] then
-            seen[name] = true
-            tinsert(list, spellID)
-        end
-    end
-    return list
-end
-
 local function GetBossKey(boss)
     if boss == nil then return nil end
     if boss.recipes then return "recipes" end
@@ -4477,11 +4463,10 @@ local function RefreshDetail(keepLootScroll)
         end
         empty = count == 0
     elseif detailKind == "spells" then
-        compendium.spells:SetData(GetSpellList())
+        count = compendium.spells:SetBoss(selectedBoss)
         compendium.spells:Show()
         compendium.loot:Hide()
         if compendium.model then compendium.model:Hide() end
-        count = #compendium.spells.data
         showCount = true
         compendium.detailCount:SetText("")
         compendium.classFilter:Hide()
@@ -5582,35 +5567,6 @@ local function CreateWorldQuestItemRow(scroller)
             self.name:SetPoint("RIGHT", self, "RIGHT", -8, 0)
             self.detail:SetPoint("RIGHT", self, "RIGHT", -8, 0)
         end
-    end
-    return row
-end
-
-local function CreateSpellRow(scroller)
-    local row = CreateFrame("Button", nil, scroller)
-    StyleRow(row)
-    row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(26, 26)
-    row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
-    row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    row.name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-    row.name:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-    row.name:SetJustifyH("LEFT")
-    row:SetScript("OnEnter", function(sel)
-        if sel.spellID == nil then return end
-        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
-        GameTooltip:SetSpellByID(sel.spellID)
-        GameTooltip:Show()
-    end)
-
-    row:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
-    function row:Update(entry)
-        self.spellID = entry
-        local name, _, icon = AzerothCompendium:GetSpellInfo(entry)
-        self.icon:SetTexture(icon or 134400)
-        self.name:SetText(name or entry)
-        self.name:SetTextColor(0.9, 0.9, 0.9)
     end
     return row
 end
@@ -10243,9 +10199,8 @@ local function CreateJournal()
     worldQuestItemsEmpty:SetText(AzerothCompendium:Trans("LID_NOENTRIES"))
     worldQuestItemsEmpty:Hide()
     compendium.worldQuestItemsEmpty = worldQuestItemsEmpty
-    local spells = CreateScroller(compendium, LOOT_ROW_H, CreateSpellRow, 2)
-    spells.rowGap = 0
-    spells:SetRowHeight(LOOT_ROW_H)
+    local spells = AzerothCompendium:CreateAbilityView(compendium)
+    AddContentBorder(spells)
     spells:SetAllPoints(loot)
     spells:Hide()
     compendium.spells = spells
@@ -11585,6 +11540,37 @@ function MapPins.CreateDebugUI()
     MapPins.output = output
 end
 
+function MapPins.GetVersionHeader()
+    local version, build, _, toc = GetBuildInfo()
+    local clientFlavor = "Retail"
+    if type(toc) == "number" then
+        if toc >= 50000 and toc < 60000 then
+            clientFlavor = "Mists"
+        elseif toc >= 40000 and toc < 50000 then
+            clientFlavor = "Cataclysm"
+        elseif toc >= 30000 and toc < 40000 then
+            clientFlavor = "Wrath"
+        elseif toc >= 20000 and toc < 30000 then
+            clientFlavor = "TBC"
+        elseif toc >= 16000 and toc < 20000 then
+            clientFlavor = "WoW Forever"
+        elseif toc >= 11000 and toc < 16000 then
+            clientFlavor = "Classic Era"
+        end
+    end
+
+    local client = version or ""
+    if build ~= nil and build ~= "" then client = client ~= "" and (client .. "." .. tostring(build)) or tostring(build) end
+    if toc ~= nil then client = client ~= "" and format("%s, toc %d", client, toc) or format("toc %d", toc) end
+    local text = client ~= "" and format("-- %s (%s)", clientFlavor, client) or format("-- %s", clientFlavor)
+    local selectedFlavor = AzerothCompendium.GetFlavor ~= nil and AzerothCompendium:GetFlavor() or nil
+    if selectedFlavor ~= nil and selectedFlavor ~= "" then text = text .. " | view: " .. tostring(selectedFlavor) end
+    local addonVer = AzerothCompendium.GetAddonVersion ~= nil and AzerothCompendium:GetAddonVersion() or nil
+    if addonVer ~= nil and addonVer ~= "" then text = text .. " | AzerothCompendium v" .. tostring(addonVer) end
+
+    return text
+end
+
 function MapPins.DebugRefresh()
     if compendium == nil then return end
     if not MapPins.debug then
@@ -11615,7 +11601,8 @@ function MapPins.DebugRefresh()
 
     table.sort(lines)
     MapPins.output.title:SetText(format("Map pin corrections (%d)", #lines))
-    if not MapPins.output.edit:HasFocus() then MapPins.SetReadOnlyText(MapPins.output.edit, table.concat(lines, "\n")) end
+    local outputText = #lines > 0 and (MapPins.GetVersionHeader() .. "\n" .. table.concat(lines, "\n")) or ""
+    if not MapPins.output.edit:HasFocus() then MapPins.SetReadOnlyText(MapPins.output.edit, outputText) end
     MapPins.output:Show()
     local entry = MapPins.selected
     if entry == nil then

@@ -345,6 +345,20 @@ function AzerothCompendium:Trans(key, lang, ...)
     return LibTrans(self, key, lang or AzerothCompendium:GetLanguage(), ...)
 end
 
+function AzerothCompendium:GetChatLanguage()
+    local lang = self:GetConfig("DUNGEONTRACKER_CHATLANG", "enUS")
+    if type(lang) == "string" and lang ~= "" then return lang end
+
+    return "enUS"
+end
+
+function AzerothCompendium:SetChatLanguage(value)
+    if type(value) ~= "string" or value == "" then value = "enUS" end
+    self:SV(ACOTAB, "DUNGEONTRACKER_CHATLANG", value)
+    if self.DungeonTracker and self.DungeonTracker.RefreshPostPrompt then self.DungeonTracker:RefreshPostPrompt() end
+    if self.Abilities and self.Abilities.RefreshAll then self.Abilities:RefreshAll() end
+end
+
 function AzerothCompendium:SetClassFilter(value)
     AzerothCompendium:SetConfig("CLASSFILTER", value == true)
     if AzerothCompendium.SyncCompendiumClassFilter then AzerothCompendium:SyncCompendiumClassFilter() end
@@ -1305,11 +1319,12 @@ learnedBossLevels.frame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("cor
     end
 end))
 
-function AzerothCompendium:GetBossName(boss)
+function AzerothCompendium:GetBossName(boss, lang)
     if boss == nil then return "" end
-    if boss.recipes then return AzerothCompendium:Trans("LID_RECIPES") end
-    if boss.all then return AzerothCompendium:Trans("LID_ALLLOOT") end
-    if boss.trash then return AzerothCompendium:Trans("LID_TRASH") end
+    local targetLang = lang or AzerothCompendium:GetLanguage()
+    if boss.recipes then return AzerothCompendium:Trans("LID_RECIPES", targetLang) end
+    if boss.all then return AzerothCompendium:Trans("LID_ALLLOOT", targetLang) end
+    if boss.trash then return AzerothCompendium:Trans("LID_TRASH", targetLang) end
     if boss.standing ~= nil then
         local label = _G["FACTION_STANDING_LABEL" .. (boss.standing + 1)]
         if type(label) == "string" and label ~= "" then return label end
@@ -1317,20 +1332,29 @@ function AzerothCompendium:GetBossName(boss)
         return boss.name
     end
 
-    if boss.rank ~= nil then return AzerothCompendium:Trans("LID_RANK", nil, boss.rank) end
+    if boss.rank ~= nil then return AzerothCompendium:Trans("LID_RANK", targetLang, boss.rank) end
     if boss.setID ~= nil then
         local name = AzerothCompendium:GetItemSetName(boss.setID) or boss.name
-        local variant = boss.variantKey and AzerothCompendium:Trans(boss.variantKey) or boss.variant
+        local variant = boss.variantKey and AzerothCompendium:Trans(boss.variantKey, targetLang) or boss.variant
         if variant ~= nil and variant ~= "" then return name .. " (" .. variant .. ")" end
         return name
     end
     if boss.labelKey or boss.labelInstance then return AzerothCompendium:GetLabelText(boss) end
-    if boss.npcs and boss.npcs[1] and AzerothCompendium:GetLanguage() == GetLocale() then
+    if boss.npcs and boss.npcs[1] then
+        local entry = AzerothCompendium.BOSSABILITIES and AzerothCompendium.BOSSABILITIES[boss.npcs[1]]
+        if entry and entry.nameKey then
+            local locTable = AzerothCompendium.BOSSABILITYTEXT and AzerothCompendium.BOSSABILITYTEXT[targetLang]
+            if locTable and type(locTable[entry.nameKey]) == "string" and locTable[entry.nameKey] ~= "" then
+                return locTable[entry.nameKey]
+            end
+        end
+    end
+    if boss.npcs and boss.npcs[1] and targetLang == GetLocale() then
         local live = AzerothCompendium:GetBossCreatureName(boss)
         if live then return live end
     end
 
-    local names = AzerothCompendium:GetLanguage() == "deDE" and AzerothCompendium.BOSSNAMES or nil
+    local names = targetLang == "deDE" and AzerothCompendium.BOSSNAMES or nil
     if names then
         local localized = boss.npcs and boss.npcs[1] and names[boss.npcs[1]] or boss.name and names[boss.name]
         if localized then return localized end

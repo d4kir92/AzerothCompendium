@@ -121,10 +121,7 @@ function Tracker:IsAutoPostEnabled()
 end
 
 function Tracker:GetChatLanguage()
-    local lang = AzerothCompendium:GetConfig("DUNGEONTRACKER_CHATLANG", "enUS")
-    if type(lang) == "string" and lang ~= "" then return lang end
-
-    return "enUS"
+    return AzerothCompendium:GetChatLanguage()
 end
 
 function Tracker:GetRun()

@@ -441,10 +441,7 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
         ["value"] = AzerothCompendium:GetConfig("DUNGEONTRACKER_CHATLANG", "enUS"),
         ["added"] = "2026-12-10",
         ["func"] = function(value)
-            AzerothCompendium:SV(ACOTAB, "DUNGEONTRACKER_CHATLANG", value)
-            if AzerothCompendium.DungeonTracker and AzerothCompendium.DungeonTracker.RefreshPostPrompt then
-                AzerothCompendium.DungeonTracker:RefreshPostPrompt()
-            end
+            AzerothCompendium:SetChatLanguage(value)
         end,
     })
     acoset.trackerChatLang:EnableMouse(true)

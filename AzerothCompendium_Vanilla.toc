@@ -85,11 +85,13 @@ data\continents.lua
 
 data\classic_era\instance_wings.lua
 
+data\boss_abilities.lua
 profiler.lua
 core.lua
 wishliststars.lua
 questtree.lua
 itembrowser.lua
+abilities.lua
 theme.lua
 compendium.lua
 worldmap.lua

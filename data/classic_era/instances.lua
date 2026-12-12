@@ -45,7 +45,7 @@ AzerothCompendium.INSTANCES = {
 				["level"] = 16,
 				["model"] = 2007,
 				["loot"] = {},
-				["spells"] = {744},
+				["spells"] = {744, 14873},
 				["minLevel"] = 16,
 				["maxLevel"] = 16,
 			},

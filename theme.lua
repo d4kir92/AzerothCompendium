@@ -97,6 +97,7 @@ function AzerothCompendium:SetDesign(value, fromShared)
     Theme.design = value
     Theme:Refresh()
     Theme.PageText:RefreshAll()
+    if AzerothCompendium.Abilities and AzerothCompendium.Abilities.RefreshAll then AzerothCompendium.Abilities:RefreshAll() end
     if not fromShared and self.SetSharedSetting ~= nil then self:SetSharedSetting("DESIGN", value) end
 end
 
