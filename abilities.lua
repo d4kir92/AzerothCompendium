@@ -1,5 +1,5 @@
 local _, AzerothCompendium = ...
-local CreateFrame = AzerothCompendium.TraceEnv("abilities")
+local _, _, CreateFrame = AzerothCompendium.TraceEnv("abilities")
 
 local Abilities = {}
 AzerothCompendium.Abilities = Abilities
