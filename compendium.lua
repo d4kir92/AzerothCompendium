@@ -3271,7 +3271,7 @@ function MapPins.ParseItemArg(value)
     end
 
     if type(value) ~= "string" then return nil end
-    local id = tonumber(strmatch(value, "item:(%d+)") or strtrim(value))
+    local id = tonumber(strmatch(value, "item[:=](%d+)") or strtrim(value))
     if id ~= nil and id > 0 and floor(id) == id then return id end
     return nil
 end
@@ -3317,17 +3317,71 @@ function MapPins.GetQuestItems()
     local seen = {}
     local questSet = {}
     local questNames = {}
-    if selectedInstance ~= nil then
-        for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(selectedInstance)) do
-            for _, step in ipairs(AzerothCompendium:GetQuestChain(quest[1])) do
-                questSet[step[1]] = true
-                if questNames[step[1]] == nil then questNames[step[1]] = step[2] end
-                local item = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[step[1]]
-                if item ~= nil and not seen[item[1]] then
-                    seen[item[1]] = true
-                    local name = AzerothCompendium:GetItemDisplay(item[1]) or item[2] or tostring(item[1])
-                    tinsert(items, {format("%s (%d) - %s", name, item[1], step[2]), item[1]})
-                end
+    local target = MapPins.GetDebugTarget and MapPins.GetDebugTarget() or nil
+    local targetInst = target and target.inst or selectedInstance
+
+    local function AddItem(itemID, label, fallbackName)
+        if type(itemID) ~= "number" or itemID <= 0 or seen[itemID] then return end
+        seen[itemID] = true
+        local name = AzerothCompendium:GetItemDisplay(itemID) or fallbackName or tostring(itemID)
+        tinsert(items, {label ~= nil and label ~= "" and format("%s (%d) - %s", name, itemID, label) or format("%s (%d)", name, itemID), itemID})
+    end
+
+    local function AddQuestID(qid, title)
+        if type(qid) ~= "number" or qid <= 0 then return end
+        questSet[qid] = true
+        if questNames[qid] == nil then questNames[qid] = title or AzerothCompendium:GetQuestNameByID(qid) end
+        for _, step in ipairs(AzerothCompendium:GetQuestChain(qid)) do
+            questSet[step[1]] = true
+            if questNames[step[1]] == nil then questNames[step[1]] = step[2] end
+        end
+    end
+
+    if C_QuestLog ~= nil and C_QuestLog.GetNumQuestLogEntries ~= nil and C_QuestLog.GetInfo ~= nil then
+        local count = C_QuestLog.GetNumQuestLogEntries() or 0
+        for index = 1, count do
+            local info = C_QuestLog.GetInfo(index)
+            if info ~= nil and not info.isHeader and type(info.questID) == "number" and info.questID > 0 then
+                AddQuestID(info.questID, info.title)
+            end
+        end
+    elseif GetNumQuestLogEntries ~= nil and GetQuestLogTitle ~= nil then
+        local count = GetNumQuestLogEntries() or 0
+        for index = 1, count do
+            local title, _, _, isHeader, _, _, _, id = GetQuestLogTitle(index)
+            if not isHeader and type(id) == "number" and id > 0 then
+                AddQuestID(id, title)
+            end
+        end
+    end
+
+    if targetInst ~= nil then
+        for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(targetInst)) do
+            AddQuestID(quest[1], quest[4])
+        end
+        for _, quest in ipairs(targetInst.id and AzerothCompendium.QUESTS and AzerothCompendium.QUESTS[targetInst.id] or {}) do
+            if AzerothCompendium:IsQuestForFlavor(quest[1]) and not AzerothCompendium:IsQuestUnavailable(quest[1]) then
+                AddQuestID(quest[1], quest[4])
+            end
+        end
+    end
+
+    for qid in pairs(questSet) do
+        local qname = questNames[qid] or AzerothCompendium:GetQuestNameByID(qid) or tostring(qid)
+        local startItem = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[qid]
+        if startItem ~= nil then AddItem(startItem[1], qname, startItem[2]) end
+        local reqItem = AzerothCompendium.QUESTREQUIREDITEMS and AzerothCompendium.QUESTREQUIREDITEMS[qid]
+        if reqItem ~= nil then AddItem(reqItem[1], qname, reqItem[2]) end
+        local split = AzerothCompendium.QUESTSPLITOBJECTIVES and AzerothCompendium.QUESTSPLITOBJECTIVES[qid]
+        if split ~= nil then
+            for _, entry in ipairs(split.outsideItems or {}) do
+                if type(entry) == "table" then AddItem(entry.id, qname) end
+            end
+            for _, entry in ipairs(split.insideItems or {}) do
+                if type(entry) == "table" then AddItem(entry.id, qname) end
+            end
+            for _, itemID in ipairs(split.doneItems or {}) do
+                AddItem(itemID, qname)
             end
         end
     end
@@ -3337,20 +3391,15 @@ function MapPins.GetQuestItems()
         if ok and type(extra) == "table" then
             for _, pair in ipairs(extra) do
                 local itemID, questID = pair[1], pair[2]
-                if type(itemID) == "number" and itemID > 0 and not seen[itemID] then
-                    seen[itemID] = true
-                    local name = AzerothCompendium:GetItemDisplay(itemID) or tostring(itemID)
-                    local qname = questNames[questID] or AzerothCompendium:GetQuestNameByID(questID) or tostring(questID)
-                    tinsert(items, {format("%s (%d) - %s", name, itemID, qname), itemID})
-                end
+                local qname = questNames[questID] or AzerothCompendium:GetQuestNameByID(questID) or tostring(questID)
+                AddItem(itemID, qname)
             end
         end
     end
 
-    local attunement = AzerothCompendium:GetAttunement(selectedInstance)
-    if attunement ~= nil and attunement.opens ~= nil and attunement.key ~= nil and not seen[attunement.key] then
-        seen[attunement.key] = true
-        tinsert(items, {format("%s (%d) - %s", AzerothCompendium:GetItemDisplay(attunement.key) or tostring(attunement.key), attunement.key, AzerothCompendium:Trans("LID_QUESTTREEATTUNE")), attunement.key})
+    local attunement = targetInst ~= nil and AzerothCompendium:GetAttunement(targetInst) or nil
+    if attunement ~= nil and attunement.opens ~= nil and attunement.key ~= nil then
+        AddItem(attunement.key, AzerothCompendium:Trans("LID_QUESTTREEATTUNE"))
     end
 
     MapPins.AddBagQuestItems(items, seen)
@@ -3364,6 +3413,20 @@ function MapPins.FindQuestForItem(itemID, nodes)
         questSet[node.id] = true
         local item = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[node.id]
         if item ~= nil and item[1] == itemID then return node.id end
+        local req = AzerothCompendium.QUESTREQUIREDITEMS and AzerothCompendium.QUESTREQUIREDITEMS[node.id]
+        if req ~= nil and req[1] == itemID then return node.id end
+        local split = AzerothCompendium.QUESTSPLITOBJECTIVES and AzerothCompendium.QUESTSPLITOBJECTIVES[node.id]
+        if split ~= nil then
+            for _, entry in ipairs(split.outsideItems or {}) do
+                if type(entry) == "table" and entry.id == itemID then return node.id end
+            end
+            for _, entry in ipairs(split.insideItems or {}) do
+                if type(entry) == "table" and entry.id == itemID then return node.id end
+            end
+            for _, id in ipairs(split.doneItems or {}) do
+                if id == itemID then return node.id end
+            end
+        end
     end
 
     for _, provider in pairs(MapPins.questItemProviders) do
@@ -3852,12 +3915,24 @@ function MapPins.GetQuestOptions()
         end
     end
 
-    if selectedInstance ~= nil then
-        for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(selectedInstance)) do
+    local target = MapPins.GetDebugTarget and MapPins.GetDebugTarget() or nil
+    local targetInst = target and target.inst or selectedInstance
+    if targetInst ~= nil then
+        for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(targetInst)) do
             for _, step in ipairs(AzerothCompendium:GetQuestChain(quest[1])) do
                 if not seen[step[1]] then
                     seen[step[1]] = true
                     tinsert(options, {format("%s (%d)", step[2], step[1]), step[1]})
+                end
+            end
+        end
+        for _, quest in ipairs(targetInst.id and AzerothCompendium.QUESTS and AzerothCompendium.QUESTS[targetInst.id] or {}) do
+            if AzerothCompendium:IsQuestForFlavor(quest[1]) and not AzerothCompendium:IsQuestUnavailable(quest[1]) then
+                for _, step in ipairs(AzerothCompendium:GetQuestChain(quest[1])) do
+                    if not seen[step[1]] then
+                        seen[step[1]] = true
+                        tinsert(options, {format("%s (%d)", step[2], step[1]), step[1]})
+                    end
                 end
             end
         end
@@ -11276,6 +11351,11 @@ function MapPins.ShowArgMenu(owner, entry)
         end
     elseif entry[1] == "item" then
         options = MapPins.GetQuestItems()
+        if #options == 0 then
+            AzerothCompendium:INFO("No quest items found (enter an Item ID or paste a Wowhead link in Item ID)")
+            if MapPins.editor ~= nil and MapPins.editor.texts ~= nil and MapPins.editor.texts.itemId ~= nil then MapPins.editor.texts.itemId:SetFocus() end
+            return
+        end
     elseif entry[1] == "queststart" or entry[1] == "questend" then
         options = MapPins.GetQuestOptions()
     elseif entry[1] == "level" then

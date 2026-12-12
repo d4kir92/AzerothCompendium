@@ -1740,6 +1740,7 @@ AzerothCompendium.QUESTNOTES = {
     [7067] = "LID_PARIAHSUMMARY",
     [7068] = "LID_QUESTOUTSIDEPOORGROUP",
     [7070] = "LID_QUESTOUTSIDEPOORGROUP",
+    [93404] = "LID_QUESTROTANDREGRET",
 }
 
 AzerothCompendium.QUESTSPLITOBJECTIVES = {
@@ -1781,6 +1782,16 @@ AzerothCompendium.QUESTSPLITOBJECTIVES = {
         insideNote = "LID_PARIAHINSIDE",
         summaryNote = "LID_PARIAHSUMMARY",
     },
+    [93404] = {
+        insideItems = {
+            {id = 258296, hintKey = "LID_ROTANDREGRETGEYSER"},
+        },
+        insideNote = "LID_ROTANDREGRETINSIDE",
+        insideShort = "LID_ROTANDREGRETINSIDESHORT",
+        afterNote = "LID_ROTANDREGRETAFTER",
+        afterShort = "LID_ROTANDREGRETAFTERSHORT",
+        summaryNote = "LID_QUESTROTANDREGRET",
+    },
 }
 
 function AzerothCompendium:GetQuestSplitObjectives(questID)
@@ -1821,7 +1832,7 @@ end
 function AzerothCompendium:GetQuestSplitNote(questID, part)
     local split = AzerothCompendium:GetQuestSplitObjectives(questID)
     if split == nil then return nil end
-    local key = part == "outside" and split.outsideNote or part == "inside" and split.insideNote or split.summaryNote
+    local key = part == "outside" and split.outsideNote or part == "inside" and split.insideNote or part == "after" and split.afterNote or split.summaryNote
     if key == nil then return nil end
     local text = AzerothCompendium:Trans(key)
     if part == "outside" or part == "inside" then
@@ -1869,6 +1880,11 @@ function AzerothCompendium:AddQuestSplitTooltipLines(questID)
                 end
             end
         end
+    end
+
+    if split.afterNote ~= nil then
+        GameTooltip:AddLine(AzerothCompendium:Trans("LID_QUESTTREEAFTER"), allDone and 0.25 or 1, allDone and 1 or 0.82, allDone and 0.25 or 0)
+        GameTooltip:AddLine(AzerothCompendium:Trans(split.afterNote), allDone and 0.55 or 0.92, allDone and 0.85 or 0.92, allDone and 0.55 or 0.92, true)
     end
 end
 
@@ -3330,9 +3346,12 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         end
 
         if split ~= nil then
+            local hasBeforeOutside = (split.outsideItems ~= nil and #split.outsideItems > 0) or split.outsideNote ~= nil
+            local hasAfterOutside = split.afterNote ~= nil
             for _, group in ipairs(groups) do
-                if group.section == 2 and group.accept then group.outsideObjective = true end
+                if hasBeforeOutside and group.section == 2 and group.accept then group.outsideObjective = true end
                 if group.section == 3 and group.objective then group.splitInside = true end
+                if hasAfterOutside and group.section == 4 and group.turnin then group.afterObjective = true end
             end
         end
 

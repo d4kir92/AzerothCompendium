@@ -527,7 +527,9 @@ function Widget:ResolveTarget(inst, group, status)
     if status == "active" then
         local split = AzerothCompendium:GetQuestSplitObjectives(id)
         if split then
-            local outsideDone = AzerothCompendium:IsQuestSplitPartDone(id, "outside")
+            local hasOutside = split.outsideItems ~= nil and #split.outsideItems > 0
+            local hasAfter = split.afterNote ~= nil
+            local outsideDone = not hasOutside or AzerothCompendium:IsQuestSplitPartDone(id, "outside")
             local insideDone = AzerothCompendium:IsQuestSplitPartDone(id, "inside")
             if not insideDone then
                 target.inside = true
@@ -537,9 +539,13 @@ function Widget:ResolveTarget(inst, group, status)
                 if entrance then target.mapID, target.x, target.y = entrance[1], entrance[2], entrance[3] end
             end
 
-            if not outsideDone then
+            if not outsideDone or (insideDone and hasAfter) then
                 if target.inside then target.outsideAlso = true end
-                if giver then
+                if insideDone and hasAfter and ender and ender[1] then
+                    target.npc = ender[5]
+                    target.mapID, target.x, target.y = ender[1], ender[2], ender[3]
+                    target.zone = GetMapName(ender[1])
+                elseif giver then
                     local mapID, x, y, instanceID = AzerothCompendium:GetQuestGiverLocation(id)
                     target.npc = giver[5]
                     if mapID then target.mapID, target.x, target.y = mapID, x, y end
@@ -1353,9 +1359,10 @@ function Widget:BuildEntryLines(entry)
 
         local split = AzerothCompendium:GetQuestSplitObjectives(entry.id)
         if split then
-            for _, part in ipairs({"outside", "inside"}) do
+            for _, part in ipairs({"outside", "inside", "after"}) do
                 local _, total, done = AzerothCompendium:GetQuestSplitProgress(entry.id, part)
-                local note = (total > 0 or (part == "inside" and split.insideNote ~= nil)) and AzerothCompendium:GetQuestSplitNote(entry.id, part)
+                if part == "after" then done = AzerothCompendium:IsQuestCompleted(entry.id) or AzerothCompendium:IsQuestReadyForTurnIn(entry.id) end
+                local note = (total > 0 or (part == "inside" and split.insideNote ~= nil) or (part == "after" and split.afterNote ~= nil)) and AzerothCompendium:GetQuestSplitNote(entry.id, part)
                 if note then
                     if done then
                         tinsert(lines, {"- " .. note, 0.25, 1, 0.25})

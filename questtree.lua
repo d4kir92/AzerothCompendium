@@ -966,6 +966,7 @@ local function GetNodeNote(node)
 
     if node.phases and node.phases.outsideObjective then return AzerothCompendium:GetQuestSplitNote(node.id, "outside") end
     if node.phases and node.phases.splitInside then return AzerothCompendium:GetQuestSplitNote(node.id, "inside") end
+    if node.phases and node.phases.afterObjective then return AzerothCompendium:GetQuestSplitNote(node.id, "after") end
 
     return AzerothCompendium:GetQuestNote(node.id)
 end
@@ -2280,6 +2281,10 @@ function ListBox.GetSplitSuffix(node)
             local color = GetQuestStatus(node.id, node) == "complete" and "|cff40ff40" or "|cffffd100"
             return format("%s%s|r", color, AzerothCompendium:Trans(split.insideShort))
         end
+    elseif node.phases.afterObjective and split.afterShort then
+        local st = GetQuestStatus(node.id, node)
+        local color = (st == "complete" or st == "ready") and "|cff40ff40" or "|cffffd100"
+        return format("%s%s|r", color, AzerothCompendium:Trans(split.afterShort))
     end
 
     return nil
@@ -2323,6 +2328,14 @@ function ListBox.GetCardLines(node)
         if splitNote then tinsert(lines, "|cffffd100" .. splitNote .. "|r") end
 
         return #lines > 0 and lines or nil
+    end
+
+    if phases and phases.afterObjective and status ~= "complete" and status ~= "ready" then
+        local splitNote = AzerothCompendium:GetQuestSplitNote(node.id, "after")
+        if splitNote then
+            if status == "active" then return {"|cffffd100" .. splitNote .. "|r"} end
+            return {AzerothCompendium:Trans(STATUS_TEXT[status] or "LID_QUESTNOTACCEPTED"), "|cffffd100" .. splitNote .. "|r"}
+        end
     end
 
     if status ~= "active" then return nil end
@@ -3360,6 +3373,10 @@ local function CreateQuestDetail(tree)
                     AddHeader(AzerothCompendium:Trans(partInfo[2]))
                     AddBody(AzerothCompendium:Trans(split.insideNote), 1, 0.82, 0)
                 end
+            end
+            if split.afterNote then
+                AddHeader(AzerothCompendium:Trans("LID_QUESTTREEAFTER"))
+                AddBody(AzerothCompendium:Trans(split.afterNote), 1, 0.82, 0)
             end
         end
 

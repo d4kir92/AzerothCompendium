@@ -7,6 +7,8 @@ local NATIVE_CHECK_MAX_ID = 1000
 local ENTRANCE_SIZE = 32
 local MEETING_STONE_SIZE = 20
 local MEETING_STONE_INSET = 3
+local CUSTOM_PIN_SIZE = 24
+local CUSTOM_PIN_RING_SCALE = 1.55
 local PIN_LEVEL = 2000
 local POI_START_SCALE = 1
 local POI_END_SCALE = 1.2
@@ -913,7 +915,7 @@ function WorldMap.StyleCustomPin(pin, entry, size, isDebug)
         pin.portrait:SetTexture(tex or 134400)
         pcall(pin.portrait.SetTexCoord, pin.portrait, 0.07, 0.93, 0.07, 0.93)
         pin.portrait:Show()
-        pin.ring:SetSize(size * 1.45, size * 1.45)
+        pin.ring:SetSize((size - 4) * CUSTOM_PIN_RING_SCALE, (size - 4) * CUSTOM_PIN_RING_SCALE)
         pin.ring:SetVertexColor(1, 1, 1, 1)
         pin.ring:Show()
         local owned = not isDebug and AzerothCompendium.IsInstanceItemOwned ~= nil and AzerothCompendium:IsInstanceItemOwned(entry[4])
@@ -930,7 +932,7 @@ function WorldMap.StyleCustomPin(pin, entry, size, isDebug)
             pcall(pin.portrait.SetTexCoord, pin.portrait, 0.07, 0.93, 0.07, 0.93)
             pin.portrait:SetVertexColor(1, 1, 1)
             pin.portrait:Show()
-            pin.ring:SetSize(size * 1.45, size * 1.45)
+            pin.ring:SetSize((size - 4) * CUSTOM_PIN_RING_SCALE, (size - 4) * CUSTOM_PIN_RING_SCALE)
             local gold = kind == "objective" or entry.quest ~= nil
             pin.ring:SetVertexColor(1, gold and 0.82 or 1, gold and 0.2 or 1, 1)
             pin.ring:Show()
@@ -1023,11 +1025,13 @@ function WorldMap.UpdateCustomPins(force)
                 WorldMap.customPins[count] = pin
             end
 
-            local size = 24 * poiScale / scale
+            local pinScale = poiScale / scale
+            if pinScale <= 0 then pinScale = 1 end
             pin.entry = entry
-            pin:SetSize(size, size)
+            pin:SetSize(CUSTOM_PIN_SIZE, CUSTOM_PIN_SIZE)
+            pin:SetScale(pinScale)
             pin:SetFrameLevel(child:GetFrameLevel() + PIN_LEVEL + 5)
-            WorldMap.StyleCustomPin(pin, entry, size, isDebug)
+            WorldMap.StyleCustomPin(pin, entry, CUSTOM_PIN_SIZE, isDebug)
             local alpha = 1
             if isDebug and hook.getPinAlpha ~= nil then
                 alpha = hook.getPinAlpha({debugEntry = entry}) or 1
@@ -1036,7 +1040,7 @@ function WorldMap.UpdateCustomPins(force)
             end
             pin:SetAlpha(alpha)
             pin:ClearAllPoints()
-            pin:SetPoint("CENTER", child, "TOPLEFT", w * entry[2], -h * entry[3])
+            pin:SetPoint("CENTER", child, "TOPLEFT", w * entry[2] / pinScale, -h * entry[3] / pinScale)
             pin:Show()
         end
     end
