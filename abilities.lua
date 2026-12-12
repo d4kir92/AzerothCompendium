@@ -309,6 +309,19 @@ end
 function Abilities:GetSectionDescription(section, lang)
     if type(section) ~= "table" then return "" end
     lang = lang or AzerothCompendium:GetLanguage()
+    local clientLocale = GetLocale and GetLocale() or "enUS"
+    local isGenerated = type(section.desc) == "string" and strsub(section.desc, 1, 2) == "S_"
+
+    if section.desc and not isGenerated then
+        local curated = self:GetText(section.desc, lang)
+        if type(curated) == "string" and curated ~= "" then return curated end
+    end
+
+    if lang == clientLocale and section.spellID then
+        local live = self:GetLiveSpellDescription(section.spellID)
+        if type(live) == "string" and live ~= "" then return live end
+    end
+
     if section.desc then
         local localized = self:GetText(section.desc, lang)
         if type(localized) == "string" and localized ~= "" then return localized end

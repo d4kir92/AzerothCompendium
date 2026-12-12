@@ -99,6 +99,17 @@ data\mists\continents.lua
 data\mists\instance_wings.lua
 
 data\boss_abilities.lua
+locale\abilities\enUS.lua
+locale\abilities\deDE.lua
+locale\abilities\esES.lua
+locale\abilities\esMX.lua
+locale\abilities\frFR.lua
+locale\abilities\itIT.lua
+locale\abilities\koKR.lua
+locale\abilities\ptBR.lua
+locale\abilities\ruRU.lua
+locale\abilities\zhCN.lua
+locale\abilities\zhTW.lua
 profiler.lua
 core.lua
 wishliststars.lua
