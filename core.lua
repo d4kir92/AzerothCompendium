@@ -2171,7 +2171,7 @@ function AzerothCompendium:GetQuestRequiredLevel(quest)
     return AzerothCompendium.QUESTREQUIREDLEVELS and AzerothCompendium.QUESTREQUIREDLEVELS[questID] or 0
 end
 
-AzerothCompendium.PLACEHOLDER_QUEST_PATTERNS = {"^%s*<", "<UNUSED>", "<NYI>", "<TXT>", "<DEPRECATED>", "%[UNUSED%]", "%[NYI%]", "%[PH%]", "%[DEPRECATED%]", "^zzOLD", "^ZZOLD"}
+AzerothCompendium.PLACEHOLDER_QUEST_PATTERNS = {"^%s*<", "<UNUSED>", "<NYI>", "<TXT>", "<DEPRECATED>", "%[UNUSED%]", "%[NYI%]", "%[PH%]", "%[DEPRECATED%]", "^zzOLD", "^ZZOLD", "^REUSE"}
 local placeholderQuests = {}
 local function MatchesPlaceholderPattern(name)
     if name == nil then return false end
