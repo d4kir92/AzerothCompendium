@@ -231,6 +231,7 @@ function WorldMap.GetPins(level)
     local hidden = {}
     for _, entry in ipairs(AzerothCompendium.INSTANCEMAPPINS and AzerothCompendium.INSTANCEMAPPINS[level.key] or {}) do
         if not MapPins.IsHidden(entry) then
+            local prevCount = #rows
             local kind = entry[1]
             if kind == "boss" then
                 local boss = MapPins.FindBoss(entry[4], inst)
@@ -274,6 +275,9 @@ function WorldMap.GetPins(level)
                 tinsert(rows, row)
             elseif kind == "entrance" then
                 tinsert(rows, {"entrance", entry[2], entry[3], inst ~= nil and inst.type == "raid" and "raid" or nil})
+            end
+            if #rows > prevCount and type(entry.minimap) == "table" then
+                rows[#rows].minimap = entry.minimap
             end
         end
     end
