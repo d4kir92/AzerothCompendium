@@ -284,6 +284,9 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
     acoset:AddSearch()
     acoset.search.acoSearch = true
     acoset.search.acoPlaceholder = function() return AzerothCompendium:Trans("LID_SEARCH") end
+    acoset.search:HookScript("OnTextChanged", function(sel, userInput)
+        AzerothCompendium:HandleSearchMovementGuard(sel, userInput)
+    end)
     acoset.baseHeaderHeight = acoset.headerHeight
     acoset.baseSearchHeight = acoset.search:GetHeight()
     AzerothCompendium:AddLayout(acoset.search, function(modern)

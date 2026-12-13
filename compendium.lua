@@ -8187,6 +8187,7 @@ function AzerothCompendium:CreateInstanceControls()
     popupSearch:SetFontObject("ChatFontNormal")
     popupSearch:SetAutoFocus(false)
     popupSearch:SetScript("OnTextChanged", function(sel, userInput)
+        if AzerothCompendium:HandleSearchMovementGuard(sel, userInput) then return end
         local query = Lower(strtrim(sel:GetText() or ""))
         if query == (instances.popupSearch or "") then return end
         instances.popupSearch = query
@@ -8254,7 +8255,7 @@ function AzerothCompendium:CreateInstanceControls()
             end
         end
 
-        popupSearch:SetFocus()
+        if not AzerothCompendium:IsPlayerMovingSafe() then popupSearch:SetFocus() end
     end
 
     instanceDropdown:SetScript("OnClick", function()
@@ -8277,7 +8278,7 @@ function AzerothCompendium:CreateInstanceControls()
     tabKey:SetScript("OnEvent", function(sel, event) sel:SetActive(event == "PLAYER_REGEN_ENABLED") end)
     tabKey:SetScript("OnKeyDown", function(sel, key)
         if InCombatLockdown() then return end
-        local consume = key == "TAB" and instanceDropdown:IsVisible() and not instancePopup:IsShown() and not (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus())
+        local consume = key == "TAB" and instanceDropdown:IsVisible() and not instancePopup:IsShown() and not (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()) and not AzerothCompendium:IsPlayerMovingSafe()
         sel:SetPropagateKeyboardInput(not consume)
         if consume then instancePopup:Open() end
     end)
@@ -9229,6 +9230,7 @@ local function CreateJournal()
     search:SetText(savedSearchText)
     search.acoQuery = Lower(strtrim(savedSearchText or ""))
     search:SetScript("OnTextChanged", function(sel, userInput)
+        if AzerothCompendium:HandleSearchMovementGuard(sel, userInput) then return end
         local query = Lower(strtrim(sel:GetText() or ""))
         if query == sel.acoQuery and query == searchText then return end
         sel.acoQuery = query

@@ -409,7 +409,8 @@ function Browser:Create(parent)
             input.placeholder:SetWordWrap(false)
             input.placeholder:SetText(bound and (bound == "max" and "Max" or "Min") or AC:Trans("LID_ITEMSEARCHPLACEHOLDER"))
         end
-        input:SetScript("OnTextChanged", function(box)
+        input:SetScript("OnTextChanged", function(box, userInput)
+            if box.acoSearch and AC:HandleSearchMovementGuard(box, userInput) then return end
             if box.placeholder then box.placeholder:SetShown(box:GetText() == "") end
             self.offset = 0
             self:Refresh()

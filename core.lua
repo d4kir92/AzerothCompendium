@@ -33,6 +33,37 @@ function AzerothCompendium:CreateMenuButton(name, parent)
     return button
 end
 
+function AzerothCompendium:IsPlayerMovingSafe()
+    if type(IsPlayerMoving) == "function" then
+        local moving = IsPlayerMoving()
+        if type(issecretvalue) == "function" and issecretvalue(moving) then return false end
+        return moving == true
+    end
+
+    if type(GetUnitSpeed) == "function" then
+        local speed = GetUnitSpeed("player")
+        if type(issecretvalue) == "function" and issecretvalue(speed) then return false end
+        return type(speed) == "number" and speed > 0
+    end
+
+    return false
+end
+
+function AzerothCompendium:HasMovementKeySpam(text)
+    if type(text) ~= "string" or #text < 3 then return false end
+    local lower = string.lower(text)
+    return string.find(lower, "www", 1, true) ~= nil or string.find(lower, "aaa", 1, true) ~= nil or string.find(lower, "sss", 1, true) ~= nil or string.find(lower, "ddd", 1, true) ~= nil
+end
+
+function AzerothCompendium:HandleSearchMovementGuard(box, userInput)
+    if box == nil or not userInput then return false end
+    local text = box.GetText and box:GetText() or ""
+    if not self:HasMovementKeySpam(text) then return false end
+    if box.SetText then box:SetText("") end
+    if box.ClearFocus then box:ClearFocus() end
+    return true
+end
+
 local function IsOpposingQuestSide(side)
     local faction = UnitFactionGroup and UnitFactionGroup("player")
 
