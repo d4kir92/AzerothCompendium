@@ -2946,11 +2946,13 @@ function Widget:ProjectMapPoint(point, mapID)
 end
 
 function Widget:GetWaypointFrameLevel()
-    if WorldMapFrame == nil or WorldMapFrame.GetPinFrameLevelsManager == nil then return nil end
+    if InCombat() or WorldMapFrame == nil or WorldMapFrame.GetPinFrameLevelsManager == nil then return nil end
     local manager = WorldMapFrame:GetPinFrameLevelsManager()
     if manager == nil or manager.GetValidFrameLevel == nil then return nil end
+    local ok, level = pcall(manager.GetValidFrameLevel, manager, "PIN_FRAME_LEVEL_WAYPOINT_LOCATION")
+    if ok and type(level) == "number" then return level end
 
-    return manager:GetValidFrameLevel("PIN_FRAME_LEVEL_WAYPOINT_LOCATION")
+    return nil
 end
 
 function Widget:IsMapPinTracked(pin)

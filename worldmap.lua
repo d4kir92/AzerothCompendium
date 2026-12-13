@@ -527,11 +527,24 @@ function WorldMap.OnPinClick(pin, button)
         end
 
         if WorldMapFrame == nil then return end
-        if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
-        if WorldMapFrame.SetMapID ~= nil and not (InCombatLockdown ~= nil and InCombatLockdown()) then WorldMapFrame:SetMapID(group.mapID) end
+        local level = #group.entries == 1 and WorldMap.GetLevelIndex(group.entries[1]) or nil
+        local needOpen = not WorldMapFrame:IsShown() or WorldMapFrame.GetMapID ~= nil and WorldMapFrame:GetMapID() ~= group.mapID
+        if needOpen then
+            if InCombatLockdown ~= nil and InCombatLockdown() then return end
+            if AzerothCompendium:CanOpenWorldMapTo() then
+                AzerothCompendium:OpenWorldMapTo(group.mapID)
+            else
+                if not WorldMapFrame:IsShown() then ShowUIPanel(WorldMapFrame) end
+                if WorldMapFrame.SetMapID ~= nil then WorldMapFrame:SetMapID(group.mapID) end
+            end
+        end
         WorldMap.returnMapID = group.mapID
         WorldMap.OnPinLeave(pin)
-        WorldMap.map:Show(ids, #group.entries == 1 and WorldMap.GetLevelIndex(group.entries[1]) or nil)
+        if WorldMapFrame:IsShown() and (WorldMapFrame.GetMapID == nil or WorldMapFrame:GetMapID() == group.mapID) then
+            WorldMap.map:Show(ids, level)
+        elseif C_Timer ~= nil and C_Timer.After ~= nil then
+            C_Timer.After(0, function() WorldMap.map:Show(ids, level) end)
+        end
         return
     end
 

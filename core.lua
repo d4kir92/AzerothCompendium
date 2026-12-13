@@ -3803,12 +3803,12 @@ end
 local function EnsureQuestWatched(questID, logIndex)
     if C_QuestLog and C_QuestLog.AddQuestWatch then
         local watched = false
-        if QuestUtils_IsQuestWatched then
-            local ok, value = pcall(QuestUtils_IsQuestWatched, questID)
-            watched = ok and value == true
-        elseif C_QuestLog.GetQuestWatchType then
+        if C_QuestLog.GetQuestWatchType then
             local ok, watchType = pcall(C_QuestLog.GetQuestWatchType, questID)
             watched = ok and watchType ~= nil
+        elseif QuestUtils_IsQuestWatched then
+            local ok, value = pcall(QuestUtils_IsQuestWatched, questID)
+            watched = ok and value == true
         end
 
         if not watched then pcall(C_QuestLog.AddQuestWatch, questID) end
@@ -3850,15 +3850,6 @@ function AzerothCompendium:ShowActiveQuestOnMap(questID, fallbackMapID)
     if InCombatLockdown and InCombatLockdown() then return false, "combat" end
     local mapID = GetQuestObjectiveMapID(activeID)
     local targetMapID = mapID or fallbackMapID
-    if QuestMapFrame_OpenToQuestDetails then
-        local ok = pcall(QuestMapFrame_OpenToQuestDetails, activeID)
-        if ok then
-            if mapID == nil and targetMapID and WorldMapFrame and WorldMapFrame.SetMapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, targetMapID) end
-
-            return true
-        end
-    end
-
     if C_QuestLog and C_QuestLog.SetSelectedQuest then
         pcall(C_QuestLog.SetSelectedQuest, activeID)
     elseif logIndex then
@@ -3869,15 +3860,13 @@ function AzerothCompendium:ShowActiveQuestOnMap(questID, fallbackMapID)
         end
     end
 
-    if QuestMapFrame_ShowQuestDetails and WorldMapFrame and WorldMapFrame:IsShown() then
-        pcall(QuestMapFrame_ShowQuestDetails, activeID)
-        if targetMapID and WorldMapFrame.SetMapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, targetMapID) end
-
-        return true
-    end
-
-    if targetMapID and AzerothCompendium:OpenWorldMapTo(targetMapID) then
-        if QuestMapFrame_ShowQuestDetails then pcall(QuestMapFrame_ShowQuestDetails, activeID) end
+    if AzerothCompendium:CanOpenWorldMapTo() then
+        local openMapID = targetMapID or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
+        if openMapID then
+            AzerothCompendium:OpenWorldMapTo(openMapID)
+        else
+            C_Map.OpenWorldMap()
+        end
 
         return true
     end
@@ -4054,7 +4043,14 @@ function AzerothCompendium:ShowWaypointMapDeferred()
     local mapID = waypoint and waypoint.uiMapID
     if mapID == nil or C_Timer == nil then return end
     C_Timer.After(0, function()
-        if WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame.SetMapID and WorldMapFrame:GetMapID() ~= mapID then WorldMapFrame:SetMapID(mapID) end
+        if InCombatLockdown and InCombatLockdown() then return end
+        if not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
+        if WorldMapFrame.GetMapID and WorldMapFrame:GetMapID() == mapID then return end
+        if AzerothCompendium:CanOpenWorldMapTo() then
+            AzerothCompendium:OpenWorldMapTo(mapID)
+        elseif WorldMapFrame.SetMapID then
+            WorldMapFrame:SetMapID(mapID)
+        end
     end)
 end
 
