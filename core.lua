@@ -1741,6 +1741,7 @@ AzerothCompendium.QUESTNOTES = {
     [7068] = "LID_QUESTOUTSIDEPOORGROUP",
     [7070] = "LID_QUESTOUTSIDEPOORGROUP",
     [93404] = "LID_QUESTROTANDREGRET",
+    [93604] = "LID_QUESTAGAMAGGANSBLOOD",
 }
 
 AzerothCompendium.QUESTSPLITOBJECTIVES = {
@@ -1893,6 +1894,13 @@ function AzerothCompendium:GetQuestNote(questID)
     if key == nil then return nil end
 
     return AzerothCompendium:Trans(key)
+end
+
+function AzerothCompendium:GetQuestObjectiveLocation(questID)
+    local entry = questID and AzerothCompendium.QUESTOBJECTIVES and AzerothCompendium.QUESTOBJECTIVES[questID]
+    if entry == nil or entry[1] == nil then return nil end
+
+    return entry[1], entry[2], entry[3], entry[4]
 end
 
 function AzerothCompendium:IsQuestIgnored(questID)
@@ -3848,8 +3856,13 @@ function AzerothCompendium:ShowActiveQuestOnMap(questID, fallbackMapID)
     local logIndex = GetQuestLogIndex(activeID)
     EnsureQuestWatched(activeID, logIndex)
     if InCombatLockdown and InCombatLockdown() then return false, "combat" end
-    local mapID = GetQuestObjectiveMapID(activeID)
+    local objMapID, objX, objY
+    if not AzerothCompendium:IsQuestReadyForTurnIn(activeID) then
+        objMapID, objX, objY = AzerothCompendium:GetQuestObjectiveLocation(activeID)
+    end
+    local mapID = objMapID or GetQuestObjectiveMapID(activeID)
     local targetMapID = mapID or fallbackMapID
+    if objMapID and objX and objY then AzerothCompendium:SetMapWaypoint(objMapID, objX, objY) end
     if C_QuestLog and C_QuestLog.SetSelectedQuest then
         pcall(C_QuestLog.SetSelectedQuest, activeID)
     elseif logIndex then

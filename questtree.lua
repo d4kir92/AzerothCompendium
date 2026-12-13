@@ -649,9 +649,13 @@ local function GetActiveQuestFallbackMapID(node, inst)
     if AzerothCompendium:IsQuestReadyForTurnIn(id) then
         local ender = AzerothCompendium.QUESTENDERS and AzerothCompendium.QUESTENDERS[id]
         if ender and ender[1] then return ender[1] end
-    elseif node.section == 3 or (AzerothCompendium.QUESTINSIDE and AzerothCompendium.QUESTINSIDE[id] == true) then
-        local entrance = inst and AzerothCompendium:GetInstanceEntrance(inst)
-        if entrance and entrance[1] then return entrance[1] end
+    else
+        local objMapID = AzerothCompendium:GetQuestObjectiveLocation(id)
+        if objMapID then return objMapID end
+        if node.section == 3 or (AzerothCompendium.QUESTINSIDE and AzerothCompendium.QUESTINSIDE[id] == true) then
+            local entrance = inst and AzerothCompendium:GetInstanceEntrance(inst)
+            if entrance and entrance[1] then return entrance[1] end
+        end
     end
 
     local mapID = AzerothCompendium:GetQuestGiverLocation(id)
@@ -3474,6 +3478,15 @@ local function CreateQuestDetail(tree)
             end
 
             AddSplitObjectives(node.id)
+
+            local objMapID, objX, objY, objName = AzerothCompendium:GetQuestObjectiveLocation(node.id)
+            if objMapID then
+                AddHeader(AzerothCompendium:Trans("LID_LOCATION"))
+                local mapName = GetMapName(objMapID)
+                local locText = objName and mapName and format("%s, %s", objName, mapName) or objName or mapName
+                if objX and objY then locText = format("%s (%.1f, %.1f)", locText, objX, objY) end
+                AddBody(locText)
+            end
 
             local reqItemID = AzerothCompendium:GetQuestRequiredItem(node.id)
             if reqItemID then

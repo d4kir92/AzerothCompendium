@@ -345,6 +345,7 @@ AzerothCompendium:AddTrans("ruRU", "LID_PVP_TWOHAND", "Двуручное ору
 AzerothCompendium:AddTrans("ruRU", "LID_PVP_VENDOR", "Торговец")
 AzerothCompendium:AddTrans("ruRU", "LID_QUALITYHIDDEN", "Скрытое качество: %s")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTACTIVE", "В журнале заданий")
+AzerothCompendium:AddTrans("ruRU", "LID_QUESTAGAMAGGANSBLOOD", "Снаружи Курганов Иглошкурых (Степи 49.1, 93.4): нажмите на котел в палатке")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTCHAININSIDE", "Это задание выполняется в подземелье.")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTCHAINUNLOCKS", "Открывает: %s")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTCHOICE", "Выберите одну награду")

@@ -1,12 +1,16 @@
 local _, AzerothCompendium = ...
 local OVERRIDES = {
 	inside = {2418, 7028, 7067, 92456, 92457, 92458, 92489, 96984, 96986, 96987, 96988},
+	outside = {93604},
 	startInside = {96987, 94973, 94980},
 	endInside = {
 		[92459] = 16544,
 	},
 	sides = {
 		[79358] = 1,
+	},
+	removeFromInstance = {
+		[129] = {93604},
 	},
 }
 
@@ -15,9 +19,28 @@ for questID, side in pairs(OVERRIDES.sides) do
 	AzerothCompendium.QUESTSIDES[questID] = side
 end
 
+if AzerothCompendium.QUESTS then
+	for instanceID, questIDs in pairs(OVERRIDES.removeFromInstance) do
+		local list = AzerothCompendium.QUESTS[instanceID]
+		if list then
+			local drop = {}
+			for _, questID in ipairs(questIDs) do
+				drop[questID] = true
+			end
+
+			for index = #list, 1, -1 do
+				if list[index] and drop[list[index][1]] then table.remove(list, index) end
+			end
+		end
+	end
+end
+
 AzerothCompendium.QUESTINSIDE = AzerothCompendium.QUESTINSIDE or {}
 for _, questID in ipairs(OVERRIDES.inside) do
 	AzerothCompendium.QUESTINSIDE[questID] = true
+end
+for _, questID in ipairs(OVERRIDES.outside) do
+	AzerothCompendium.QUESTINSIDE[questID] = false
 end
 
 AzerothCompendium.QUESTSTARTINSIDE = AzerothCompendium.QUESTSTARTINSIDE or {}
@@ -73,3 +96,6 @@ AzerothCompendium.QUESTFOREVER = AzerothCompendium.QUESTFOREVER or {}
 AzerothCompendium.QUESTFOREVER[93314] = true
 AzerothCompendium.QUESTFOREVER[96265] = true
 AzerothCompendium.QUESTFOREVER[97267] = true
+
+AzerothCompendium.QUESTOBJECTIVES = AzerothCompendium.QUESTOBJECTIVES or {}
+AzerothCompendium.QUESTOBJECTIVES[93604] = {1413, 49.1, 93.4, "Cauldron of Agamaggan's Blood"}

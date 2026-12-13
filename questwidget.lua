@@ -556,6 +556,16 @@ function Widget:ResolveTarget(inst, group, status)
             return target
         end
 
+        local objMapID, objX, objY, objName = AzerothCompendium:GetQuestObjectiveLocation(id)
+        if objMapID then
+            target.mapID, target.x, target.y = objMapID, objX, objY
+            target.npc = objName
+            target.zone = GetMapName(objMapID)
+            target.isObjective = true
+
+            return target
+        end
+
         local objNode = group.objective or group.last
         if objNode.section == 3 or (AzerothCompendium.QUESTINSIDE and AzerothCompendium.QUESTINSIDE[id] == true) then
             target.inside = true
@@ -1087,7 +1097,7 @@ function Widget:ShowQuestTooltip(row, anchor, isMapPin)
 
     local target = entry.target
     if target.npc or target.zone then
-        local label = target.isTurnIn and AzerothCompendium:Trans("LID_QUESTENDER") or AzerothCompendium:Trans("LID_QUESTGIVER")
+        local label = target.isTurnIn and AzerothCompendium:Trans("LID_QUESTENDER") or target.isObjective and AzerothCompendium:Trans("LID_LOCATION") or AzerothCompendium:Trans("LID_QUESTGIVER")
         local text = target.npc or target.zone
         if target.npc and target.zone then text = format("%s (%s)", target.npc, target.zone) end
         GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(label), text, 0.9, 0.9, 0.9, 1, 1, 1)
