@@ -1,7 +1,7 @@
 local _, AzerothCompendium = ...
 local OVERRIDES = {
 	inside = {2418, 7028, 7067, 92456, 92457, 92458, 92489, 96984, 96986, 96987, 96988},
-	outside = {93604},
+	outside = {93604, 96376, 96377, 96379},
 	startInside = {3374, 7490, 7495, 82062, 84555, 92067, 94973, 94980, 95263, 95454, 96335, 96337, 96369, 96395, 96987, 98830},
 	startOutside = {8598, 8952, 8954, 8955, 8956, 8958, 8959, 8970, 8997, 8998, 9000, 9012, 9014, 9016, 9017, 9018, 9019, 9020, 9021, 9022, 9032},
 	endInside = {
@@ -168,6 +168,9 @@ if not AzerothCompendium.QUESTENDERS[96246] then
 end
 if not AzerothCompendium.QUESTENDERS[96265] then
 	AzerothCompendium.QUESTENDERS[96265] = {1452, 52.8, 40.4, 0, "Thera Duskwhisper"}
+end
+if not AzerothCompendium.QUESTENDERS[96335] then
+	AzerothCompendium.QUESTENDERS[96335] = {0, 0, 0, 0, "Mason Connery", nil, 900003}
 end
 if not AzerothCompendium.QUESTENDERS[96379] then
 	AzerothCompendium.QUESTENDERS[96379] = {1434, 28.5, 75.8, 214954, "Rix Xizzix"}

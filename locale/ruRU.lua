@@ -363,6 +363,7 @@ AzerothCompendium:AddTrans("ruRU", "LID_QUESTLEGEND", "Условные обоз
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTLOCKED", "Предыдущее задание не выполнено")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTLOWDROPNOTWORTH", "Очень низкий шанс выпадения предметов задания, редко стоит усилий")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTLOWLEVEL", "Слишком низкий уровень")
+AzerothCompendium:AddTrans("ruRU", "LID_QUESTMANIRONCHAINS", "Оставьте The Questioner в живых до победы над Blazeroar, затем поговорите с Mason Connery, чтобы открыть это задание")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTNOTACCEPTED", "Не принято")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTOBJECTIVE", "Цель")
 AzerothCompendium:AddTrans("ruRU", "LID_QUESTOUTSIDE", "Выполняется вне подземелья")
