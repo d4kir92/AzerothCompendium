@@ -34,9 +34,7 @@ AddMaps(900003, {{900003, "Main Unit", nil, nil, "Santiago Reyes - Atlas de Azer
 AddMaps(900004, {{900004, "Blackmaw Grove", nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_2", "Festering Grotto", nil, 900004002, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_3", "Depths of the Fallen Grove", nil, 900004003, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_4", "Depths of the Elders", nil, 900004004, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_5", "Depths of the Burrow", nil, 900004005, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"900004_6", "Depths of Forbidden Magic", nil, 900004006, "Santiago Reyes - Atlas de Azeroth: Forever"}})
 AddMaps(900005, {{900005, nil, nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}})
 AddMaps(2981, {{2981, "Hyjal Summit", nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"2981_3", "The Undergrove", nil, 2981003, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"2981_4", "Emerald Antechamber", nil, 2981004, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"2981_2", "Dreambound Pinnacle", nil, 2981002, "Santiago Reyes - Atlas de Azeroth: Forever"}})
-AddMaps(3052, {
-    {3052, nil, nil, nil, nil, {["w"] = 1024, ["h"] = 768, ["kind"] = "adt", ["tiles"] = "7642971:0:0:256:256:0,7642973:256:0:256:256:0,7643021:512:0:256:256:0,7643023:768:0:256:256:0,7642977:0:256:256:256:0,7642979:256:256:256:256:0,7643025:512:256:256:256:0,7643027:768:256:256:256:0,7643055:0:512:256:256:0,7643057:256:512:256:256:0,7643089:512:512:256:256:0,7643091:768:512:256:256:0"}},
-})
+AddMaps(3052, {{3052, "The Barrow Deeps", nil, nil, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"3052_2", "Vor'danaar Prison", nil, 3052002, "Santiago Reyes - Atlas de Azeroth: Forever"}, {"3052_3", "The Shadow Expanse", nil, 3052003, "Santiago Reyes - Atlas de Azeroth: Forever"}})
 AddMaps(389, {{213}})
 AddMaps(36, {{291, "The Deadmines"}, {292, "Ironclad Cove"}})
 AddMaps(43, {{279}})
