@@ -146,9 +146,15 @@ function Tracker:GetPatterns()
     local patterns = {
         loot = {},
         rep = {},
+        death = {},
         xp = self:BuildPattern(COMBATLOG_XPGAIN_FIRSTPERSON),
         reset = self:BuildPattern(INSTANCE_RESET_SUCCESS)
     }
+
+    for _, fmt in ipairs({UNITDIESOTHER, SELFKILLOTHER}) do
+        local pattern = self:BuildPattern(fmt, true)
+        if pattern then tinsert(patterns.death, pattern) end
+    end
 
     for _, fmt in ipairs({FACTION_STANDING_INCREASED_DOUBLE_BONUS, FACTION_STANDING_INCREASED_ACH_BONUS, FACTION_STANDING_INCREASED_BONUS, FACTION_STANDING_INCREASED_ACCOUNT_WIDE_ACH_BONUS, FACTION_STANDING_INCREASED_ACCOUNT_WIDE, FACTION_STANDING_INCREASED}) do
         local pattern = self:BuildPattern(fmt)
@@ -463,6 +469,7 @@ function Tracker:CheckZone()
     run.active = true
     run.left = nil
     self.instanceID = instanceID
+    self.encounterFailed = false
     self.candidates = self:FindCandidates(instanceID, name)
     self:IndexCandidates()
     self:NarrowWingByMap(run)
@@ -800,31 +807,113 @@ function Tracker:OnUnitTarget(unit)
     if strfind(unit, "^party%d+$") or strfind(unit, "^raid%d+$") then self:OnUnit(unit .. "target") end
 end
 
-function Tracker:OnEncounterEnd(encounterName, success)
-    if not self:IsTracking() or IsSecret(encounterName) or IsSecret(success) then return end
-    if type(encounterName) ~= "string" or (success ~= 1 and success ~= true) then return end
-    local target = strlower(encounterName)
+function Tracker:MarkKilledByName(name)
+    if not self:IsTracking() or IsSecret(name) or type(name) ~= "string" then return false end
+    local target = strlower(strtrim(name))
+    if target == "" then return false end
     for _, inst in ipairs(self.candidates or {}) do
         for _, boss in ipairs(inst.bosses or {}) do
             if not boss.trash and not boss.all and type(boss.npcs) == "table" and #boss.npcs > 0 then
                 local names = {boss.name, AzerothCompendium:GetBossName(boss)}
-                for _, name in ipairs(names) do
-                    if type(name) == "string" and strlower(name) == target then
+                for _, bossName in ipairs(names) do
+                    if type(bossName) == "string" and strlower(strtrim(bossName)) == target then
                         self:MarkKilled(boss.npcs[1])
 
-                        return
+                        return true
                     end
                 end
             end
         end
     end
+
+    return false
+end
+
+function Tracker:IsGroupWiped()
+    if GetNumGroupMembers == nil then return false end
+    local count = GetNumGroupMembers()
+    if IsSecret(count) or type(count) ~= "number" or count <= 1 then return false end
+    local prefix = IsInRaid ~= nil and IsInRaid() and "raid" or "party"
+    local dead = 0
+    for index = 1, count do
+        local isDead = UnitIsDeadOrGhost(prefix .. index)
+        if not IsSecret(isDead) and isDead == true then dead = dead + 1 end
+    end
+
+    return dead * 2 >= count - 1
+end
+
+function Tracker:ScanDamageMeter()
+    local failed = self.encounterFailed == true
+    self.encounterFailed = false
+    if failed or not self:IsTracking() then return end
+    if C_DamageMeter == nil or C_DamageMeter.GetCombatSessionFromType == nil or Enum == nil or Enum.DamageMeterSessionType == nil or Enum.DamageMeterType == nil then return end
+    if C_InstanceEncounter ~= nil and C_InstanceEncounter.IsEncounterInProgress ~= nil then
+        local okEnc, inEnc = pcall(C_InstanceEncounter.IsEncounterInProgress)
+        if okEnc and not IsSecret(inEnc) and inEnc then return end
+    end
+
+    local playerDead = UnitIsDeadOrGhost("player")
+    if not IsSecret(playerDead) and playerDead == true then return end
+    if UnitIsFeignDeath ~= nil then
+        local feign = UnitIsFeignDeath("player")
+        if not IsSecret(feign) and feign == true then return end
+    end
+
+    if IsStealthed ~= nil then
+        local stealthed = IsStealthed()
+        if not IsSecret(stealthed) and stealthed == true then return end
+    end
+
+    if self:IsGroupWiped() then return end
+    local ok, session = pcall(C_DamageMeter.GetCombatSessionFromType, Enum.DamageMeterSessionType.Current, Enum.DamageMeterType.EnemyDamageTaken)
+    if not ok or IsSecret(session) or type(session) ~= "table" or IsSecret(session.combatSources) or type(session.combatSources) ~= "table" then return end
+    for _, source in ipairs(session.combatSources) do
+        if type(source) == "table" and not IsSecret(source) then
+            local npcID = source.sourceCreatureID
+            if not IsSecret(npcID) and type(npcID) == "number" and self.npcWing ~= nil and self.npcWing[npcID] ~= nil then self:MarkKilled(npcID) end
+        end
+    end
+end
+
+function Tracker:OnEncounterEnd(encounterName, success, units)
+    if not self:IsTracking() or IsSecret(success) then return end
+    if success ~= 1 and success ~= true then
+        self.encounterFailed = true
+
+        return
+    end
+
+    self.encounterFailed = false
+    if not IsSecret(units) and type(units) == "table" then
+        for _, entry in ipairs(units) do
+            if type(entry) == "table" and not IsSecret(entry) then
+                local npcID = entry.creatureID
+                if not IsSecret(npcID) and type(npcID) == "number" then self:MarkKilled(npcID) end
+            end
+        end
+    end
+
+    self:MarkKilledByName(encounterName)
+end
+
+function Tracker:OnHostileDeath(msg)
+    if not self:IsTracking() or type(msg) ~= "string" or IsSecret(msg) then return end
+    for _, pattern in ipairs(self:GetPatterns().death or {}) do
+        local mobName = strmatch(msg, pattern)
+        if type(mobName) == "string" and mobName ~= "" and self:MarkKilledByName(mobName) then return end
+    end
 end
 
 function Tracker:OnLootOpened()
     if not self:IsTracking() or GetLootSourceInfo == nil or GetNumLootItems == nil then return end
+    local count = GetNumLootItems()
+    if IsSecret(count) or type(count) ~= "number" or count <= 0 then return end
+    local stealthed = IsStealthed ~= nil and IsStealthed()
+    if IsSecret(stealthed) then stealthed = false end
     local run = self:GetRun()
     run.lootCounted = run.lootCounted or {}
-    for slot = 1, GetNumLootItems() do
+    for slot = 1, count do
         local sources = {pcall(GetLootSourceInfo, slot)}
         local link = GetLootSlotLink and GetLootSlotLink(slot)
         local itemID = type(link) == "string" and not IsSecret(link) and tonumber(strmatch(link, "item:(%d+)"))
@@ -832,8 +921,8 @@ function Tracker:OnLootOpened()
             for index = 2, #sources, 2 do
                 local guid = sources[index]
                 local npcID = self:GetNpcID(guid)
-                self:MarkKilled(npcID)
-                if npcID then AzerothCompendium:NotifyDailyRealCandidate(npcID, self.npcWing and self.npcWing[npcID]) end
+                if not stealthed then self:MarkKilled(npcID) end
+                if npcID and not stealthed then AzerothCompendium:NotifyDailyRealCandidate(npcID, self.npcWing and self.npcWing[npcID]) end
                 if itemID and npcID and self.npcWing and self.npcWing[npcID] then
                     local key = guid .. ":" .. itemID
                     if not run.lootCounted[key] then
@@ -851,16 +940,24 @@ function Tracker:OnXP(msg)
     local pattern = self:GetPatterns().xp
     if pattern == nil then return end
     local captures = {strmatch(msg, pattern)}
-    for index = #captures, 1, -1 do
-        local amount = tonumber(captures[index])
-        if amount then
-            local run = self:GetRun()
-            run.xp = (run.xp or 0) + amount
-            self:UpdateBest(run)
-            self:UpdateStats()
-
-            return
+    local mobName = nil
+    local amount = nil
+    for index = 1, #captures do
+        local value = captures[index]
+        local num = tonumber(value)
+        if num ~= nil then
+            amount = num
+        elseif mobName == nil and type(value) == "string" and value ~= "" then
+            mobName = value
         end
+    end
+
+    if mobName ~= nil then self:MarkKilledByName(mobName) end
+    if amount then
+        local run = self:GetRun()
+        run.xp = (run.xp or 0) + amount
+        self:UpdateBest(run)
+        self:UpdateStats()
     end
 end
 
@@ -2724,6 +2821,7 @@ function Tracker:OnEvent(event, ...)
     elseif event == "PLAYER_REGEN_ENABLED" then
         self:FlushPendingPost()
         self:FlushKillSync()
+        self:ScanDamageMeter()
         self:ScanUnits()
         if C_Timer and C_Timer.After then C_Timer.After(0.5, function() Tracker:ScanUnits() end) end
     elseif event == "ADDON_ACTION_BLOCKED" then
@@ -2734,6 +2832,7 @@ function Tracker:OnEvent(event, ...)
     elseif event == "CHAT_MSG_ADDON" then
         self:OnAddonMessage(...)
     elseif event == "PLAYER_REGEN_DISABLED" then
+        self.encounterFailed = false
         local currentID = self:GetCurrentInstance()
         if currentID ~= nil and currentID == self.instanceID then
             self:StartRankedRun()
@@ -2742,13 +2841,15 @@ function Tracker:OnEvent(event, ...)
     elseif event == "UNIT_HEALTH" then
         self:OnUnitHealth(...)
     elseif event == "ENCOUNTER_END" then
-        local _, encounterName, _, _, success = ...
-        self:OnEncounterEnd(encounterName, success)
+        local _, encounterName, _, _, success, units = ...
+        self:OnEncounterEnd(encounterName, success, units)
     elseif event == "BOSS_KILL" then
         local _, encounterName = ...
         self:OnEncounterEnd(encounterName, true)
     elseif event == "CHAT_MSG_COMBAT_XP_GAIN" then
         self:OnXP(...)
+    elseif event == "CHAT_MSG_COMBAT_HOSTILE_DEATH" then
+        self:OnHostileDeath(...)
     elseif event == "CHAT_MSG_COMBAT_FACTION_CHANGE" then
         self:OnReputation(...)
     elseif event == "UPDATE_FACTION" then
@@ -2759,7 +2860,7 @@ function Tracker:OnEvent(event, ...)
         self:OnLoot(...)
     elseif event == "CHAT_MSG_SYSTEM" then
         self:OnSystem(...)
-    elseif event == "LOOT_OPENED" then
+    elseif event == "LOOT_OPENED" or event == "LOOT_READY" then
         self:OnLootOpened()
     elseif event == "PLAYER_TARGET_CHANGED" then
         self:OnUnit("target")
@@ -2777,7 +2878,7 @@ function Tracker:OnEvent(event, ...)
 end
 
 Tracker.eventFrame = CreateFrame("Frame")
-for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "UNIT_TARGET", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_FACTION_CHANGE", "UPDATE_FACTION", "PLAYER_MONEY", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LEVEL_UP", "CHAT_MSG_ADDON", "ADDON_ACTION_BLOCKED"}) do
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_HEALTH", "UNIT_TARGET", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_HOSTILE_DEATH", "CHAT_MSG_COMBAT_FACTION_CHANGE", "UPDATE_FACTION", "PLAYER_MONEY", "CHAT_MSG_LOOT", "CHAT_MSG_SYSTEM", "LOOT_OPENED", "LOOT_READY", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LEVEL_UP", "CHAT_MSG_ADDON", "ADDON_ACTION_BLOCKED"}) do
     pcall(Tracker.eventFrame.RegisterEvent, Tracker.eventFrame, event)
 end
 
