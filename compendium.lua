@@ -8275,6 +8275,7 @@ function AzerothCompendium:CreateInstanceControls()
 
     local tabKey = CreateFrame("Frame", nil, compendium)
     function tabKey:SetActive(active)
+        self.consumed = false
         self:EnableKeyboard(active)
         if not InCombatLockdown() then self:SetPropagateKeyboardInput(true) end
     end
@@ -8284,14 +8285,20 @@ function AzerothCompendium:CreateInstanceControls()
     tabKey:RegisterEvent("PLAYER_REGEN_ENABLED")
     tabKey:SetScript("OnEvent", function(sel, event) sel:SetActive(event == "PLAYER_REGEN_ENABLED") end)
     tabKey:SetScript("OnKeyDown", function(sel, key)
-        if InCombatLockdown() then return end
-        local consume = key == "TAB" and instanceDropdown:IsVisible() and not instancePopup:IsShown() and not (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()) and not AzerothCompendium:IsPlayerMovingSafe()
-        sel:SetPropagateKeyboardInput(not consume)
-        if consume then instancePopup:Open() end
+        if key ~= "TAB" or InCombatLockdown() then return end
+        local consume = instanceDropdown:IsVisible() and not instancePopup:IsShown() and not (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()) and not AzerothCompendium:IsPlayerMovingSafe()
+        if consume then
+            sel.consumed = true
+            sel:SetPropagateKeyboardInput(false)
+            instancePopup:Open()
+        end
     end)
 
     tabKey:SetScript("OnKeyUp", function(sel)
-        if not InCombatLockdown() then sel:SetPropagateKeyboardInput(true) end
+        if sel.consumed and not InCombatLockdown() then
+            sel.consumed = false
+            sel:SetPropagateKeyboardInput(true)
+        end
     end)
 
     if instanceControl.DecrementButton then instanceControl.DecrementButton:Hide() end

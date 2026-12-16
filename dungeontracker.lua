@@ -502,6 +502,59 @@ function Tracker:LockRanked(run)
     }
 end
 
+function Tracker:CreateUnrankedPrompt()
+    if self.unrankedPrompt ~= nil then return self.unrankedPrompt end
+    local frame = AzerothCompendium:CreateCompendiumDialog("AzerothCompendiumDungeonUnrankedPrompt", AzerothCompendium:Trans("LID_TITLE"))
+    if ButtonFrameTemplate_HidePortrait then pcall(ButtonFrameTemplate_HidePortrait, frame) end
+    if type(frame.Inset) == "table" then frame.Inset:Hide() end
+    frame:SetFrameStrata("DIALOG")
+    frame:SetSize(360, 118)
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    frame.titleText = self:GetTitleRegion(frame)
+    frame.message = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.message:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
+    frame.message:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -34)
+    frame.message:SetJustifyH("CENTER")
+    frame.message:SetWordWrap(true)
+    frame.confirm = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.confirm:SetSize(110, 24)
+    frame.confirm:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -6, 14)
+    frame.confirm:SetScript("OnClick", function()
+        frame:Hide()
+        Tracker:ControlRun("start")
+    end)
+    frame.cancel = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.cancel:SetSize(110, 24)
+    frame.cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 6, 14)
+    frame.cancel:SetScript("OnClick", function() frame:Hide() end)
+    frame:Hide()
+    self.unrankedPrompt = frame
+    AzerothCompendium:OnLanguage(function() Tracker:RefreshUnrankedPrompt() end)
+
+    return frame
+end
+
+function Tracker:RefreshUnrankedPrompt()
+    local frame = self.unrankedPrompt
+    if frame == nil or not frame:IsShown() then return end
+    if frame.titleText then frame.titleText:SetText(AzerothCompendium:Trans("LID_TITLE")) end
+    frame.message:SetText(AzerothCompendium:Trans("LID_DT_CONFIRMUNRANKED"))
+    frame.confirm:SetText(YES or OKAY or "Yes")
+    frame.cancel:SetText(NO or CANCEL or "No")
+    local textHeight = frame.message.GetStringHeight and frame.message:GetStringHeight() or 14
+    frame:SetHeight(max(112, ceil(textHeight) + 86))
+end
+
+function Tracker:ShowUnrankedPrompt()
+    local frame = self:CreateUnrankedPrompt()
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    frame:Show()
+    frame:Raise()
+    self:RefreshUnrankedPrompt()
+end
+
 function Tracker:RequestControl(action)
     local run = self:GetRun()
     if action ~= "start" or run == nil or run.mode == "unranked" or self:IsRankedLocked(run) then
@@ -510,19 +563,7 @@ function Tracker:RequestControl(action)
         return
     end
 
-    StaticPopupDialogs = StaticPopupDialogs or {}
-    StaticPopupDialogs.AZEROTHCOMPENDIUM_DT_UNRANKED = {
-        text = AzerothCompendium:Trans("LID_DT_CONFIRMUNRANKED"),
-        button1 = YES or OKAY,
-        button2 = NO or CANCEL,
-        OnAccept = function() Tracker:ControlRun("start") end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-        preferredIndex = 3
-    }
-
-    StaticPopup_Show("AZEROTHCOMPENDIUM_DT_UNRANKED")
+    self:ShowUnrankedPrompt()
 end
 
 function Tracker:StartRankedRun()

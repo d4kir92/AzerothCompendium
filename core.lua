@@ -3102,10 +3102,17 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     local inInstance = {}
     local onlyOwnClass = customQuests == nil and (playerOnly == true or AzerothCompendium:IsClassFilterOn() == true)
     local onlyOwnProfession = playerOnly == true or AzerothCompendium:IsOnlyMyProfessions() == true
+    local hiddenByInst = AzerothCompendium.HIDDENINSTANCEQUESTS
+    local instHidden = hiddenByInst and inst and (hiddenByInst[inst.id] or (inst.parentID and hiddenByInst[inst.parentID])) or nil
     local hiddenCache = {}
     local function IsHidden(questID)
         local cached = hiddenCache[questID]
         if cached ~= nil then return cached end
+        if instHidden and instHidden[questID] then
+            hiddenCache[questID] = true
+            return true
+        end
+
         local classHidden = false
         if classMask and bit then
             local qClass = AzerothCompendium.QUESTCLASSES and AzerothCompendium.QUESTCLASSES[questID]

@@ -15,6 +15,9 @@ local OVERRIDES = {
 	removeFromInstance = {
 		[129] = {93604},
 	},
+	hideInInstance = {
+		[109] = {5065, 4788, 8181, 8182},
+	},
 	giverWing = {
 		[1193] = 429001,
 		[5518] = 429001,
@@ -69,6 +72,19 @@ if AzerothCompendium.QUESTS then
 				if list[index] and drop[list[index][1]] then table.remove(list, index) end
 			end
 		end
+	end
+end
+
+AzerothCompendium.HIDDENINSTANCEQUESTS = AzerothCompendium.HIDDENINSTANCEQUESTS or {}
+for instanceID, questIDs in pairs(OVERRIDES.hideInInstance) do
+	local hidden = AzerothCompendium.HIDDENINSTANCEQUESTS[instanceID]
+	if hidden == nil then
+		hidden = {}
+		AzerothCompendium.HIDDENINSTANCEQUESTS[instanceID] = hidden
+	end
+
+	for _, questID in ipairs(questIDs) do
+		hidden[questID] = true
 	end
 end
 
