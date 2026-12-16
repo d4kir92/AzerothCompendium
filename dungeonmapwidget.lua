@@ -211,8 +211,11 @@ function MapWidget:SelectInstanceByID(id, fromZone, fallbackName)
     end
 
     self.levels = levels
-    self.levelIndex = self.selected[key] or 1
-    if self.levelIndex > #levels then self.levelIndex = 1 end
+    local defaultIdx = AzerothCompendium.GetDefaultInstanceFloorIndex ~= nil and AzerothCompendium:GetDefaultInstanceFloorIndex(levels) or 1
+    self.levelIndex = self.selected[key] or defaultIdx
+    if self.levelIndex > #levels then self.levelIndex = defaultIdx end
+    self.autoFloor = self.autoFloor or {}
+    if AzerothCompendium.ResetInstanceAutoFloor ~= nil then AzerothCompendium:ResetInstanceAutoFloor(self.autoFloor) end
     self:SetLastInstanceID(key)
     self:ResetView()
     self:Refresh()
@@ -282,6 +285,16 @@ function MapWidget:UpdatePlayerArrow()
     end
 
     self:CheckWing()
+    if self.levels ~= nil and #self.levels > 1 and AzerothCompendium.UpdateInstanceAutoFloor ~= nil then
+        local enabled = AzerothCompendium.GetSharedOption == nil or AzerothCompendium:GetSharedOption("INSTANCEPLAYERPOS")
+        self.autoFloor = self.autoFloor or {}
+        local nextIndex = AzerothCompendium:UpdateInstanceAutoFloor(self.autoFloor, self.levels, self.levelIndex or 1, "AC_MapWidget", enabled)
+        if nextIndex ~= nil and self.levels[nextIndex] ~= nil then
+            self:SelectLevel(nextIndex, true)
+            return
+        end
+    end
+
     local info = self.levels and self.levels[self.levelIndex or 1]
     if info == nil then
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget") end
@@ -352,11 +365,16 @@ function MapWidget:FindLevelIndex(key)
     return nil
 end
 
-function MapWidget:SelectLevel(index)
+function MapWidget:SelectLevel(index, isAuto)
     if self.levels == nil or index == nil or index < 1 or index > #self.levels then return end
+    if not isAuto and AzerothCompendium.MarkInstanceFloorManual ~= nil then
+        self.autoFloor = self.autoFloor or {}
+        AzerothCompendium:MarkInstanceFloorManual(self.autoFloor)
+    end
+
     self.levelIndex = index
     if self.activeID ~= nil then self.selected[self.activeID] = index end
-    self:ResetView()
+    if not isAuto or not self:IsFollowing() then self:ResetView() end
     self:Refresh()
 end
 
@@ -1222,6 +1240,7 @@ function MapWidget:CheckZone()
         self.instanceID = nil
         self.wingID = nil
         self.closedFor = nil
+        if AzerothCompendium.ResetInstanceAutoFloor ~= nil then AzerothCompendium:ResetInstanceAutoFloor(self.autoFloor) end
         if not self.forced then
             self.levels = nil
             self:ResetView()

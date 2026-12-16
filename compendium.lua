@@ -4468,9 +4468,11 @@ local function UpdateMapView()
     local control = compendium.mapLevel
     local maps = GetInstanceMaps()
     view:Show()
+    local defaultLevel = AzerothCompendium.GetDefaultInstanceFloorIndex ~= nil and AzerothCompendium:GetDefaultInstanceFloorIndex(maps) or 1
     if selectedInstance ~= mapInstance then
         mapInstance = selectedInstance
-        mapLevel = 1
+        mapLevel = defaultLevel
+        if AzerothCompendium.ResetInstanceAutoFloor ~= nil then AzerothCompendium:ResetInstanceAutoFloor(view.autoFloor) end
     end
 
     if maps == nil or #maps == 0 then
@@ -4482,7 +4484,7 @@ local function UpdateMapView()
         return
     end
 
-    if mapLevel > #maps then mapLevel = 1 end
+    if mapLevel > #maps then mapLevel = defaultLevel end
     local info = maps[mapLevel]
     if view.info ~= info then
         view.zoom = 1
@@ -4505,7 +4507,12 @@ local function UpdateMapView()
     end
 end
 
-local function SelectMapLevel(index)
+local function SelectMapLevel(index, isAuto)
+    if not isAuto and compendium ~= nil and compendium.mapView ~= nil and AzerothCompendium.MarkInstanceFloorManual ~= nil then
+        compendium.mapView.autoFloor = compendium.mapView.autoFloor or {}
+        AzerothCompendium:MarkInstanceFloorManual(compendium.mapView.autoFloor)
+    end
+
     mapLevel = index
     UpdateMapView()
     SaveNavigationState()
@@ -5028,7 +5035,7 @@ local function OnInstanceClick(inst)
     compendium.overviewActive = false
     selectedInstance = inst
     selectedBoss = nil
-    mapLevel = 1
+    mapLevel = AzerothCompendium.GetDefaultInstanceFloorIndex ~= nil and AzerothCompendium:GetDefaultInstanceFloorIndex(GetInstanceMaps()) or 1
     SaveNavigationState()
     if compendium.instancePopup then
         if compendium.instancePopup.search then
@@ -9489,6 +9496,7 @@ local function CreateJournal()
     end))
     mapView:HookScript("OnShow", function(sel) sel.outsideCleared = false end)
     mapView:HookScript("OnHide", function()
+        if AzerothCompendium.ResetInstanceAutoFloor ~= nil then AzerothCompendium:ResetInstanceAutoFloor(mapView.autoFloor) end
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(mapView.posArrow, "AC_Compendium") end
         if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(mapView.groupLayer) end
     end)
@@ -9497,6 +9505,17 @@ local function CreateJournal()
             if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(mapView.posArrow, "AC_Compendium") end
             if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(mapView.groupLayer) end
             return
+        end
+
+        local maps = GetInstanceMaps()
+        if maps ~= nil and #maps > 1 and AzerothCompendium.UpdateInstanceAutoFloor ~= nil then
+            local enabled = AzerothCompendium.GetSharedOption == nil or AzerothCompendium:GetSharedOption("INSTANCEPLAYERPOS")
+            mapView.autoFloor = mapView.autoFloor or {}
+            local nextLevel = AzerothCompendium:UpdateInstanceAutoFloor(mapView.autoFloor, maps, mapLevel, "AC_Compendium", enabled)
+            if nextLevel ~= nil and maps[nextLevel] ~= nil then
+                SelectMapLevel(nextLevel, true)
+                return
+            end
         end
 
         if AzerothCompendium.UpdateInstancePosArrow ~= nil then
