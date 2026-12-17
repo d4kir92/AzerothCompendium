@@ -58,6 +58,7 @@ local WorldMap = {
         ["MEETINGSTONEWORLDMAPPINS"] = "MEETINGSTONEWORLDMAPPINS",
         ["MEETINGSTONEMINIMAPPINS"] = "MEETINGSTONEMINIMAPPINS",
         ["INSTANCEMAPTOOLBAR"] = "WORLDMAPTOOLBAR",
+        ["INSTANCEMAPGROUPLIST"] = "WORLDMAPGROUPLIST",
         ["INSTANCEPINS_BOSS"] = "MAPPINS_BOSS",
         ["INSTANCEPINS_PATROL"] = "INSTANCEPINS_PATROL",
         ["INSTANCEPINS_ITEM"] = "MAPPINS_ITEM",
@@ -134,7 +135,7 @@ function AzerothCompendium:SetSharedOption(key, value)
 end
 
 AzerothCompendium:RegisterSharedSettings({
-    ["keys"] = {"DUNGEONWORLDMAPPINS", "MEETINGSTONEWORLDMAPPINS", "DUNGEONMINIMAPPINS", "MEETINGSTONEMINIMAPPINS", "INSTANCEMAPTOOLBAR", "INSTANCEPINS_BOSS", "INSTANCEPINS_PATROL", "INSTANCEPINS_ITEM", "INSTANCEPINS_QUEST", "INSTANCEPINS_ENTRANCE", "INSTANCEPINS_LEVEL", "INSTANCEPLAYERPOS", "INSTANCEGROUPPOS", "LIBRARYBOOKWORLDMAPPINS", "BOSSDRAGONS", "BOSSRAREDRAGONS", "RAREALERT_DUNGEON", "RAREALERT_WORLD"},
+    ["keys"] = {"DUNGEONWORLDMAPPINS", "MEETINGSTONEWORLDMAPPINS", "DUNGEONMINIMAPPINS", "MEETINGSTONEMINIMAPPINS", "INSTANCEMAPTOOLBAR", "INSTANCEMAPGROUPLIST", "INSTANCEPINS_BOSS", "INSTANCEPINS_PATROL", "INSTANCEPINS_ITEM", "INSTANCEPINS_QUEST", "INSTANCEPINS_ENTRANCE", "INSTANCEPINS_LEVEL", "INSTANCEPLAYERPOS", "INSTANCEGROUPPOS", "LIBRARYBOOKWORLDMAPPINS", "BOSSDRAGONS", "BOSSRAREDRAGONS", "RAREALERT_DUNGEON", "RAREALERT_WORLD"},
     ["rawKeys"] = {"DESIGN"},
     ["getDB"] = function() return ACOTAB end,
     ["get"] = function(key) return AzerothCompendium:GetSharedOption(key) end,
@@ -320,6 +321,8 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["setToolbarPos"] = function(pos) AzerothCompendium:SetConfig("WORLDMAPTOOLBARPOS", pos) end,
     ["isToolbarEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEMAPTOOLBAR") end,
     ["setToolbarEnabled"] = function(enabled) AzerothCompendium:SetSharedOption("INSTANCEMAPTOOLBAR", enabled) end,
+    ["isGroupListEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEMAPGROUPLIST") end,
+    ["setGroupListEnabled"] = function(enabled) AzerothCompendium:SetSharedOption("INSTANCEMAPGROUPLIST", enabled) end,
     ["hasExternalMenuButton"] = function() return AzerothCompendium:IsAddOnLoaded("MapUtils") end,
     ["onOpenSettings"] = function() if AzerothCompendium.ToggleSettings ~= nil then AzerothCompendium:ToggleSettings() end end,
     ["getPins"] = function(level)

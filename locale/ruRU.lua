@@ -185,6 +185,8 @@ AzerothCompendium:AddTrans("ruRU", "LID_IGNOREQUEST", "Игнорировать 
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEENTRANCES", "Входы в подземелья и рейды")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEGROUPPOS", "Участники группы")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEGROUPPOSDESC", "Показывает участников группы на картах подземелий и рейдов и делится вашей позицией с участниками группы, которые также используют MapUtils, AzerothCompendium или GuildHelper.")
+AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEMAPGROUPLIST", "Список участников группы")
+AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEMAPGROUPLISTDESC", "Показывает список участников группы на карте подземелья поверх карты мира, чтобы центрировать карту или следовать за ними. Общая настройка для AzerothCompendium и MapUtils.")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEMAPS", "Карты подземелий и рейдов")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEMAPTOOLBAR", "Панель карты подземелья")
 AzerothCompendium:AddTrans("ruRU", "LID_INSTANCEMAPTOOLBARDESC", "Показывает плавающую панель меток на карте подземелья поверх карты мира. При отключении переключайте метки через меню шестерёнки. Общая настройка для AzerothCompendium и MapUtils.")
