@@ -147,8 +147,8 @@ local TREE_METRICS = {
         padTop = 4,
         padBottom = 4,
         gapX = 10,
-        gapY = 12,
-        pad = 8,
+        gapY = 16,
+        pad = 10,
         headerH = 26,
         boxGap = 14,
         compact = true,
@@ -3732,6 +3732,458 @@ local function CreateLegend(tree, anchor)
     return button
 end
 
+local EdgeRouter = {}
+
+function EdgeRouter.ReturnGutterX(parentNode, childNode, nodeW, gapX)
+    if childNode.x > parentNode.x then return childNode.x - gapX / 2 end
+    if childNode.x < parentNode.x then return childNode.x + nodeW + gapX / 2 end
+
+    return parentNode.x + nodeW + gapX / 2
+end
+
+function EdgeRouter.AreSegmentsCompatible(a, b)
+    if a.kind ~= b.kind then return false end
+    if a.kind == "normal" then return a.parent == b.parent or a.child == b.child end
+    if a.kind == "returnExit" then return a.parent == b.parent end
+    if a.kind == "returnEntry" then return a.child == b.child end
+
+    return false
+end
+
+function EdgeRouter.HasHorizontalConflict(seg, track)
+    for _, other in ipairs(track) do
+        if not EdgeRouter.AreSegmentsCompatible(seg, other) and min(seg.x2, other.x2) > max(seg.x1, other.x1) - 3 then return true end
+    end
+
+    return false
+end
+
+function EdgeRouter.AssignBandTracks(band)
+    local segs = band.segs
+    table.sort(segs, function(a, b)
+        if a.order ~= b.order then return a.order < b.order end
+        if a.x1 ~= b.x1 then return a.x1 < b.x1 end
+
+        return a.x2 < b.x2
+    end)
+
+    local tracks = {}
+    for _, seg in ipairs(segs) do
+        local chosen = nil
+        for tIndex, track in ipairs(tracks) do
+            if not EdgeRouter.HasHorizontalConflict(seg, track) then
+                chosen = tIndex
+                break
+            end
+        end
+
+        if chosen == nil then
+            chosen = #tracks + 1
+            tracks[chosen] = {}
+        end
+
+        tinsert(tracks[chosen], seg)
+        seg.track = chosen
+    end
+
+    local count = #tracks
+    local yMin, yMax = band.yMin, band.yMax
+    if count == 1 then
+        local y = band.hasReturnEntry and not band.hasNormal and band.returnDefaultY or band.defaultY
+        if y < yMin then y = yMin end
+        if y > yMax then y = yMax end
+        local rounded = floor(y + 0.5)
+        for _, seg in ipairs(tracks[1]) do
+            seg.y = rounded
+        end
+    elseif count > 1 then
+        local avail = max(0, yMax - yMin)
+        local step = min(6, avail / (count - 1))
+        local span = step * (count - 1)
+        local startY = yMin + (avail - span) / 2
+        for tIndex, track in ipairs(tracks) do
+            local y = floor(startY + (tIndex - 1) * step + 0.5)
+            for _, seg in ipairs(track) do
+                seg.y = y
+            end
+        end
+    end
+end
+
+function EdgeRouter.AssignHorizontalTracks(corridors)
+    for _, band in pairs(corridors) do
+        EdgeRouter.AssignBandTracks(band)
+    end
+end
+
+function EdgeRouter.HasRiserConflict(riser, lane)
+    for _, other in ipairs(lane) do
+        local sameParent = riser.parent ~= nil and riser.parent == other.parent
+        if not sameParent and min(riser.y2, other.y2) > max(riser.y1, other.y1) - 3 then return true end
+    end
+
+    return false
+end
+
+function EdgeRouter.AssignGutterBucket(bucket, maxOff)
+    table.sort(bucket, function(a, b)
+        if a.y1 ~= b.y1 then return a.y1 < b.y1 end
+
+        return a.y2 < b.y2
+    end)
+
+    local lanes = {}
+    for _, riser in ipairs(bucket) do
+        local chosen = nil
+        for lIndex, lane in ipairs(lanes) do
+            if not EdgeRouter.HasRiserConflict(riser, lane) then
+                chosen = lIndex
+                break
+            end
+        end
+
+        if chosen == nil then
+            chosen = #lanes + 1
+            lanes[chosen] = {}
+        end
+
+        tinsert(lanes[chosen], riser)
+        riser.lane = chosen
+    end
+
+    local count = #lanes
+    if count <= 1 then
+        for _, riser in ipairs(bucket) do
+            riser.gutterX = riser.baseX
+        end
+
+        return
+    end
+
+    local step = min(4, (2 * maxOff) / (count - 1))
+    local span = step * (count - 1)
+    for lIndex, lane in ipairs(lanes) do
+        local off = floor(-span / 2 + (lIndex - 1) * step + 0.5)
+        for _, riser in ipairs(lane) do
+            riser.gutterX = riser.baseX + off
+        end
+    end
+end
+
+function EdgeRouter.AssignVerticalGutterOffsets(risers, gapX)
+    local byGutter = {}
+    for _, riser in ipairs(risers) do
+        local key = floor(riser.baseX + 0.5)
+        local bucket = byGutter[key]
+        if bucket == nil then
+            bucket = {}
+            byGutter[key] = bucket
+        end
+
+        tinsert(bucket, riser)
+    end
+
+    local maxOff = max(1, floor(gapX / 2) - 2)
+    for _, bucket in pairs(byGutter) do
+        EdgeRouter.AssignGutterBucket(bucket, maxOff)
+    end
+end
+
+function EdgeRouter.GetCorridor(corridors, key, yMin, yMax, defaultY, returnDefaultY)
+    local band = corridors[key]
+    if band == nil then
+        band = {
+            yMin = yMin,
+            yMax = yMax,
+            defaultY = defaultY,
+            returnDefaultY = returnDefaultY,
+            segs = {}
+        }
+
+        corridors[key] = band
+        return band
+    end
+
+    if yMin > band.yMin then band.yMin = yMin end
+    if yMax < band.yMax then band.yMax = yMax end
+    if returnDefaultY ~= nil then band.returnDefaultY = returnDefaultY end
+    return band
+end
+
+function EdgeRouter.AddHorizontalSeg(band, kind, x1, x2, order, parentNode, childNode)
+    local seg = {
+        kind = kind,
+        x1 = min(x1, x2),
+        x2 = max(x1, x2),
+        order = order,
+        parent = parentNode,
+        child = childNode
+    }
+
+    if kind == "normal" then band.hasNormal = true end
+    if kind == "returnEntry" then band.hasReturnEntry = true end
+    tinsert(band.segs, seg)
+    return seg
+end
+
+function EdgeRouter.CollectNodeEdges(ctx, node)
+    local incoming, outgoing, returnIn, returnOut = {}, {}, {}, {}
+    local centerX = node.x + ctx.nodeW / 2
+    local cx = centerX - ctx.half
+    for _, parentNode in ipairs(node.parents) do
+        if ctx.visibleSet[parentNode] and parentNode ~= node then
+            EdgeRouter.CollectVisibleEdge(ctx, parentNode, node, centerX)
+        elseif not ctx.visibleSet[parentNode] and parentNode.section < node.section and ctx.IsBoxVisible(parentNode.section) then
+            local r, g, b, a, prio = ctx.EdgeColor(parentNode, node)
+            local cur = incoming[parentNode.section]
+            if cur == nil or prio > cur[5] then incoming[parentNode.section] = {r, g, b, a, prio} end
+        elseif not ctx.visibleSet[parentNode] and parentNode.section > node.section and parentNode.x ~= nil and ctx.IsBoxVisible(parentNode.section) then
+            local r, g, b, a, prio = ctx.EdgeColor(parentNode, node)
+            local gutterX = EdgeRouter.ReturnGutterX(parentNode, node, ctx.nodeW, ctx.metrics.gapX)
+            local key = parentNode.section .. ":" .. gutterX
+            local cur = returnIn[key]
+            if cur == nil or prio > cur[5] then returnIn[key] = {r, g, b, a, prio, parentNode.section, gutterX, parentNode} end
+        end
+    end
+
+    for _, childNode in ipairs(node.children) do
+        local childBox = ctx.tree.boxes[childNode.section]
+        if childBox and childBox.collapsed and ctx.IsBoxVisible(childNode.section) then
+            EdgeRouter.CollectCollapsedChild(ctx, node, childNode, outgoing, returnOut)
+        end
+    end
+
+    EdgeRouter.FlushNodeCollapsed(ctx, node, centerX, cx, incoming, outgoing, returnIn, returnOut)
+end
+
+function EdgeRouter.CollectVisibleEdge(ctx, parentNode, node, centerX)
+    local px = parentNode.x + ctx.nodeW / 2
+    local py = parentNode.y + parentNode.h
+    local cy = node.y
+    local r, g, b, a = ctx.EdgeColor(parentNode, node)
+    if cy <= py then
+        local baseX = EdgeRouter.ReturnGutterX(parentNode, node, ctx.nodeW, ctx.metrics.gapX)
+        local riser = {
+            baseX = baseX,
+            y1 = cy - 6,
+            y2 = parentNode.y + ctx.nodeH + 5,
+            parent = parentNode
+        }
+
+        tinsert(ctx.risers, riser)
+        tinsert(ctx.returnEdges, {
+            parent = parentNode,
+            child = node,
+            px = px,
+            py = py,
+            cx = centerX,
+            cy = cy,
+            riser = riser,
+            r = r,
+            g = g,
+            b = b,
+            a = a
+        })
+        return
+    end
+
+    if px == centerX then
+        ctx.AddLine(px - ctx.half, py, LINE_W, cy - py, r, g, b, a)
+        return
+    end
+
+    local band
+    if parentNode.section ~= node.section then
+        local topY = ctx.tree.boxTops[node.section]
+        band = EdgeRouter.GetCorridor(ctx.corridors, "boxgap:" .. node.section, topY - ctx.metrics.boxGap + 3, topY - 3, topY - ctx.metrics.boxGap / 2)
+    else
+        local key = "row:" .. node.section .. ":" .. floor(cy + 0.5)
+        band = EdgeRouter.GetCorridor(ctx.corridors, key, cy - ctx.metrics.gapY + 3, cy - 3, cy - ctx.metrics.gapY / 2)
+    end
+
+    local seg = EdgeRouter.AddHorizontalSeg(band, "normal", px, centerX, 1, parentNode, node)
+    tinsert(ctx.normalEdges, {
+        px = px,
+        py = py,
+        cx = centerX,
+        cy = cy,
+        seg = seg,
+        r = r,
+        g = g,
+        b = b,
+        a = a
+    })
+end
+
+function EdgeRouter.CollectCollapsedChild(ctx, node, childNode, outgoing, returnOut)
+    if childNode.section > node.section then
+        local r, g, b, a, prio = ctx.EdgeColor(node, childNode)
+        local cur = outgoing[childNode.section]
+        if cur == nil or prio > cur[5] then outgoing[childNode.section] = {r, g, b, a, prio} end
+    elseif childNode.section < node.section and childNode.x ~= nil then
+        local r, g, b, a, prio = ctx.EdgeColor(node, childNode)
+        local gutterX = EdgeRouter.ReturnGutterX(node, childNode, ctx.nodeW, ctx.metrics.gapX)
+        local key = childNode.section .. ":" .. gutterX
+        local cur = returnOut[key]
+        if cur == nil or prio > cur[5] then returnOut[key] = {r, g, b, a, prio, childNode.section, gutterX} end
+    end
+end
+
+function EdgeRouter.FlushNodeCollapsed(ctx, node, centerX, cx, incoming, outgoing, returnIn, returnOut)
+    for section = 1, SECTION_COUNT do
+        local inColor = incoming[section]
+        if inColor then
+            local startY = ctx.tree.boxTops[section] + ctx.metrics.headerH
+            if node.y > startY then ctx.AddLine(cx, startY, LINE_W, node.y - startY, inColor[1], inColor[2], inColor[3], inColor[4]) end
+        end
+
+        local outColor = outgoing[section]
+        if outColor then
+            local startY = node.y + node.h
+            local endY = ctx.tree.boxTops[section]
+            if endY > startY then ctx.AddLine(cx, startY, LINE_W, endY - startY, outColor[1], outColor[2], outColor[3], outColor[4]) end
+        end
+    end
+
+    for _, entry in pairs(returnIn) do
+        local startY = ctx.tree.boxTops[entry[6]]
+        if startY > node.y - 6 then
+            local riser = {
+                baseX = entry[7],
+                y1 = node.y - 6,
+                y2 = startY,
+                parent = entry[8]
+            }
+
+            tinsert(ctx.risers, riser)
+            tinsert(ctx.returnInEdges, {
+                node = node,
+                centerX = centerX,
+                startY = startY,
+                riser = riser,
+                entry = entry
+            })
+        end
+    end
+
+    for _, entry in pairs(returnOut) do
+        local endY = ctx.tree.boxTops[entry[6]] + ctx.metrics.headerH
+        local estExitY = node.y + ctx.nodeH + 5
+        if estExitY > endY then
+            local riser = {
+                baseX = entry[7],
+                y1 = endY,
+                y2 = estExitY,
+                parent = node
+            }
+
+            tinsert(ctx.risers, riser)
+            tinsert(ctx.returnOutEdges, {
+                node = node,
+                centerX = centerX,
+                endY = endY,
+                riser = riser,
+                entry = entry
+            })
+        end
+    end
+end
+
+function EdgeRouter.EntryCorridor(ctx, childNode)
+    local topY = ctx.tree.boxTops[childNode.section] + ctx.HeaderHeight(childNode.section)
+    if childNode.y <= topY + ctx.metrics.pad + 1 then
+        return EdgeRouter.GetCorridor(ctx.corridors, "top:" .. childNode.section, topY + 3, childNode.y - 6, childNode.y - 6, childNode.y - 6)
+    end
+
+    local key = "row:" .. childNode.section .. ":" .. floor(childNode.y + 0.5)
+    return EdgeRouter.GetCorridor(ctx.corridors, key, childNode.y - ctx.metrics.gapY + 3, childNode.y - 6, childNode.y - ctx.metrics.gapY / 2, childNode.y - 6)
+end
+
+function EdgeRouter.ExitCorridor(ctx, parentNode)
+    local rowBottom = parentNode.y + ctx.nodeH
+    local boxBottom = ctx.tree.boxTops[parentNode.section] + ctx.BoxHeight(parentNode.section, ctx.rows[parentNode.section])
+    if rowBottom + ctx.metrics.pad >= boxBottom - 1 then
+        return EdgeRouter.GetCorridor(ctx.corridors, "bottom:" .. parentNode.section, rowBottom + 3, boxBottom - 2, rowBottom + min(ctx.metrics.pad / 2, 5))
+    end
+
+    local nextRowY = parentNode.y + ctx.rowStep
+    local key = "row:" .. parentNode.section .. ":" .. floor(nextRowY + 0.5)
+    return EdgeRouter.GetCorridor(ctx.corridors, key, rowBottom + 3, nextRowY - 4, rowBottom + min(ctx.metrics.gapY / 2, 5))
+end
+
+function EdgeRouter.Render(ctx, graph)
+    for _, node in ipairs(graph) do
+        if ctx.visibleSet[node] then EdgeRouter.CollectNodeEdges(ctx, node) end
+    end
+
+    EdgeRouter.AssignVerticalGutterOffsets(ctx.risers, ctx.metrics.gapX)
+
+    for _, edge in ipairs(ctx.returnEdges) do
+        local gx = edge.riser.gutterX
+        edge.exitSeg = EdgeRouter.AddHorizontalSeg(EdgeRouter.ExitCorridor(ctx, edge.parent), "returnExit", edge.px, gx, 1, edge.parent, edge.child)
+        edge.entrySeg = EdgeRouter.AddHorizontalSeg(EdgeRouter.EntryCorridor(ctx, edge.child), "returnEntry", gx, edge.cx, 2, edge.parent, edge.child)
+    end
+
+    for _, item in ipairs(ctx.returnInEdges) do
+        local gx = item.riser.gutterX
+        item.entrySeg = EdgeRouter.AddHorizontalSeg(EdgeRouter.EntryCorridor(ctx, item.node), "returnEntry", gx, item.centerX, 2, item.entry[8], item.node)
+    end
+
+    for _, item in ipairs(ctx.returnOutEdges) do
+        local gx = item.riser.gutterX
+        item.exitSeg = EdgeRouter.AddHorizontalSeg(EdgeRouter.ExitCorridor(ctx, item.node), "returnExit", item.centerX, gx, 1, item.node, nil)
+    end
+
+    EdgeRouter.AssignHorizontalTracks(ctx.corridors)
+
+    local half = ctx.half
+    local AddLine = ctx.AddLine
+    local AddArrow = ctx.AddArrow
+    for _, edge in ipairs(ctx.normalEdges) do
+        local midY = edge.seg.y
+        AddLine(edge.px - half, edge.py, LINE_W, midY - edge.py, edge.r, edge.g, edge.b, edge.a)
+        AddLine(min(edge.px, edge.cx) - half, midY - half, math.abs(edge.cx - edge.px) + LINE_W, LINE_W, edge.r, edge.g, edge.b, edge.a)
+        AddLine(edge.cx - half, midY, LINE_W, edge.cy - midY, edge.r, edge.g, edge.b, edge.a)
+    end
+
+    for _, edge in ipairs(ctx.returnEdges) do
+        local gx = edge.riser.gutterX
+        local exitY = edge.exitSeg.y
+        local entryY = edge.entrySeg.y
+        AddLine(edge.px - half, edge.py, LINE_W, exitY - edge.py, edge.r, edge.g, edge.b, edge.a)
+        AddLine(min(edge.px, gx) - half, exitY - half, math.abs(gx - edge.px) + LINE_W, LINE_W, edge.r, edge.g, edge.b, edge.a)
+        AddLine(gx - half, entryY, LINE_W, exitY - entryY, edge.r, edge.g, edge.b, edge.a)
+        AddLine(min(gx, edge.cx) - half, entryY - half, math.abs(edge.cx - gx) + LINE_W, LINE_W, edge.r, edge.g, edge.b, edge.a)
+        AddLine(edge.cx - half, entryY, LINE_W, edge.cy - entryY, edge.r, edge.g, edge.b, edge.a)
+        AddArrow(edge.cx, edge.cy, 1, edge.r, edge.g, edge.b, edge.a)
+    end
+
+    for _, item in ipairs(ctx.returnInEdges) do
+        local entry = item.entry
+        local gx = item.riser.gutterX
+        local entryY = item.entrySeg.y
+        if item.startY > entryY then
+            AddLine(gx - half, entryY, LINE_W, item.startY - entryY, entry[1], entry[2], entry[3], entry[4])
+            AddLine(min(gx, item.centerX) - half, entryY - half, math.abs(item.centerX - gx) + LINE_W, LINE_W, entry[1], entry[2], entry[3], entry[4])
+            AddLine(item.centerX - half, entryY, LINE_W, item.node.y - entryY, entry[1], entry[2], entry[3], entry[4])
+            AddArrow(item.centerX, item.node.y, 1, entry[1], entry[2], entry[3], entry[4])
+        end
+    end
+
+    for _, item in ipairs(ctx.returnOutEdges) do
+        local entry = item.entry
+        local gx = item.riser.gutterX
+        local exitY = item.exitSeg.y
+        local py = item.node.y + item.node.h
+        if exitY > item.endY then
+            AddLine(item.centerX - half, py, LINE_W, exitY - py, entry[1], entry[2], entry[3], entry[4])
+            AddLine(min(item.centerX, gx) - half, exitY - half, math.abs(gx - item.centerX) + LINE_W, LINE_W, entry[1], entry[2], entry[3], entry[4])
+            AddLine(gx - half, item.endY, LINE_W, exitY - item.endY, entry[1], entry[2], entry[3], entry[4])
+            AddArrow(gx, item.endY, -1, entry[1], entry[2], entry[3], entry[4])
+        end
+    end
+end
+
 function AzerothCompendium:CreateQuestTree(parent, compact)
     local tree = CreateFrame("Frame", nil, parent)
     tree.compact = compact == true
@@ -3973,124 +4425,29 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         end
     end
 
-    local function ReturnGutterX(parentNode, childNode, nodeW, gapX)
-        if childNode.x < parentNode.x then return parentNode.x - gapX / 2 end
-
-        return parentNode.x + nodeW + gapX / 2
-    end
-
-    local function AddEdge(parentNode, childNode, nodeW, metrics)
-        if parentNode == childNode then return end
-        local px = parentNode.x + nodeW / 2
-        local py = parentNode.y + parentNode.h
-        local cx = childNode.x + nodeW / 2
-        local cy = childNode.y
-        local r, g, b, a = EdgeColor(parentNode, childNode)
-        local half = LINE_W / 2
-        if cy <= py then
-            local gutterX = ReturnGutterX(parentNode, childNode, nodeW, metrics.gapX)
-            local exitY = py + metrics.pad / 2
-            local entryY = cy - metrics.pad + 3
-            AddLine(px - half, py, LINE_W, exitY - py, r, g, b, a)
-            AddLine(min(px, gutterX) - half, exitY - half, math.abs(gutterX - px) + LINE_W, LINE_W, r, g, b, a)
-            AddLine(gutterX - half, entryY, LINE_W, exitY - entryY, r, g, b, a)
-            AddLine(min(gutterX, cx) - half, entryY - half, math.abs(cx - gutterX) + LINE_W, LINE_W, r, g, b, a)
-            AddLine(cx - half, entryY, LINE_W, cy - entryY, r, g, b, a)
-            AddArrow(cx, cy, 1, r, g, b, a)
-
-            return
-        end
-
-        if px == cx then
-            AddLine(px - half, py, LINE_W, cy - py, r, g, b, a)
-
-            return
-        end
-
-        local midY = cy - metrics.gapY / 2
-        if parentNode.section ~= childNode.section then midY = tree.boxTops[childNode.section] - metrics.boxGap / 2 end
-        AddLine(px - half, py, LINE_W, midY - py, r, g, b, a)
-        AddLine(min(px, cx) - half, midY - half, math.abs(cx - px) + LINE_W, LINE_W, r, g, b, a)
-        AddLine(cx - half, midY, LINE_W, cy - midY, r, g, b, a)
-    end
-
-    local function AddCollapsedEdges(node, visibleSet, IsBoxVisible, nodeW, metrics)
-        local incoming, outgoing, returnIn, returnOut = {}, {}, {}, {}
-        for _, parentNode in ipairs(node.parents) do
-            if visibleSet[parentNode] then
-                AddEdge(parentNode, node, nodeW, metrics)
-            elseif parentNode.section < node.section and IsBoxVisible(parentNode.section) then
-                local r, g, b, a, prio = EdgeColor(parentNode, node)
-                local cur = incoming[parentNode.section]
-                if cur == nil or prio > cur[5] then incoming[parentNode.section] = {r, g, b, a, prio} end
-            elseif parentNode.section > node.section and parentNode.x ~= nil and IsBoxVisible(parentNode.section) then
-                local r, g, b, a, prio = EdgeColor(parentNode, node)
-                local gutterX = ReturnGutterX(parentNode, node, nodeW, metrics.gapX)
-                local key = parentNode.section .. ":" .. gutterX
-                local cur = returnIn[key]
-                if cur == nil or prio > cur[5] then returnIn[key] = {r, g, b, a, prio, parentNode.section, gutterX} end
-            end
-        end
-
-        for _, childNode in ipairs(node.children) do
-            local childBox = tree.boxes[childNode.section]
-            if childBox and childBox.collapsed and IsBoxVisible(childNode.section) then
-                if childNode.section > node.section then
-                    local r, g, b, a, prio = EdgeColor(node, childNode)
-                    local cur = outgoing[childNode.section]
-                    if cur == nil or prio > cur[5] then outgoing[childNode.section] = {r, g, b, a, prio} end
-                elseif childNode.section < node.section and childNode.x ~= nil then
-                    local r, g, b, a, prio = EdgeColor(node, childNode)
-                    local gutterX = ReturnGutterX(node, childNode, nodeW, metrics.gapX)
-                    local key = childNode.section .. ":" .. gutterX
-                    local cur = returnOut[key]
-                    if cur == nil or prio > cur[5] then returnOut[key] = {r, g, b, a, prio, childNode.section, gutterX} end
-                end
-            end
-        end
-
-        local half = LINE_W / 2
-        local centerX = node.x + nodeW / 2
-        local cx = centerX - half
-        for section = 1, SECTION_COUNT do
-            local inColor = incoming[section]
-            if inColor then
-                local startY = tree.boxTops[section] + metrics.headerH
-                if node.y > startY then AddLine(cx, startY, LINE_W, node.y - startY, inColor[1], inColor[2], inColor[3], inColor[4]) end
-            end
-
-            local outColor = outgoing[section]
-            if outColor then
-                local startY = node.y + node.h
-                local endY = tree.boxTops[section]
-                if endY > startY then AddLine(cx, startY, LINE_W, endY - startY, outColor[1], outColor[2], outColor[3], outColor[4]) end
-            end
-        end
-
-        local entryY = node.y - metrics.pad + 3
-        for _, entry in pairs(returnIn) do
-            local startY = tree.boxTops[entry[6]]
-            local gutterX = entry[7]
-            if startY > entryY then
-                AddLine(gutterX - half, entryY, LINE_W, startY - entryY, entry[1], entry[2], entry[3], entry[4])
-                AddLine(min(gutterX, centerX) - half, entryY - half, math.abs(centerX - gutterX) + LINE_W, LINE_W, entry[1], entry[2], entry[3], entry[4])
-                AddLine(cx, entryY, LINE_W, node.y - entryY, entry[1], entry[2], entry[3], entry[4])
-                AddArrow(centerX, node.y, 1, entry[1], entry[2], entry[3], entry[4])
-            end
-        end
-
-        local py = node.y + node.h
-        local exitY = py + metrics.pad / 2
-        for _, entry in pairs(returnOut) do
-            local endY = tree.boxTops[entry[6]] + metrics.headerH
-            local gutterX = entry[7]
-            if exitY > endY then
-                AddLine(cx, py, LINE_W, exitY - py, entry[1], entry[2], entry[3], entry[4])
-                AddLine(min(centerX, gutterX) - half, exitY - half, math.abs(gutterX - centerX) + LINE_W, LINE_W, entry[1], entry[2], entry[3], entry[4])
-                AddLine(gutterX - half, endY, LINE_W, exitY - endY, entry[1], entry[2], entry[3], entry[4])
-                AddArrow(gutterX, endY, -1, entry[1], entry[2], entry[3], entry[4])
-            end
-        end
+    local function RenderAllEdges(graph, visibleSet, IsBoxVisible, nodeW, nodeH, rowStep, metrics, HeaderHeight, BoxHeight, rows)
+        EdgeRouter.Render({
+            tree = tree,
+            visibleSet = visibleSet,
+            IsBoxVisible = IsBoxVisible,
+            nodeW = nodeW,
+            nodeH = nodeH,
+            rowStep = rowStep,
+            metrics = metrics,
+            HeaderHeight = HeaderHeight,
+            BoxHeight = BoxHeight,
+            rows = rows,
+            half = LINE_W / 2,
+            AddLine = AddLine,
+            AddArrow = AddArrow,
+            EdgeColor = EdgeColor,
+            corridors = {},
+            normalEdges = {},
+            returnEdges = {},
+            returnInEdges = {},
+            returnOutEdges = {},
+            risers = {}
+        }, graph)
     end
 
     function tree:SetGraph(graph)
@@ -4632,9 +4989,10 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
                 button:ClearAllPoints()
                 button:SetPoint("TOPLEFT", canvas, "TOPLEFT", node.x, -node.y)
                 UpdateNode(button, node, nodeW, metrics)
-                AddCollapsedEdges(node, visibleSet, IsBoxVisible, nodeW, metrics)
             end
         end
+
+        RenderAllEdges(graph, visibleSet, IsBoxVisible, nodeW, nodeH, rowStep, metrics, HeaderHeight, BoxHeight, rows)
 
         for index = #graph + 1, #self.nodes do
             self.nodes[index]:Hide()

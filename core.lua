@@ -2065,7 +2065,7 @@ function AzerothCompendium:IsMaxLevelDungeonQuestLocked(inst, quest)
     local recLevel = AzerothCompendium:GetQuestRecommendedLevel(quest)
     local reqLevel = AzerothCompendium:GetQuestRequiredLevel(quest)
 
-    return recLevel >= maxLevel and reqLevel >= maxLevel
+    return recLevel >= maxLevel and reqLevel >= maxLevel - 3 and playerLevel < reqLevel
 end
 
 function AzerothCompendium:GetInstanceQuests(inst, playerOnly)
@@ -2085,13 +2085,14 @@ function AzerothCompendium:GetInstanceQuests(inst, playerOnly)
     local gated = AzerothCompendium:GetItemGatedQuestState()
     local holidayState = AzerothCompendium:GetHolidayQuestState()
     local playerLevel = UnitLevel and UnitLevel("player") or 0
-    local atMaxLevel = playerLevel <= 0 or playerLevel >= AzerothCompendium:GetFlavorMaxLevel(flavor)
-    if cache.key ~= true or cache.flavor ~= flavor or cache.alliance ~= alliance or cache.horde ~= horde or cache.onlyOwnClass ~= onlyOwnClass or cache.onlyOwnProfession ~= onlyOwnProfession or cache.profKey ~= profKey or cache.gated ~= gated or cache.holidayState ~= holidayState or cache.atMaxLevel ~= atMaxLevel then
+    local maxLevel = AzerothCompendium:GetFlavorMaxLevel(flavor)
+    local levelBucket = (playerLevel <= 0 or playerLevel >= maxLevel) and maxLevel or (playerLevel >= maxLevel - 3 and playerLevel or 0)
+    if cache.key ~= true or cache.flavor ~= flavor or cache.alliance ~= alliance or cache.horde ~= horde or cache.onlyOwnClass ~= onlyOwnClass or cache.onlyOwnProfession ~= onlyOwnProfession or cache.profKey ~= profKey or cache.gated ~= gated or cache.holidayState ~= holidayState or cache.levelBucket ~= levelBucket then
         wipe(cache.lists)
         cache.key = true
         cache.gated = gated
         cache.holidayState = holidayState
-        cache.atMaxLevel = atMaxLevel
+        cache.levelBucket = levelBucket
         cache.flavor = flavor
         cache.alliance = alliance
         cache.horde = horde
