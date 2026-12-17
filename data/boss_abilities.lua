@@ -971,50 +971,6 @@ AzerothCompendium.BOSSABILITIES = {
 			{spellID = 21049, title = "S_21049_T", desc = "S_21049_D", flags = {"magic"}},
 		},
 	},
-	[9437] = {
-		sections = {
-			{spellID = 403, title = "S_403_T", desc = "S_403_D", flags = {"interrupt"}},
-			{spellID = 2606, title = "S_2606_T", desc = "S_2606_D"},
-			{spellID = 1289451, title = "S_1289451_T", desc = "S_1289451_D", flags = {"interrupt"}},
-		},
-	},
-	[9438] = {
-		sections = {
-			{spellID = 133, title = "S_133_T", desc = "S_133_D", flags = {"interrupt"}},
-			{spellID = 12248, title = "S_12248_T", desc = "S_12248_D", flags = {"interrupt", "magic"}},
-		},
-	},
-	[9439] = {
-		sections = {
-			{spellID = 686, title = "S_686_T", desc = "S_686_D", flags = {"interrupt"}},
-			{spellID = 14868, title = "S_14868_T", desc = "S_14868_D", flags = {"curse"}},
-		},
-	},
-	[9441] = {
-		sections = {
-			{spellID = 17, title = "S_17_T", desc = "S_17_D", flags = {"magic"}},
-			{spellID = 612, title = "S_612_T", desc = "S_612_D", flags = {"interrupt"}},
-		},
-	},
-	[9442] = {
-		sections = {
-			{spellID = 7121, title = "S_7121_T", desc = "S_7121_D", flags = {"interrupt"}},
-			{spellID = 13748, title = "S_13748_T", desc = "S_13748_D", flags = {"interrupt"}},
-		},
-	},
-	[9443] = {
-		sections = {
-			{spellID = 116, title = "S_116_T", desc = "S_116_D", flags = {"interrupt", "magic"}},
-			{spellID = 168, title = "S_168_T", desc = "S_168_D", flags = {"magic"}},
-			{spellID = 6136, title = "S_6136_T", desc = "S_6136_D", flags = {"magic"}},
-		},
-	},
-	[9476] = {
-		sections = {
-			{spellID = 7386, title = "S_7386_T", desc = "S_7386_D"},
-			{spellID = 15503, title = "S_15503_T", desc = "S_15503_D"},
-		},
-	},
 	[9499] = {
 		nameKey = "B_9499_N",
 		overview = "B_9499_OV",
@@ -1785,19 +1741,6 @@ AzerothCompendium.BOSSABILITIES = {
 			{spellID = 27286, title = "S_27286_T"},
 			{spellID = 27338, title = "S_27338_T", flags = {"healer"}},
 			{spellID = 27382, title = "S_27382_T", desc = "S_27382_D"},
-		},
-	},
-	[16059] = {
-		sections = {
-			{spellID = 676, title = "S_676_T", desc = "S_676_D"},
-			{spellID = 1160, title = "S_1160_T", desc = "S_1160_D"},
-			{spellID = 1715, title = "S_1715_T", desc = "S_1715_D"},
-			{spellID = 5242, title = "S_5242_T", desc = "S_5242_D"},
-			{spellID = 5246, title = "S_5246_T", desc = "S_5246_D"},
-			{spellID = 9347, title = "S_9347_T", desc = "S_9347_D"},
-			{spellID = 15503, title = "S_15503_T", desc = "S_15503_D"},
-			{spellID = 20252, title = "S_20252_T", desc = "S_20252_D"},
-			{spellID = 20253, title = "S_20253_T", desc = "S_20253_D"},
 		},
 	},
 	[16080] = {
