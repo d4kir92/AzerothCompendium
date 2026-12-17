@@ -433,6 +433,7 @@ function MapWidget:OnPinEnter(pin)
     if row[1] == "boss" then
         GameTooltip:SetText(row[5] or "")
         if row[6] then GameTooltip:AddLine(format("%s %d", LEVEL or "Level", row[6]), 1, 1, 1) end
+        AzerothCompendium:AddBossDailyRealTooltipLine(GameTooltip, AzerothCompendium:GetBossDailyRealStatus(row[4]))
         GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPPINBOSSHINT"), 0.6, 0.6, 0.6)
     elseif row[1] == "item" then
         if GameTooltip.SetItemByID ~= nil then
@@ -530,6 +531,7 @@ function MapWidget:RefreshPins()
             ["isItemVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsItemPinVisible(row) end,
             ["isMarkerVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsMarkerPinVisible(row) end,
             ["isBossKilled"] = function(row) return AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(row[4]) end,
+            ["getBossReal"] = function(row) return AzerothCompendium:GetBossDailyRealStatus(row[4]) end,
             ["getBossScale"] = function() return MapWidget:GetBossPinScale() end,
         })
     end

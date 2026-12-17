@@ -5169,7 +5169,6 @@ end
 AzerothCompendium.DailyReals = {
     CURRENCY_ID = 3469,
     ITEM_ID = 226404,
-    MIN_LEVEL = 55,
     CAP = 165,
     ICON = "Interface\\Icons\\INV_Misc_Coin_16",
     CONFIG = {
@@ -5285,11 +5284,7 @@ AzerothCompendium.DailyReals = {
 }
 
 function AzerothCompendium:IsDailyRealsActive()
-    if AzerothCompendium:GetFlavor() ~= FLAVOR_FOREVER then return false end
-    local level = UnitLevel and UnitLevel("player") or 0
-    if type(issecretvalue) == "function" and issecretvalue(level) then return false end
-
-    return type(level) == "number" and level >= AzerothCompendium.DailyReals.MIN_LEVEL
+    return AzerothCompendium:GetFlavor() == FLAVOR_FOREVER
 end
 
 function AzerothCompendium:GetDailyRealWallet()
@@ -5510,6 +5505,47 @@ function AzerothCompendium:ResolveDailyRealNpc(npcID, preferredInstID)
     if hit then return hit[1], hit[2] end
 
     return nil, nil
+end
+
+function AzerothCompendium:GetBossDailyRealStatus(npcOrBoss, inst)
+    if not AzerothCompendium:IsDailyRealsActive() or npcOrBoss == nil then return nil end
+    local instID, bossKey, worth
+    if type(inst) == "table" and type(npcOrBoss) == "table" then
+        local entry = AzerothCompendium:GetBossDailyRealEntry(inst, npcOrBoss)
+        if entry == nil then return nil end
+        instID, bossKey, worth = inst.id, entry.key, entry.worth or 1
+    else
+        local npcID = type(npcOrBoss) == "table" and (npcOrBoss.npcs and npcOrBoss.npcs[1]) or tonumber(npcOrBoss)
+        if npcID == nil then return nil end
+        local prefInstID = type(inst) == "table" and inst.id or (type(inst) == "number" and inst or nil)
+        instID, bossKey = AzerothCompendium:ResolveDailyRealNpc(npcID, prefInstID)
+        if instID == nil or bossKey == nil then return nil end
+        local resolvedInst = AzerothCompendium:GetInstanceByID(instID)
+        for _, entry in ipairs(resolvedInst and AzerothCompendium:GetInstanceDailyRealBosses(resolvedInst) or {}) do
+            if entry.key == bossKey then
+                worth = entry.worth or 1
+                break
+            end
+        end
+    end
+
+    return {
+        instID = instID,
+        key = bossKey,
+        worth = worth or 1,
+        collected = AzerothCompendium:IsDailyRealCollected(instID, bossKey),
+        icon = AzerothCompendium:GetDailyRealIcon(),
+    }
+end
+
+function AzerothCompendium:AddBossDailyRealTooltipLine(tooltip, realInfo)
+    if tooltip == nil or realInfo == nil then return end
+    local realName = AzerothCompendium:GetDailyRealName()
+    if (realInfo.worth or 1) > 1 then realName = format("%s (%dx)", realName, realInfo.worth) end
+    local collected = realInfo.collected == true
+    local iconStr = collected and "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t " or format("|T%s:14:14:0:0:64:64:5:59:5:59|t ", tostring(realInfo.icon or AzerothCompendium:GetDailyRealIcon()))
+    local status = AzerothCompendium:Trans(collected and "LID_DAILYREALSCOLLECTED" or "LID_DAILYREALSAVAILABLE")
+    tooltip:AddLine(iconStr .. realName .. " - " .. status, collected and 0.25 or 1, collected and 1 or 0.82, collected and 0.25 or 0)
 end
 
 function AzerothCompendium:NotifyDailyRealCandidate(npcID, instID)

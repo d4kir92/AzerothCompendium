@@ -387,6 +387,8 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
         return type(qid) == "number" and qid > 0 and AzerothCompendium:GetQuestNameByID(qid) or row.questName or row[5] or ""
     end,
     ["isBossKilled"] = function(row) return AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(row[4]) end,
+    ["getBossReal"] = function(row) return AzerothCompendium:GetBossDailyRealStatus(row[4]) end,
+    ["addBossTooltipLines"] = function(tooltip, row) AzerothCompendium:AddBossDailyRealTooltipLine(tooltip, AzerothCompendium:GetBossDailyRealStatus(row[4])) end,
     ["getQuestKindText"] = function(row) return AzerothCompendium:Trans(row[1] == "queststart" and "LID_MAPPINQUESTSTART" or "LID_MAPPINQUESTEND") end,
     ["setPinEnabled"] = function(kind, enabled) AzerothCompendium:SetSharedOption("INSTANCEPINS_" .. strupper(kind), enabled) end,
     ["setPatrolEnabled"] = function(enabled) AzerothCompendium:SetSharedOption("INSTANCEPINS_PATROL", enabled) end,

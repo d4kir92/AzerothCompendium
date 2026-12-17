@@ -3314,7 +3314,18 @@ function MapPins.AddBagQuestItems(items, seen)
             if type(id) == "number" and id > 0 and not seen[id] and MapPins.IsBagSlotQuestItem(bag, slot, id, getQuestInfo, questClass) then
                 seen[id] = true
                 local name = AzerothCompendium:GetItemDisplay(id) or tostring(id)
-                tinsert(items, {format("%s (%d) - Bag", name, id), id, MapPins.GetItemIcon(id)})
+                tinsert(items, {
+                    format("%s (%d) - Bag", name, id),
+                    id,
+                    MapPins.GetItemIcon(id),
+                    name = name,
+                    source = "Bag",
+                    lower = Lower(name .. " bag"),
+                    nameLower = Lower(name),
+                    idText = tostring(id),
+                    inLog = false,
+                    inBag = true,
+                })
             end
         end
     end
@@ -3324,23 +3335,38 @@ function MapPins.GetQuestItems()
     local items = {}
     local seen = {}
     local questSet = {}
+    local logQuestSet = {}
     local questNames = {}
     local target = MapPins.GetDebugTarget and MapPins.GetDebugTarget() or nil
     local targetInst = target and target.inst or selectedInstance
 
-    local function AddItem(itemID, label, fallbackName)
+    local function AddItem(itemID, label, fallbackName, inLog)
         if type(itemID) ~= "number" or itemID <= 0 or seen[itemID] then return end
         seen[itemID] = true
         local name = AzerothCompendium:GetItemDisplay(itemID) or fallbackName or tostring(itemID)
-        tinsert(items, {label ~= nil and label ~= "" and format("%s (%d) - %s", name, itemID, label) or format("%s (%d)", name, itemID), itemID, MapPins.GetItemIcon(itemID)})
+        local source = label ~= nil and label ~= "" and tostring(label) or ""
+        tinsert(items, {
+            source ~= "" and format("%s (%d) - %s", name, itemID, source) or format("%s (%d)", name, itemID),
+            itemID,
+            MapPins.GetItemIcon(itemID),
+            name = name,
+            source = source,
+            lower = Lower(source ~= "" and (name .. " " .. source) or name),
+            nameLower = Lower(name),
+            idText = tostring(itemID),
+            inLog = inLog == true,
+            inBag = false,
+        })
     end
 
-    local function AddQuestID(qid, title)
+    local function AddQuestID(qid, title, isLog)
         if type(qid) ~= "number" or qid <= 0 then return end
         questSet[qid] = true
+        if isLog then logQuestSet[qid] = true end
         if questNames[qid] == nil then questNames[qid] = title or AzerothCompendium:GetQuestNameByID(qid) end
         for _, step in ipairs(AzerothCompendium:GetQuestChain(qid)) do
             questSet[step[1]] = true
+            if isLog and step[1] == qid then logQuestSet[step[1]] = true end
             if questNames[step[1]] == nil then questNames[step[1]] = step[2] end
         end
     end
@@ -3350,7 +3376,7 @@ function MapPins.GetQuestItems()
         for index = 1, count do
             local info = C_QuestLog.GetInfo(index)
             if info ~= nil and not info.isHeader and type(info.questID) == "number" and info.questID > 0 then
-                AddQuestID(info.questID, info.title)
+                AddQuestID(info.questID, info.title, true)
             end
         end
     elseif GetNumQuestLogEntries ~= nil and GetQuestLogTitle ~= nil then
@@ -3358,38 +3384,39 @@ function MapPins.GetQuestItems()
         for index = 1, count do
             local title, _, _, isHeader, _, _, _, id = GetQuestLogTitle(index)
             if not isHeader and type(id) == "number" and id > 0 then
-                AddQuestID(id, title)
+                AddQuestID(id, title, true)
             end
         end
     end
 
     if targetInst ~= nil then
         for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(targetInst)) do
-            AddQuestID(quest[1], quest[4])
+            AddQuestID(quest[1], quest[4], false)
         end
         for _, quest in ipairs(targetInst.id and AzerothCompendium.QUESTS and AzerothCompendium.QUESTS[targetInst.id] or {}) do
             if AzerothCompendium:IsQuestForFlavor(quest[1]) and not AzerothCompendium:IsQuestUnavailable(quest[1]) then
-                AddQuestID(quest[1], quest[4])
+                AddQuestID(quest[1], quest[4], false)
             end
         end
     end
 
     for qid in pairs(questSet) do
         local qname = questNames[qid] or AzerothCompendium:GetQuestNameByID(qid) or tostring(qid)
+        local inLog = logQuestSet[qid] == true
         local startItem = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[qid]
-        if startItem ~= nil then AddItem(startItem[1], qname, startItem[2]) end
+        if startItem ~= nil then AddItem(startItem[1], qname, startItem[2], inLog) end
         local reqItem = AzerothCompendium.QUESTREQUIREDITEMS and AzerothCompendium.QUESTREQUIREDITEMS[qid]
-        if reqItem ~= nil then AddItem(reqItem[1], qname, reqItem[2]) end
+        if reqItem ~= nil then AddItem(reqItem[1], qname, reqItem[2], inLog) end
         local split = AzerothCompendium.QUESTSPLITOBJECTIVES and AzerothCompendium.QUESTSPLITOBJECTIVES[qid]
         if split ~= nil then
             for _, entry in ipairs(split.outsideItems or {}) do
-                if type(entry) == "table" then AddItem(entry.id, qname) end
+                if type(entry) == "table" then AddItem(entry.id, qname, nil, inLog) end
             end
             for _, entry in ipairs(split.insideItems or {}) do
-                if type(entry) == "table" then AddItem(entry.id, qname) end
+                if type(entry) == "table" then AddItem(entry.id, qname, nil, inLog) end
             end
             for _, itemID in ipairs(split.doneItems or {}) do
-                AddItem(itemID, qname)
+                AddItem(itemID, qname, nil, inLog)
             end
         end
     end
@@ -3400,18 +3427,23 @@ function MapPins.GetQuestItems()
             for _, pair in ipairs(extra) do
                 local itemID, questID = pair[1], pair[2]
                 local qname = questNames[questID] or AzerothCompendium:GetQuestNameByID(questID) or tostring(questID)
-                AddItem(itemID, qname)
+                AddItem(itemID, qname, nil, logQuestSet[questID] == true)
             end
         end
     end
 
     local attunement = targetInst ~= nil and AzerothCompendium:GetAttunement(targetInst) or nil
     if attunement ~= nil and attunement.opens ~= nil and attunement.key ~= nil then
-        AddItem(attunement.key, AzerothCompendium:Trans("LID_QUESTTREEATTUNE"))
+        AddItem(attunement.key, AzerothCompendium:Trans("LID_QUESTTREEATTUNE"), nil, false)
     end
 
     MapPins.AddBagQuestItems(items, seen)
-    table.sort(items, function(a, b) return a[1] < b[1] end)
+    table.sort(items, function(a, b)
+        if a.inLog ~= b.inLog then return a.inLog end
+        if a.inBag ~= b.inBag then return a.inBag end
+        if a.nameLower ~= b.nameLower then return a.nameLower < b.nameLower end
+        return a[2] < b[2]
+    end)
     return items
 end
 
@@ -3500,6 +3532,26 @@ function MapPins.Create(view)
     pin.levelSkull:SetPoint("CENTER", pin.levelBadge, "CENTER", 0, 0)
     pin.levelSkull:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame-Skull")
     pin.levelBadge:Hide()
+    pin.realBadge = CreateFrame("Frame", nil, pin)
+    pin.realBadge:SetSize(badgeSize, badgeSize)
+    pin.realBadge:SetPoint("CENTER", pin, "CENTER", 32 * scale, 30 * scale)
+    pin.realBadge:SetFrameLevel(pin:GetFrameLevel() + 2)
+    pin.realRing = pin.realBadge:CreateTexture(nil, "BORDER")
+    pin.realRing:SetAllPoints(pin.realBadge)
+    pin.realFill = pin.realBadge:CreateTexture(nil, "ARTWORK", nil, 0)
+    pin.realFill:SetPoint("TOPLEFT", pin.realBadge, "TOPLEFT", 1.5, -1.5)
+    pin.realFill:SetPoint("BOTTOMRIGHT", pin.realBadge, "BOTTOMRIGHT", -1.5, 1.5)
+    pin.realFill:SetColorTexture(0.05, 0.04, 0.03, 0.95)
+    pin.realIcon = pin.realBadge:CreateTexture(nil, "ARTWORK", nil, 1)
+    pin.realIcon:SetPoint("TOPLEFT", pin.realBadge, "TOPLEFT", 2, -2)
+    pin.realIcon:SetPoint("BOTTOMRIGHT", pin.realBadge, "BOTTOMRIGHT", -2, 2)
+    pcall(pin.realIcon.SetTexCoord, pin.realIcon, 0.08, 0.92, 0.08, 0.92)
+    pin.realCheck = pin.realBadge:CreateTexture(nil, "OVERLAY", nil, 2)
+    pin.realCheck:SetSize(badgeSize - 2, badgeSize - 2)
+    pin.realCheck:SetPoint("CENTER", pin.realBadge, "CENTER", 0, 0)
+    pin.realCheck:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    pin.realCheck:Hide()
+    pin.realBadge:Hide()
     pin.label = pin:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     pin.label:SetPoint("BOTTOMRIGHT", pin, "BOTTOMRIGHT", 4, -2)
     local labelFont, labelSize = pin.label:GetFont()
@@ -3516,7 +3568,7 @@ function MapPins.Create(view)
     pin.owned:SetPoint("BOTTOMRIGHT", pin.portrait, "BOTTOMRIGHT", -1, 1)
     pin.owned:Hide()
     if pin.CreateMaskTexture and pin.portrait.AddMaskTexture then
-        for _, texture in ipairs({pin.portrait, pin.levelRing, pin.levelFill}) do
+        for _, texture in ipairs({pin.portrait, pin.levelRing, pin.levelFill, pin.realRing, pin.realFill, pin.realIcon}) do
             local mask = pin:CreateMaskTexture()
             mask:SetAllPoints(texture)
             mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -3553,6 +3605,8 @@ function MapPins.Style(pin)
     pin.dead:Hide()
     pin.owned:Hide()
     pin.levelBadge:Hide()
+    pin.realBadge:Hide()
+    pin.realCheck:Hide()
     pin.ring:Hide()
     pin.label:Hide()
     pin.icon:SetTexCoord(0, 1, 0, 1)
@@ -3582,6 +3636,20 @@ function MapPins.Style(pin)
             pin.portrait:SetDesaturated(true)
             pin.portrait:SetVertexColor(0.6, 0.6, 0.6)
             pin.dead:Show()
+        end
+        local realInfo = AzerothCompendium:GetBossDailyRealStatus(pin.boss, selectedInstance)
+        if realInfo ~= nil then
+            local collected = realInfo.collected == true
+            if collected then
+                pin.realRing:SetColorTexture(0.28, 0.85, 0.38, 1)
+            else
+                pin.realRing:SetColorTexture(0.95, 0.78, 0.28, 1)
+            end
+            pin.realIcon:SetTexture(realInfo.icon or "Interface\\Icons\\INV_Misc_Coin_16")
+            pin.realIcon:SetDesaturated(collected)
+            pin.realIcon:SetAlpha(collected and 0.55 or 1)
+            pin.realCheck:SetShown(collected)
+            pin.realBadge:Show()
         end
         return
     end
@@ -3902,23 +3970,39 @@ end
 function MapPins.GetQuestOptions()
     local options = {}
     local seen = {}
+    local function AddOption(id, name, level, inLog)
+        if type(id) ~= "number" or id <= 0 or seen[id] then return end
+        seen[id] = true
+        local title = name ~= nil and name ~= "" and tostring(name) or tostring(AzerothCompendium:GetQuestNameByID(id) or id)
+        local qLevel = tonumber(level)
+        if qLevel == nil or qLevel <= 0 then qLevel = AzerothCompendium:GetQuestRecommendedLevel(id) or 0 end
+        local prefix = inLog and "[Log] " or ""
+        local lvlTag = qLevel > 0 and format("[%d] ", qLevel) or ""
+        tinsert(options, {
+            format("%s%s%s (%d)", prefix, lvlTag, title, id),
+            id,
+            name = title,
+            lower = Lower(title),
+            idText = tostring(id),
+            level = qLevel,
+            inLog = inLog == true,
+        })
+    end
+
     if C_QuestLog ~= nil and C_QuestLog.GetNumQuestLogEntries ~= nil and C_QuestLog.GetInfo ~= nil then
         local count = C_QuestLog.GetNumQuestLogEntries() or 0
         for index = 1, count do
             local info = C_QuestLog.GetInfo(index)
-            if info ~= nil and not info.isHeader and type(info.questID) == "number" and info.questID > 0 and not seen[info.questID] then
-                seen[info.questID] = true
-                local name = info.title or AzerothCompendium:GetQuestNameByID(info.questID)
-                tinsert(options, {format("[Log] %s (%d)", name, info.questID), info.questID})
+            if info ~= nil and not info.isHeader and type(info.questID) == "number" and info.questID > 0 then
+                AddOption(info.questID, info.title, info.level, true)
             end
         end
     elseif GetNumQuestLogEntries ~= nil and GetQuestLogTitle ~= nil then
         local count = GetNumQuestLogEntries() or 0
         for index = 1, count do
-            local title, _, _, isHeader, _, _, _, id = GetQuestLogTitle(index)
-            if not isHeader and type(id) == "number" and id > 0 and not seen[id] then
-                seen[id] = true
-                tinsert(options, {format("[Log] %s (%d)", title or AzerothCompendium:GetQuestNameByID(id), id), id})
+            local title, lvl, _, isHeader, _, _, _, id = GetQuestLogTitle(index)
+            if not isHeader and type(id) == "number" and id > 0 then
+                AddOption(id, title, lvl, true)
             end
         end
     end
@@ -3928,25 +4012,27 @@ function MapPins.GetQuestOptions()
     if targetInst ~= nil then
         for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(targetInst)) do
             for _, step in ipairs(AzerothCompendium:GetQuestChain(quest[1])) do
-                if not seen[step[1]] then
-                    seen[step[1]] = true
-                    tinsert(options, {format("%s (%d)", step[2], step[1]), step[1]})
-                end
+                AddOption(step[1], step[2], nil, false)
             end
         end
         for _, quest in ipairs(targetInst.id and AzerothCompendium.QUESTS and AzerothCompendium.QUESTS[targetInst.id] or {}) do
             if AzerothCompendium:IsQuestForFlavor(quest[1]) and not AzerothCompendium:IsQuestUnavailable(quest[1]) then
                 for _, step in ipairs(AzerothCompendium:GetQuestChain(quest[1])) do
-                    if not seen[step[1]] then
-                        seen[step[1]] = true
-                        tinsert(options, {format("%s (%d)", step[2], step[1]), step[1]})
-                    end
+                    AddOption(step[1], step[2], nil, false)
                 end
             end
         end
     end
 
-    table.sort(options, function(a, b) return a[1] < b[1] end)
+    table.sort(options, function(a, b)
+        if a.inLog ~= b.inLog then return a.inLog end
+        local aKnown = (a.level or 0) > 0
+        local bKnown = (b.level or 0) > 0
+        if aKnown ~= bKnown then return aKnown end
+        if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+        if a.lower ~= b.lower then return a.lower < b.lower end
+        return a[2] < b[2]
+    end)
     return options
 end
 
@@ -4345,6 +4431,7 @@ function MapPins.Update(view)
                 local pinFrameLevel = baseLevel + 2 + order * 3
                 pin:SetFrameLevel(pinFrameLevel)
                 pin.levelBadge:SetFrameLevel(pinFrameLevel + 2)
+                pin.realBadge:SetFrameLevel(pinFrameLevel + 2)
             end
         end
     end
@@ -4391,6 +4478,7 @@ function MapPins.OnEnter(pin)
         GameTooltip:SetText(AzerothCompendium:GetBossName(pin.boss))
         local pinLevel = AzerothCompendium:GetBossLevel(pin.boss)
         if pinLevel ~= nil then GameTooltip:AddLine(AzerothCompendium:Trans("LID_LEVEL", nil, pinLevel), 1, 1, 1) end
+        AzerothCompendium:AddBossDailyRealTooltipLine(GameTooltip, AzerothCompendium:GetBossDailyRealStatus(pin.boss, selectedInstance))
         GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPPINBOSSHINT"), 0.6, 0.6, 0.6)
     elseif pin.kind == "item" then
         GameTooltip:SetItemByID(pin.entry[4])
@@ -11275,8 +11363,16 @@ function MapPins.GetDebugTarget()
     return nil
 end
 
+function MapPins.HidePickers()
+    if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+    if MapPins.questPicker ~= nil then MapPins.questPicker:Hide() end
+    if MapPins.itemPicker ~= nil then MapPins.itemPicker:Hide() end
+end
+
 function MapPins.ShowIconPicker(owner, entry)
     if entry == nil then return end
+    if MapPins.questPicker ~= nil then MapPins.questPicker:Hide() end
+    if MapPins.itemPicker ~= nil then MapPins.itemPicker:Hide() end
     if MapPins.iconPicker == nil then
         local picker = CreateFrame("Frame", "AzerothCompendiumIconPicker", UIParent)
         local cols = 6
@@ -11355,23 +11451,875 @@ function MapPins.ShowIconPicker(owner, entry)
     picker:Raise()
 end
 
-function MapPins.ShowQuestPicker(owner, entry)
+function MapPins.GetQuestLevelBucket(level)
+    local lvl = tonumber(level) or 0
+    if lvl <= 0 then return "lvl:0", "Other / Unknown Level", 9999 end
+    local low = floor((lvl - 1) / 5) * 5 + 1
+    return "lvl:" .. low, format("Level %d-%d", low, low + 4), low
+end
+
+function MapPins.BuildQuestPickerRows(options, query, expanded)
+    local rows = {}
+    local cleanQuery = Lower(strtrim(query or ""))
+    if cleanQuery ~= "" then
+        local tokens = {}
+        for token in string.gmatch(cleanQuery, "%S+") do
+            tinsert(tokens, token)
+        end
+        local exactID = tonumber(cleanQuery)
+        local hasExactID = false
+        local matchCount = 0
+        for _, opt in ipairs(options or {}) do
+            local matched = true
+            local lvlText = (opt.level or 0) > 0 and tostring(opt.level) or ""
+            for _, token in ipairs(tokens) do
+                local ok = string.find(opt.lower or "", token, 1, true) ~= nil or string.find(opt.idText or "", token, 1, true) ~= nil or (opt.inLog and string.find("[log]", token, 1, true) ~= nil) or (lvlText ~= "" and string.find(lvlText, token, 1, true) ~= nil)
+                if not ok then
+                    matched = false
+                    break
+                end
+            end
+            if matched then
+                matchCount = matchCount + 1
+                if exactID ~= nil and opt[2] == exactID then hasExactID = true end
+                tinsert(rows, {isQuest = true, opt = opt})
+            end
+        end
+        if exactID ~= nil and exactID > 0 and exactID == floor(exactID) and not hasExactID then
+            local customName = AzerothCompendium:GetQuestNameByID(exactID)
+            local customLevel = AzerothCompendium:GetQuestRecommendedLevel(exactID) or 0
+            local customRow = {
+                isQuest = true,
+                isCustomID = true,
+                opt = {
+                    format("Use Quest ID %d", exactID),
+                    exactID,
+                    name = customName ~= nil and customName ~= "" and tostring(customName) or format("Quest %d", exactID),
+                    level = customLevel,
+                    inLog = false,
+                },
+            }
+            if #rows == 0 then
+                tinsert(rows, 1, customRow)
+            else
+                tinsert(rows, customRow)
+            end
+        end
+        return rows, matchCount, {}
+    end
+
+    local logGroup = {}
+    local buckets = {}
+    local bucketList = {}
+    for _, opt in ipairs(options or {}) do
+        if opt.inLog then
+            tinsert(logGroup, opt)
+        else
+            local key, title, sortKey = MapPins.GetQuestLevelBucket(opt.level)
+            local bucket = buckets[key]
+            if bucket == nil then
+                bucket = {key = key, title = title, sortKey = sortKey, items = {}}
+                buckets[key] = bucket
+                tinsert(bucketList, bucket)
+            end
+            tinsert(bucket.items, opt)
+        end
+    end
+
+    table.sort(bucketList, function(a, b) return a.sortKey < b.sortKey end)
+    local groupKeys = {}
+    if #logGroup > 0 then
+        tinsert(groupKeys, "log")
+        local open = expanded["log"] == true
+        tinsert(rows, {isHeader = true, groupKey = "log", title = "Quest Log", count = #logGroup, open = open})
+        if open then
+            for _, opt in ipairs(logGroup) do
+                tinsert(rows, {isQuest = true, opt = opt})
+            end
+        end
+    end
+
+    for _, bucket in ipairs(bucketList) do
+        tinsert(groupKeys, bucket.key)
+        local open = expanded[bucket.key] == true
+        tinsert(rows, {isHeader = true, groupKey = bucket.key, title = bucket.title, count = #bucket.items, open = open})
+        if open then
+            for _, opt in ipairs(bucket.items) do
+                tinsert(rows, {isQuest = true, opt = opt})
+            end
+        end
+    end
+
+    return rows, #(options or {}), groupKeys
+end
+
+function MapPins.RefreshQuestPicker(scrollToCurrent)
+    local picker = MapPins.questPicker
+    if picker == nil then return end
+    local query = picker.search ~= nil and (picker.search:GetText() or "") or ""
+    local cleanQuery = Lower(strtrim(query))
+    local total = #(picker.options or {})
+    local rows, matchCount, groupKeys = MapPins.BuildQuestPickerRows(picker.options, query, picker.expanded or {})
+    picker.filteredRows = rows
+    picker.groupKeys = groupKeys
+
+    if picker.placeholder ~= nil then picker.placeholder:SetShown(query == "") end
+    if picker.clearBtn ~= nil then picker.clearBtn:SetShown(query ~= "") end
+    if cleanQuery ~= "" then
+        picker.title:SetText(format("Select Quest (%d / %d)", matchCount, total))
+    else
+        picker.title:SetText(format("Select Quest (%d)", total))
+    end
+
+    if picker.toggleAll ~= nil then
+        local showToggle = cleanQuery == "" and #groupKeys > 0
+        picker.toggleAll:SetShown(showToggle)
+        if showToggle then
+            local allOpen = true
+            for _, key in ipairs(groupKeys) do
+                if not picker.expanded[key] then
+                    allOpen = false
+                    break
+                end
+            end
+            picker.allOpen = allOpen
+            picker.toggleAll:SetText(allOpen and "Collapse" or "Expand")
+        end
+    end
+
+    local rowH = 22
+    local rowW = picker.child:GetWidth()
+    if rowW == nil or rowW < 100 then rowW = 316 end
+    local currentRowIndex = nil
+    for index, data in ipairs(rows) do
+        local btn = picker.rows[index]
+        if btn == nil then
+            btn = CreateFrame("Button", nil, picker.child)
+            btn:SetSize(rowW, rowH)
+            btn.bg = btn:CreateTexture(nil, "BACKGROUND")
+            btn.bg:SetAllPoints(btn)
+            btn.accent = btn:CreateTexture(nil, "BORDER")
+            btn.accent:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+            btn.accent:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+            btn.accent:SetWidth(2)
+            btn.accent:SetColorTexture(1, 0.82, 0.2, 1)
+            btn.accent:Hide()
+            btn.hl = btn:CreateTexture(nil, "HIGHLIGHT")
+            btn.hl:SetAllPoints(btn)
+            btn.hl:SetColorTexture(1, 1, 1, 0.14)
+            btn.leftText = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            btn.leftText:SetPoint("LEFT", btn, "LEFT", 6, 0)
+            btn.leftText:SetJustifyH("LEFT")
+            btn.leftText:SetWordWrap(false)
+            btn.rightText = btn:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            btn.rightText:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+            btn.rightText:SetJustifyH("RIGHT")
+            btn.rightText:SetWordWrap(false)
+            btn.leftText:SetPoint("RIGHT", btn.rightText, "LEFT", -6, 0)
+            btn:SetScript("OnEnter", function(sel)
+                local d = sel.rowData
+                if d == nil or not d.isQuest or d.opt == nil then return end
+                GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+                GameTooltip:SetText(d.opt.name or tostring(d.opt[2]))
+                GameTooltip:AddLine(format("Quest ID: %d", d.opt[2]), 0.8, 0.8, 0.8)
+                if (d.opt.level or 0) > 0 then GameTooltip:AddLine(format("Level: %d", d.opt.level), 1, 0.86, 0.4) end
+                if d.opt.inLog then GameTooltip:AddLine("Active in Quest Log", 0.4, 0.88, 1) end
+                if d.isCustomID then GameTooltip:AddLine("Direct Quest ID entry", 0.4, 1, 0.5) end
+                GameTooltip:Show()
+            end)
+            btn:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+            btn:SetScript("OnClick", function(sel)
+                local d = sel.rowData
+                if d == nil then return end
+                if d.isHeader then
+                    picker.expanded[d.groupKey] = not picker.expanded[d.groupKey]
+                    MapPins.RefreshQuestPicker(false)
+                elseif d.isQuest and d.opt ~= nil then
+                    local cb = picker.onSelect
+                    local qid = d.opt[2]
+                    picker:Hide()
+                    if cb ~= nil then cb(qid) end
+                end
+            end)
+            picker.rows[index] = btn
+        end
+        btn.rowData = data
+        btn:SetWidth(rowW)
+        btn:ClearAllPoints()
+        btn:SetPoint("TOPLEFT", picker.child, "TOPLEFT", 0, -((index - 1) * rowH))
+        if data.isHeader then
+            btn.bg:SetColorTexture(0.18, 0.15, 0.10, 0.95)
+            btn.accent:Hide()
+            btn.leftText:SetTextColor(1, 0.86, 0.4)
+            btn.leftText:SetText(format("%s %s", data.open and "[-]" or "[+]", data.title))
+            btn.rightText:SetTextColor(0.85, 0.78, 0.55)
+            btn.rightText:SetText(format("(%d)", data.count))
+        else
+            local opt = data.opt
+            local selected = picker.current ~= nil and opt[2] == picker.current
+            if selected then currentRowIndex = index end
+            if selected then
+                btn.bg:SetColorTexture(0.24, 0.20, 0.08, 0.92)
+            elseif index % 2 == 0 then
+                btn.bg:SetColorTexture(0.10, 0.10, 0.13, 0.7)
+            else
+                btn.bg:SetColorTexture(0.08, 0.08, 0.10, 0.7)
+            end
+            btn.accent:SetShown(selected)
+            local lvlPrefix = (opt.level or 0) > 0 and format("|cffc8b06a[%d]|r ", opt.level) or "|cff777777[--]|r "
+            local logPrefix = (cleanQuery ~= "" and opt.inLog) and "|cff66e0ff[Log]|r " or ""
+            if data.isCustomID then
+                btn.leftText:SetTextColor(0.45, 1, 0.55)
+                btn.leftText:SetText(format("Use ID %d: %s", opt[2], opt.name or ""))
+            elseif selected then
+                btn.leftText:SetTextColor(1, 0.9, 0.35)
+                btn.leftText:SetText(logPrefix .. lvlPrefix .. (opt.name or tostring(opt[2])))
+            else
+                btn.leftText:SetTextColor(0.95, 0.95, 0.95)
+                btn.leftText:SetText(logPrefix .. lvlPrefix .. (opt.name or tostring(opt[2])))
+            end
+            btn.rightText:SetTextColor(0.65, 0.65, 0.7)
+            btn.rightText:SetText(tostring(opt[2]))
+        end
+        btn:Show()
+    end
+
+    for index = #rows + 1, #picker.rows do
+        picker.rows[index]:Hide()
+    end
+
+    if picker.emptyText ~= nil then picker.emptyText:SetShown(#rows == 0) end
+    local contentH = max(10, #rows * rowH)
+    picker.child:SetHeight(contentH)
+    if picker.scroll.UpdateScrollChildRect ~= nil then picker.scroll:UpdateScrollChildRect() end
+    local viewH = picker.scroll:GetHeight() or 310
+    local maxScroll = max(0, contentH - viewH)
+    if scrollToCurrent and currentRowIndex ~= nil then
+        local targetScroll = max(0, min(maxScroll, (currentRowIndex - 3) * rowH))
+        picker.scroll:SetVerticalScroll(targetScroll)
+    else
+        local curScroll = picker.scroll:GetVerticalScroll() or 0
+        if curScroll > maxScroll then picker.scroll:SetVerticalScroll(maxScroll) end
+    end
+end
+
+function MapPins.ShowQuestPicker(owner, entry, current, onSelect)
     if entry == nil then return end
-    local options = MapPins.GetQuestOptions()
-    if #options == 0 then
-        AzerothCompendium:INFO("No quests found in quest log or current instance (enter Quest ID in the Quest field)")
+    if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+    if MapPins.itemPicker ~= nil then MapPins.itemPicker:Hide() end
+    if MapPins.questPicker == nil then
+        local picker = CreateFrame("Frame", "AzerothCompendiumQuestPicker", UIParent)
+        picker:SetSize(360, 380)
+        picker:SetFrameStrata("FULLSCREEN_DIALOG")
+        picker:SetClampedToScreen(true)
+        picker:EnableMouse(true)
+        picker:SetMovable(true)
+        picker:RegisterForDrag("LeftButton")
+        picker:SetScript("OnDragStart", picker.StartMoving)
+        picker:SetScript("OnDragStop", picker.StopMovingOrSizing)
+        MapPins.ApplyPanelStyle(picker)
+
+        picker.title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        picker.title:SetPoint("TOPLEFT", picker, "TOPLEFT", 10, -7)
+        picker.title:SetTextColor(1, 0.86, 0.4)
+        picker.title:SetText("Select Quest")
+
+        picker.close = MapPins.CreateButton(picker, "x", 20, function() picker:Hide() end)
+        picker.close:SetSize(20, 18)
+        picker.close:SetPoint("TOPRIGHT", picker, "TOPRIGHT", -4, -3)
+
+        picker.toggleAll = MapPins.CreateButton(picker, "Expand", 64, function()
+            local expand = not picker.allOpen
+            for _, key in ipairs(picker.groupKeys or {}) do
+                picker.expanded[key] = expand
+            end
+            MapPins.RefreshQuestPicker(false)
+        end)
+        picker.toggleAll:SetSize(64, 18)
+        picker.toggleAll:SetPoint("RIGHT", picker.close, "LEFT", -4, 0)
+
+        picker.search = CreateTemplated("EditBox", nil, picker, {"InputBoxTemplate"})
+        picker.search:SetSize(310, 20)
+        picker.search:SetPoint("TOPLEFT", picker, "TOPLEFT", 14, -32)
+        picker.search:SetAutoFocus(false)
+        if picker.search:GetFontObject() == nil then picker.search:SetFontObject(ChatFontNormal) end
+
+        picker.placeholder = picker.search:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        picker.placeholder:SetPoint("LEFT", picker.search, "LEFT", 4, 0)
+        picker.placeholder:SetText("Search quest name, level or ID...")
+
+        picker.clearBtn = MapPins.CreateButton(picker, "x", 20, function()
+            picker.search:SetText("")
+            picker.search:SetFocus()
+            picker.scroll:SetVerticalScroll(0)
+            MapPins.RefreshQuestPicker(false)
+        end)
+        picker.clearBtn:SetSize(20, 18)
+        picker.clearBtn:SetPoint("LEFT", picker.search, "RIGHT", 4, 0)
+        picker.clearBtn:Hide()
+
+        picker.search:SetScript("OnTextChanged", function(sel, userInput)
+            if AzerothCompendium:HandleSearchMovementGuard(sel, userInput) then return end
+            if picker.scroll ~= nil then picker.scroll:SetVerticalScroll(0) end
+            MapPins.RefreshQuestPicker(false)
+        end)
+        picker.search:SetScript("OnEnterPressed", function(sel)
+            sel:ClearFocus()
+            for _, row in ipairs(picker.filteredRows or {}) do
+                if row.isQuest and row.opt ~= nil then
+                    local cb = picker.onSelect
+                    local qid = row.opt[2]
+                    picker:Hide()
+                    if cb ~= nil then cb(qid) end
+                    return
+                end
+            end
+        end)
+        picker.search:SetScript("OnEscapePressed", function(sel)
+            if (sel:GetText() or "") ~= "" then
+                sel:SetText("")
+                MapPins.RefreshQuestPicker(false)
+            else
+                sel:ClearFocus()
+                picker:Hide()
+            end
+        end)
+
+        picker.scroll = CreateTemplated("ScrollFrame", nil, picker, {"UIPanelScrollFrameTemplate"})
+        picker.scroll:SetPoint("TOPLEFT", picker, "TOPLEFT", 10, -58)
+        picker.scroll:SetPoint("BOTTOMRIGHT", picker, "BOTTOMRIGHT", -30, 8)
+        picker.scroll:EnableMouseWheel(true)
+        picker.scroll:SetScript("OnMouseWheel", function(sel, delta)
+            local step = 66
+            local cur = sel:GetVerticalScroll() or 0
+            local maxScroll = max(0, (picker.child:GetHeight() or 0) - (sel:GetHeight() or 310))
+            sel:SetVerticalScroll(max(0, min(maxScroll, cur - delta * step)))
+        end)
+
+        picker.child = CreateFrame("Frame", nil, picker.scroll)
+        picker.child:SetSize(316, 10)
+        picker.scroll:SetScrollChild(picker.child)
+
+        picker.emptyText = picker:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        picker.emptyText:SetPoint("CENTER", picker.scroll, "CENTER", 0, 0)
+        picker.emptyText:SetText("No matching quests (type a Quest ID and press Enter)")
+        picker.emptyText:Hide()
+
+        picker.rows = {}
+        picker:Hide()
+        MapPins.questPicker = picker
+    end
+
+    local picker = MapPins.questPicker
+    local mode = onSelect ~= nil and "arg" or "quest"
+    if picker:IsShown() and picker.entry == entry and picker.mode == mode and picker.owner == owner then
+        picker:Hide()
         return
     end
-    local current = MapPins.GetPrimaryQuestID(entry.quest)
-    MapPins.ShowMenu(owner, options, current, function(value)
+
+    local options = MapPins.GetQuestOptions()
+    local selectedID = current
+    if selectedID == nil and onSelect == nil then selectedID = MapPins.GetPrimaryQuestID(entry.quest) end
+    picker.entry = entry
+    picker.mode = mode
+    picker.owner = owner
+    picker.current = selectedID
+    picker.options = options
+    picker.onSelect = onSelect or function(value)
         entry.quest = MapPins.CloneQuest(value)
         MapPins.Edit(entry, entry.art, entry[2], entry[3])
-    end)
+    end
+
+    local expanded = {}
+    local nonLogCount = 0
+    local currentBucket = nil
+    for _, opt in ipairs(options) do
+        if opt.inLog then
+            expanded["log"] = true
+        else
+            nonLogCount = nonLogCount + 1
+            if selectedID ~= nil and opt[2] == selectedID then
+                currentBucket = MapPins.GetQuestLevelBucket(opt.level)
+            end
+        end
+    end
+    if nonLogCount <= 18 then
+        for _, opt in ipairs(options) do
+            if not opt.inLog then expanded[MapPins.GetQuestLevelBucket(opt.level)] = true end
+        end
+    elseif currentBucket ~= nil then
+        expanded[currentBucket] = true
+    end
+    picker.expanded = expanded
+
+    picker.search:SetText("")
+    picker:ClearAllPoints()
+    if owner ~= nil then
+        picker:SetPoint("TOPLEFT", owner, "TOPRIGHT", 6, 20)
+    else
+        picker:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    picker:Show()
+    picker:Raise()
+    MapPins.RefreshQuestPicker(true)
+    if not AzerothCompendium:IsPlayerMovingSafe() then picker.search:SetFocus() end
+end
+
+function MapPins.GetItemAlphaBucket(name)
+    local first = string.sub(Lower(strtrim(name or "")), 1, 1)
+    if first >= "a" and first <= "f" then return "alpha:af", "Items A-F", 1 end
+    if first >= "g" and first <= "l" then return "alpha:gl", "Items G-L", 2 end
+    if first >= "m" and first <= "r" then return "alpha:mr", "Items M-R", 3 end
+    if first >= "s" and first <= "z" then return "alpha:sz", "Items S-Z", 4 end
+    return "alpha:other", "Items Other", 5
+end
+
+function MapPins.BuildItemPickerRows(options, query, expanded)
+    local rows = {}
+    local rawQuery = strtrim(query or "")
+    local cleanQuery = Lower(rawQuery)
+    if cleanQuery ~= "" then
+        local tokens = {}
+        for token in string.gmatch(cleanQuery, "%S+") do
+            tinsert(tokens, token)
+        end
+        local parsedID = MapPins.ParseItemArg(rawQuery)
+        local hasExactID = false
+        local matchCount = 0
+        for _, opt in ipairs(options or {}) do
+            local matched = true
+            for _, token in ipairs(tokens) do
+                local ok = string.find(opt.lower or "", token, 1, true) ~= nil or string.find(opt.idText or "", token, 1, true) ~= nil or (opt.inLog and string.find("[log]", token, 1, true) ~= nil) or (opt.inBag and string.find("[bag]", token, 1, true) ~= nil)
+                if not ok then
+                    matched = false
+                    break
+                end
+            end
+            if matched then
+                matchCount = matchCount + 1
+                if parsedID ~= nil and opt[2] == parsedID then hasExactID = true end
+                tinsert(rows, {isItem = true, opt = opt})
+            end
+        end
+        if parsedID ~= nil and not hasExactID then
+            local customName = MapPins.GetItemName(parsedID)
+            local customRow = {
+                isItem = true,
+                isCustomID = true,
+                opt = {
+                    format("Use Item ID %d", parsedID),
+                    parsedID,
+                    MapPins.GetItemIcon(parsedID),
+                    name = customName,
+                    source = "Direct Item ID",
+                    inLog = false,
+                    inBag = false,
+                },
+            }
+            if #rows == 0 then
+                tinsert(rows, 1, customRow)
+            else
+                tinsert(rows, customRow)
+            end
+        end
+        return rows, matchCount, {}
+    end
+
+    local logGroup = {}
+    local bagGroup = {}
+    local buckets = {}
+    local bucketList = {}
+    for _, opt in ipairs(options or {}) do
+        if opt.inLog then
+            tinsert(logGroup, opt)
+        elseif opt.inBag then
+            tinsert(bagGroup, opt)
+        else
+            local key, title, sortKey = MapPins.GetItemAlphaBucket(opt.name)
+            local bucket = buckets[key]
+            if bucket == nil then
+                bucket = {key = key, title = title, sortKey = sortKey, items = {}}
+                buckets[key] = bucket
+                tinsert(bucketList, bucket)
+            end
+            tinsert(bucket.items, opt)
+        end
+    end
+
+    table.sort(bucketList, function(a, b) return a.sortKey < b.sortKey end)
+    local groupKeys = {}
+    if #logGroup > 0 then
+        tinsert(groupKeys, "log")
+        local open = expanded["log"] == true
+        tinsert(rows, {isHeader = true, groupKey = "log", title = "Quest Log Items", count = #logGroup, open = open})
+        if open then
+            for _, opt in ipairs(logGroup) do
+                tinsert(rows, {isItem = true, opt = opt})
+            end
+        end
+    end
+    if #bagGroup > 0 then
+        tinsert(groupKeys, "bag")
+        local open = expanded["bag"] == true
+        tinsert(rows, {isHeader = true, groupKey = "bag", title = "Bag Quest Items", count = #bagGroup, open = open})
+        if open then
+            for _, opt in ipairs(bagGroup) do
+                tinsert(rows, {isItem = true, opt = opt})
+            end
+        end
+    end
+    for _, bucket in ipairs(bucketList) do
+        tinsert(groupKeys, bucket.key)
+        local open = expanded[bucket.key] == true
+        tinsert(rows, {isHeader = true, groupKey = bucket.key, title = bucket.title, count = #bucket.items, open = open})
+        if open then
+            for _, opt in ipairs(bucket.items) do
+                tinsert(rows, {isItem = true, opt = opt})
+            end
+        end
+    end
+
+    return rows, #(options or {}), groupKeys
+end
+
+function MapPins.RefreshItemPicker(scrollToCurrent)
+    local picker = MapPins.itemPicker
+    if picker == nil then return end
+    local query = picker.search ~= nil and (picker.search:GetText() or "") or ""
+    local cleanQuery = Lower(strtrim(query))
+    local total = #(picker.options or {})
+    local rows, matchCount, groupKeys = MapPins.BuildItemPickerRows(picker.options, query, picker.expanded or {})
+    picker.filteredRows = rows
+    picker.groupKeys = groupKeys
+
+    if picker.placeholder ~= nil then picker.placeholder:SetShown(query == "") end
+    if picker.clearBtn ~= nil then picker.clearBtn:SetShown(query ~= "") end
+    if cleanQuery ~= "" then
+        picker.title:SetText(format("Select Quest Item (%d / %d)", matchCount, total))
+    else
+        picker.title:SetText(format("Select Quest Item (%d)", total))
+    end
+
+    if picker.toggleAll ~= nil then
+        local showToggle = cleanQuery == "" and #groupKeys > 0
+        picker.toggleAll:SetShown(showToggle)
+        if showToggle then
+            local allOpen = true
+            for _, key in ipairs(groupKeys) do
+                if not picker.expanded[key] then
+                    allOpen = false
+                    break
+                end
+            end
+            picker.allOpen = allOpen
+            picker.toggleAll:SetText(allOpen and "Collapse" or "Expand")
+        end
+    end
+
+    local rowH = 24
+    local rowW = picker.child:GetWidth()
+    if rowW == nil or rowW < 100 then rowW = 346 end
+    local currentRowIndex = nil
+    for index, data in ipairs(rows) do
+        local btn = picker.rows[index]
+        if btn == nil then
+            btn = CreateFrame("Button", nil, picker.child)
+            btn:SetSize(rowW, rowH)
+            btn.bg = btn:CreateTexture(nil, "BACKGROUND")
+            btn.bg:SetAllPoints(btn)
+            btn.accent = btn:CreateTexture(nil, "BORDER")
+            btn.accent:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+            btn.accent:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+            btn.accent:SetWidth(2)
+            btn.accent:SetColorTexture(1, 0.82, 0.2, 1)
+            btn.accent:Hide()
+            btn.hl = btn:CreateTexture(nil, "HIGHLIGHT")
+            btn.hl:SetAllPoints(btn)
+            btn.hl:SetColorTexture(1, 1, 1, 0.14)
+            btn.icon = btn:CreateTexture(nil, "ARTWORK")
+            btn.icon:SetSize(18, 18)
+            btn.icon:SetPoint("LEFT", btn, "LEFT", 6, 0)
+            pcall(btn.icon.SetTexCoord, btn.icon, 0.07, 0.93, 0.07, 0.93)
+            btn.leftText = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            btn.leftText:SetJustifyH("LEFT")
+            btn.leftText:SetWordWrap(false)
+            btn.rightText = btn:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            btn.rightText:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+            btn.rightText:SetJustifyH("RIGHT")
+            btn.rightText:SetWordWrap(false)
+            btn:SetScript("OnEnter", function(sel)
+                local d = sel.rowData
+                if d == nil or not d.isItem or d.opt == nil then return end
+                GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+                if GameTooltip.SetItemByID ~= nil and pcall(GameTooltip.SetItemByID, GameTooltip, d.opt[2]) then
+                    GameTooltip:AddLine(" ")
+                else
+                    GameTooltip:SetText(d.opt.name or tostring(d.opt[2]))
+                end
+                GameTooltip:AddLine(format("Item ID: %d", d.opt[2]), 0.8, 0.8, 0.8)
+                if d.opt.source ~= nil and d.opt.source ~= "" then GameTooltip:AddLine(format("Source: %s", d.opt.source), 1, 0.86, 0.4) end
+                if d.opt.inLog then GameTooltip:AddLine("Active in Quest Log", 0.4, 0.88, 1) end
+                if d.opt.inBag then GameTooltip:AddLine("In Bags", 0.45, 1, 0.55) end
+                GameTooltip:Show()
+            end)
+            btn:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+            btn:SetScript("OnClick", function(sel)
+                local d = sel.rowData
+                if d == nil then return end
+                if d.isHeader then
+                    picker.expanded[d.groupKey] = not picker.expanded[d.groupKey]
+                    MapPins.RefreshItemPicker(false)
+                elseif d.isItem and d.opt ~= nil then
+                    local cb = picker.onSelect
+                    local id = d.opt[2]
+                    picker:Hide()
+                    if cb ~= nil then cb(id) end
+                end
+            end)
+            picker.rows[index] = btn
+        end
+        btn.rowData = data
+        btn:SetWidth(rowW)
+        btn:ClearAllPoints()
+        btn:SetPoint("TOPLEFT", picker.child, "TOPLEFT", 0, -((index - 1) * rowH))
+        btn.leftText:ClearAllPoints()
+        if data.isHeader then
+            btn.icon:Hide()
+            btn.leftText:SetPoint("LEFT", btn, "LEFT", 6, 0)
+            btn.leftText:SetPoint("RIGHT", btn.rightText, "LEFT", -6, 0)
+            btn.bg:SetColorTexture(0.18, 0.15, 0.10, 0.95)
+            btn.accent:Hide()
+            btn.leftText:SetTextColor(1, 0.86, 0.4)
+            btn.leftText:SetText(format("%s %s", data.open and "[-]" or "[+]", data.title))
+            btn.rightText:SetTextColor(0.85, 0.78, 0.55)
+            btn.rightText:SetText(format("(%d)", data.count))
+        else
+            local opt = data.opt
+            local selected = picker.current ~= nil and opt[2] == picker.current
+            if selected then currentRowIndex = index end
+            btn.icon:SetTexture(opt[3] or 134400)
+            btn.icon:Show()
+            btn.leftText:SetPoint("LEFT", btn.icon, "RIGHT", 6, 0)
+            btn.leftText:SetPoint("RIGHT", btn.rightText, "LEFT", -6, 0)
+            if selected then
+                btn.bg:SetColorTexture(0.24, 0.20, 0.08, 0.92)
+            elseif index % 2 == 0 then
+                btn.bg:SetColorTexture(0.10, 0.10, 0.13, 0.7)
+            else
+                btn.bg:SetColorTexture(0.08, 0.08, 0.10, 0.7)
+            end
+            btn.accent:SetShown(selected)
+            local tag = ""
+            if cleanQuery ~= "" and opt.inLog then
+                tag = "|cff66e0ff[Log]|r "
+            elseif cleanQuery ~= "" and opt.inBag then
+                tag = "|cff70ff88[Bag]|r "
+            end
+            local srcSuffix = (opt.source ~= nil and opt.source ~= "" and opt.source ~= "Bag" and not data.isCustomID) and format(" |cff999999- %s|r", opt.source) or ""
+            if data.isCustomID then
+                btn.leftText:SetTextColor(0.45, 1, 0.55)
+                btn.leftText:SetText(format("Use ID %d: %s", opt[2], opt.name or ""))
+            elseif selected then
+                btn.leftText:SetTextColor(1, 0.9, 0.35)
+                btn.leftText:SetText(tag .. (opt.name or tostring(opt[2])) .. srcSuffix)
+            else
+                btn.leftText:SetTextColor(0.95, 0.95, 0.95)
+                btn.leftText:SetText(tag .. (opt.name or tostring(opt[2])) .. srcSuffix)
+            end
+            btn.rightText:SetTextColor(0.65, 0.65, 0.7)
+            btn.rightText:SetText(tostring(opt[2]))
+        end
+        btn:Show()
+    end
+
+    for index = #rows + 1, #picker.rows do
+        picker.rows[index]:Hide()
+    end
+
+    if picker.emptyText ~= nil then picker.emptyText:SetShown(#rows == 0) end
+    local contentH = max(10, #rows * rowH)
+    picker.child:SetHeight(contentH)
+    if picker.scroll.UpdateScrollChildRect ~= nil then picker.scroll:UpdateScrollChildRect() end
+    local viewH = picker.scroll:GetHeight() or 310
+    local maxScroll = max(0, contentH - viewH)
+    if scrollToCurrent and currentRowIndex ~= nil then
+        local targetScroll = max(0, min(maxScroll, (currentRowIndex - 3) * rowH))
+        picker.scroll:SetVerticalScroll(targetScroll)
+    else
+        local curScroll = picker.scroll:GetVerticalScroll() or 0
+        if curScroll > maxScroll then picker.scroll:SetVerticalScroll(maxScroll) end
+    end
+end
+
+function MapPins.ShowItemPicker(owner, entry)
+    if entry == nil then return end
+    if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+    if MapPins.questPicker ~= nil then MapPins.questPicker:Hide() end
+    if MapPins.itemPicker == nil then
+        local picker = CreateFrame("Frame", "AzerothCompendiumItemPicker", UIParent)
+        picker:SetSize(390, 380)
+        picker:SetFrameStrata("FULLSCREEN_DIALOG")
+        picker:SetClampedToScreen(true)
+        picker:EnableMouse(true)
+        picker:SetMovable(true)
+        picker:RegisterForDrag("LeftButton")
+        picker:SetScript("OnDragStart", picker.StartMoving)
+        picker:SetScript("OnDragStop", picker.StopMovingOrSizing)
+        MapPins.ApplyPanelStyle(picker)
+
+        picker.title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        picker.title:SetPoint("TOPLEFT", picker, "TOPLEFT", 10, -7)
+        picker.title:SetTextColor(1, 0.86, 0.4)
+        picker.title:SetText("Select Quest Item")
+
+        picker.close = MapPins.CreateButton(picker, "x", 20, function() picker:Hide() end)
+        picker.close:SetSize(20, 18)
+        picker.close:SetPoint("TOPRIGHT", picker, "TOPRIGHT", -4, -3)
+
+        picker.toggleAll = MapPins.CreateButton(picker, "Expand", 64, function()
+            local expand = not picker.allOpen
+            for _, key in ipairs(picker.groupKeys or {}) do
+                picker.expanded[key] = expand
+            end
+            MapPins.RefreshItemPicker(false)
+        end)
+        picker.toggleAll:SetSize(64, 18)
+        picker.toggleAll:SetPoint("RIGHT", picker.close, "LEFT", -4, 0)
+
+        picker.search = CreateTemplated("EditBox", nil, picker, {"InputBoxTemplate"})
+        picker.search:SetSize(340, 20)
+        picker.search:SetPoint("TOPLEFT", picker, "TOPLEFT", 14, -32)
+        picker.search:SetAutoFocus(false)
+        if picker.search:GetFontObject() == nil then picker.search:SetFontObject(ChatFontNormal) end
+
+        picker.placeholder = picker.search:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        picker.placeholder:SetPoint("LEFT", picker.search, "LEFT", 4, 0)
+        picker.placeholder:SetText("Search item, quest, ID or Wowhead link...")
+
+        picker.clearBtn = MapPins.CreateButton(picker, "x", 20, function()
+            picker.search:SetText("")
+            picker.search:SetFocus()
+            picker.scroll:SetVerticalScroll(0)
+            MapPins.RefreshItemPicker(false)
+        end)
+        picker.clearBtn:SetSize(20, 18)
+        picker.clearBtn:SetPoint("LEFT", picker.search, "RIGHT", 4, 0)
+        picker.clearBtn:Hide()
+
+        picker.search:SetScript("OnTextChanged", function(sel, userInput)
+            if AzerothCompendium:HandleSearchMovementGuard(sel, userInput) then return end
+            if picker.scroll ~= nil then picker.scroll:SetVerticalScroll(0) end
+            MapPins.RefreshItemPicker(false)
+        end)
+        picker.search:SetScript("OnEnterPressed", function(sel)
+            sel:ClearFocus()
+            for _, row in ipairs(picker.filteredRows or {}) do
+                if row.isItem and row.opt ~= nil then
+                    local cb = picker.onSelect
+                    local id = row.opt[2]
+                    picker:Hide()
+                    if cb ~= nil then cb(id) end
+                    return
+                end
+            end
+        end)
+        picker.search:SetScript("OnEscapePressed", function(sel)
+            if (sel:GetText() or "") ~= "" then
+                sel:SetText("")
+                MapPins.RefreshItemPicker(false)
+            else
+                sel:ClearFocus()
+                picker:Hide()
+            end
+        end)
+
+        picker.scroll = CreateTemplated("ScrollFrame", nil, picker, {"UIPanelScrollFrameTemplate"})
+        picker.scroll:SetPoint("TOPLEFT", picker, "TOPLEFT", 10, -58)
+        picker.scroll:SetPoint("BOTTOMRIGHT", picker, "BOTTOMRIGHT", -30, 8)
+        picker.scroll:EnableMouseWheel(true)
+        picker.scroll:SetScript("OnMouseWheel", function(sel, delta)
+            local step = 72
+            local cur = sel:GetVerticalScroll() or 0
+            local maxScroll = max(0, (picker.child:GetHeight() or 0) - (sel:GetHeight() or 310))
+            sel:SetVerticalScroll(max(0, min(maxScroll, cur - delta * step)))
+        end)
+
+        picker.child = CreateFrame("Frame", nil, picker.scroll)
+        picker.child:SetSize(346, 10)
+        picker.scroll:SetScrollChild(picker.child)
+
+        picker.emptyText = picker:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        picker.emptyText:SetPoint("CENTER", picker.scroll, "CENTER", 0, 0)
+        picker.emptyText:SetText("No matching items (enter Item ID or Wowhead link)")
+        picker.emptyText:Hide()
+
+        picker.rows = {}
+        picker:Hide()
+        MapPins.itemPicker = picker
+    end
+
+    local picker = MapPins.itemPicker
+    if picker:IsShown() and picker.entry == entry and picker.owner == owner then
+        picker:Hide()
+        return
+    end
+
+    local options = MapPins.GetQuestItems()
+    local selectedID = type(entry[4]) == "number" and entry[4] > 0 and entry[4] or nil
+    picker.entry = entry
+    picker.owner = owner
+    picker.current = selectedID
+    picker.options = options
+    picker.onSelect = function(value) MapPins.SetArg(entry, value) end
+
+    local expanded = {}
+    local otherCount = 0
+    local currentBucket = nil
+    for _, opt in ipairs(options) do
+        if opt.inLog then
+            expanded["log"] = true
+        elseif opt.inBag then
+            expanded["bag"] = true
+        else
+            otherCount = otherCount + 1
+            if selectedID ~= nil and opt[2] == selectedID then
+                currentBucket = MapPins.GetItemAlphaBucket(opt.name)
+            end
+        end
+    end
+    if otherCount <= 20 then
+        for _, opt in ipairs(options) do
+            if not opt.inLog and not opt.inBag then expanded[MapPins.GetItemAlphaBucket(opt.name)] = true end
+        end
+    elseif currentBucket ~= nil then
+        expanded[currentBucket] = true
+    end
+    picker.expanded = expanded
+
+    picker.search:SetText("")
+    picker:ClearAllPoints()
+    if owner ~= nil then
+        picker:SetPoint("TOPLEFT", owner, "TOPRIGHT", 6, 20)
+    else
+        picker:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    picker:Show()
+    picker:Raise()
+    MapPins.RefreshItemPicker(true)
+    if not AzerothCompendium:IsPlayerMovingSafe() then picker.search:SetFocus() end
 end
 
 function MapPins.ShowArgMenu(owner, entry)
     if entry[1] == "marker" or entry[1] == "objective" then
         MapPins.ShowIconPicker(owner, entry)
+        return
+    end
+    if entry[1] == "queststart" or entry[1] == "questend" then
+        MapPins.ShowQuestPicker(owner, entry, entry[4], function(value) MapPins.SetArg(entry, value) end)
+        return
+    end
+    if entry[1] == "item" then
+        MapPins.ShowItemPicker(owner, entry)
         return
     end
     local target = MapPins.GetDebugTarget()
@@ -11386,15 +12334,6 @@ function MapPins.ShowArgMenu(owner, entry)
                 tinsert(options, {format("%s (%d)", boss.name or "?", id), id})
             end
         end
-    elseif entry[1] == "item" then
-        options = MapPins.GetQuestItems()
-        if #options == 0 then
-            AzerothCompendium:INFO("No quest items found (enter an Item ID or paste a Wowhead link in Item ID)")
-            if MapPins.editor ~= nil and MapPins.editor.texts ~= nil and MapPins.editor.texts.itemId ~= nil then MapPins.editor.texts.itemId:SetFocus() end
-            return
-        end
-    elseif entry[1] == "queststart" or entry[1] == "questend" then
-        options = MapPins.GetQuestOptions()
     elseif entry[1] == "level" then
         for index, info in ipairs(targetMaps) do
             local id = info.id or info.key
@@ -11450,7 +12389,7 @@ function MapPins.Delete(entry)
     MapPins.Remove(AzerothCompendium.INSTANCEMAPPINS[entry.art], entry)
     MapPins.Remove(MapPins.entries, entry)
     MapPins.selected = nil
-    if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+    MapPins.HidePickers()
     if compendium ~= nil and compendium.mapView ~= nil then
         MapPins.Update(compendium.mapView)
     else
@@ -11533,11 +12472,7 @@ function MapPins.Add(kind, up)
     end
     if AzerothCompendiumAPI ~= nil and AzerothCompendiumAPI.RefreshInstanceMap ~= nil then AzerothCompendiumAPI.RefreshInstanceMap() end
     if kind == "item" then
-        if #MapPins.GetQuestItems() > 0 then
-            MapPins.ShowArgMenu(MapPins.editor.arg, MapPins.selected)
-        elseif MapPins.editor.texts and MapPins.editor.texts.itemId then
-            MapPins.editor.texts.itemId:SetFocus()
-        end
+        MapPins.ShowItemPicker(MapPins.editor.arg, MapPins.selected)
     elseif kind == "queststart" or kind == "questend" then
         MapPins.ShowArgMenu(MapPins.editor.arg, MapPins.selected)
     elseif kind == "objective" then
@@ -11686,6 +12621,8 @@ function MapPins.RegisterWorldMapDebugHook()
             if MapPins.editor ~= nil and MapPins.editor:IsShown() and MapPins.editor:IsMouseOver() then return true end
             if MapPins.output ~= nil and MapPins.output:IsShown() and MapPins.output:IsMouseOver() then return true end
             if MapPins.iconPicker ~= nil and MapPins.iconPicker:IsShown() and MapPins.iconPicker:IsMouseOver() then return true end
+            if MapPins.questPicker ~= nil and MapPins.questPicker:IsShown() and MapPins.questPicker:IsMouseOver() then return true end
+            if MapPins.itemPicker ~= nil and MapPins.itemPicker:IsShown() and MapPins.itemPicker:IsMouseOver() then return true end
             return false
         end,
         onWorldMapChanged = function()
@@ -11829,7 +12766,7 @@ function MapPins.CreateDebugUI()
     local font, size = cursor.text:GetFont()
     if font ~= nil then cursor.text:SetFont(font, size, "OUTLINE") end
     cursor:SetScript("OnUpdate", AzerothCompendium.Profile("compendium MapPinCursor OnUpdate", function()
-        if (MapPins.editor ~= nil and MapPins.editor:IsShown() and MapPins.editor:IsMouseOver()) or (MapPins.output ~= nil and MapPins.output:IsShown() and MapPins.output:IsMouseOver()) or (MapPins.iconPicker ~= nil and MapPins.iconPicker:IsShown() and MapPins.iconPicker:IsMouseOver()) then
+        if (MapPins.editor ~= nil and MapPins.editor:IsShown() and MapPins.editor:IsMouseOver()) or (MapPins.output ~= nil and MapPins.output:IsShown() and MapPins.output:IsMouseOver()) or (MapPins.iconPicker ~= nil and MapPins.iconPicker:IsShown() and MapPins.iconPicker:IsMouseOver()) or (MapPins.questPicker ~= nil and MapPins.questPicker:IsShown() and MapPins.questPicker:IsMouseOver()) or (MapPins.itemPicker ~= nil and MapPins.itemPicker:IsShown() and MapPins.itemPicker:IsMouseOver()) then
             cursor.text:Hide()
             return
         end
@@ -11890,7 +12827,7 @@ function MapPins.CreateDebugUI()
         MapPins.patrolPoint = nil
         MapPins.patrolMode = false
         MapPins.patrolPreview = false
-        if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+        MapPins.HidePickers()
         if compendium ~= nil and compendium.mapView ~= nil then
             MapPins.Update(compendium.mapView)
         else
@@ -12154,7 +13091,7 @@ function MapPins.CreateDebugUI()
         MapPins.patrolPoint = nil
         MapPins.patrolMode = false
         MapPins.patrolPreview = false
-        if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+        MapPins.HidePickers()
         if compendium ~= nil and compendium.mapView ~= nil then
             MapPins.Update(compendium.mapView)
         else
@@ -12207,7 +13144,7 @@ function MapPins.DebugRefresh()
             MapPins.editor:Hide()
             MapPins.output:Hide()
             MapPins.cursor:Hide()
-            if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+            MapPins.HidePickers()
             if compendium ~= nil and compendium.mapView ~= nil and compendium.mapView.debugText ~= nil then compendium.mapView.debugText:Hide() end
         end
         return
@@ -12221,7 +13158,7 @@ function MapPins.DebugRefresh()
         MapPins.editor:Hide()
         MapPins.output:Hide()
         MapPins.cursor:Hide()
-        if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+        MapPins.HidePickers()
         return
     end
 
@@ -12255,8 +13192,14 @@ function MapPins.DebugRefresh()
     local entry = MapPins.selected
     if entry == nil then
         MapPins.editor:Hide()
-        if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+        MapPins.HidePickers()
         return
+    end
+    if MapPins.questPicker ~= nil and MapPins.questPicker:IsShown() and MapPins.questPicker.entry ~= entry then
+        MapPins.questPicker:Hide()
+    end
+    if MapPins.itemPicker ~= nil and MapPins.itemPicker:IsShown() and MapPins.itemPicker.entry ~= entry then
+        MapPins.itemPicker:Hide()
     end
 
     local isBoss = entry[1] == "boss"
@@ -12352,7 +13295,7 @@ function AzerothCompendium:ToggleMapPinDebug()
     MapPins.patrolPoint = nil
     MapPins.patrolMode = false
     MapPins.patrolPreview = false
-    if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+    MapPins.HidePickers()
     AzerothCompendium:INFO(MapPins.debug and "Map pin debug enabled (/ac debug help)" or "Map pin debug disabled")
     if MapPins.debug then
         if WorldMapFrame ~= nil and WorldMapFrame:IsShown() then
@@ -12846,6 +13789,8 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
 end))
 
 AzerothCompendium:OnDailyRealsChanged(function()
+    if AzerothCompendiumAPI ~= nil and AzerothCompendiumAPI.RefreshInstanceMap ~= nil then AzerothCompendiumAPI.RefreshInstanceMap() end
+    if AzerothCompendium.DungeonMapWidget ~= nil and AzerothCompendium.DungeonMapWidget.RefreshPins ~= nil then AzerothCompendium.DungeonMapWidget:RefreshPins() end
     if compendium == nil then return end
     if not compendium:IsShown() then
         compendium.viewDirty = true
@@ -12856,5 +13801,6 @@ AzerothCompendium:OnDailyRealsChanged(function()
         RefreshInstances()
         if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
         if middleKind == "bosses" and compendium.bosses:IsShown() then compendium.bosses:Refresh() end
+        if middleKind == "map" and compendium.mapView ~= nil and compendium.mapView:IsShown() then MapPins.Update(compendium.mapView) end
     end
 end)
