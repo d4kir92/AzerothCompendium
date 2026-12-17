@@ -11,7 +11,7 @@ local OVERRIDES = {
 		[79358] = 1,
 		[93606] = 3,
 	},
-	unavailable = {8869, 98338},
+	unavailable = {3911, 8869, 98338},
 	removeFromInstance = {
 		[129] = {93604},
 	},

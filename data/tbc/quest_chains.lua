@@ -3,6 +3,7 @@ AzerothCompendium.UNAVAILABLEQUESTS = {
 	[999] = true,
 	[2953] = true,
 	[3375] = true,
+	[3911] = true,
 	[4603] = true,
 	[4604] = true,
 	[80324] = true,
