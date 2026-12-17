@@ -1066,9 +1066,24 @@ function MapWidget:CenterOnMember(member)
     self:CenterOnArtPoint(self:FindMemberPoint(member))
 end
 
+function MapWidget:IsGroupListEnabled()
+    return AzerothCompendium:GetConfig("DUNGEONMAPWIDGETGROUPLIST", true) == true
+end
+
+function MapWidget:SetGroupListEnabled(enabled)
+    AzerothCompendium:SetConfig("DUNGEONMAPWIDGETGROUPLIST", enabled == true)
+    self.groupListAt = nil
+    self:UpdateGroupList()
+end
+
 function MapWidget:UpdateGroupList()
     local frame = self.frame
     if frame == nil or frame.viewport == nil or AzerothCompendium.CreateInstanceGroupList == nil then return end
+    if not self:IsGroupListEnabled() then
+        if frame.groupList ~= nil then frame.groupList:Hide() end
+
+        return
+    end
     if frame.groupList == nil then
         frame.groupList = AzerothCompendium:CreateInstanceGroupList(frame.viewport, frame.viewport:GetFrameLevel() + 800, {
             ["findPoint"] = function(member) return MapWidget:FindMemberPoint(member) end,
@@ -1108,6 +1123,13 @@ function MapWidget:ToggleSettingsPopover()
                     ["tooltip"] = "LID_ANIMATEPATROLBOSSESDESC",
                     ["get"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL") end,
                     ["set"] = function(value) AzerothCompendium:SetSharedOption("INSTANCEPINS_PATROL", value) end,
+                },
+                {
+                    ["type"] = "checkbox",
+                    ["label"] = "LID_MAPWIDGETGROUPLIST",
+                    ["tooltip"] = "LID_MAPWIDGETGROUPLISTDESC",
+                    ["get"] = function() return MapWidget:IsGroupListEnabled() end,
+                    ["set"] = function(value) MapWidget:SetGroupListEnabled(value) end,
                 },
             }
         )
@@ -1189,6 +1211,7 @@ function MapWidget:Refresh()
         if self.pinSet ~= nil then self.pinSet:Hide() end
         if AzerothCompendium.HideInstancePosArrow ~= nil then AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget") end
         if AzerothCompendium.HideInstanceGroupPins ~= nil then AzerothCompendium:HideInstanceGroupPins(self.groupLayer) end
+        if frame.groupList ~= nil then frame.groupList:Hide() end
 
         return
     end

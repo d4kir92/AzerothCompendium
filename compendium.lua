@@ -6783,9 +6783,9 @@ function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor, ext
         end
     end
 
-    local totalH = 14
+    local totalH = 16
     for i = 1, #rowDefs do
-        totalH = totalH + (rowDefs[i].type == "checkbox" and 30 or 60)
+        totalH = totalH + (rowDefs[i].type == "checkbox" and 34 or 60)
     end
 
     pop:SetSize(220, totalH)
@@ -6794,8 +6794,8 @@ function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor, ext
     pop:EnableMouse(true)
     if pop.SetBackdrop then
         pop:SetBackdrop({
-            bgFile = "Interface\Buttons\WHITE8X8",
-            edgeFile = "Interface\Buttons\WHITE8X8",
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Buttons\\WHITE8X8",
             edgeSize = 1,
         })
         pop:SetBackdropColor(0.08, 0.09, 0.11, 0.96)
@@ -6815,6 +6815,7 @@ function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor, ext
             local cb = CreateFrame("CheckButton", nil, pop, "UICheckButtonTemplate")
             cb:SetSize(22, 22)
             cb:SetPoint("TOPLEFT", pop, "TOPLEFT", 10, -(top + 2))
+            if cb.SetHitRectInsets then cb:SetHitRectInsets(0, -176, 0, 0) end
             row.label = pop:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             row.label:SetPoint("LEFT", cb, "RIGHT", 4, 0)
             row.label:SetPoint("RIGHT", pop, "RIGHT", -12, 0)
@@ -6924,7 +6925,7 @@ function AzerothCompendium:CreateAlphaPopover(getAlpha, setAlpha, getAnchor, ext
     local rowTop = 12
     for i = 1, #rowDefs do
         pop.rows[i] = BuildRow(rowDefs[i], rowTop)
-        rowTop = rowTop + (rowDefs[i].type == "checkbox" and 30 or 60)
+        rowTop = rowTop + (rowDefs[i].type == "checkbox" and 34 or 60)
     end
 
     pop.label = pop.rows[1].label

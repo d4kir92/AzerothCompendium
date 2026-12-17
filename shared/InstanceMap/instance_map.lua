@@ -25,6 +25,8 @@ local HUD_CHROME = {
     ["divider"] = {0.48, 0.41, 0.27, 0.55},
     ["label"] = {0.96, 0.86, 0.55},
     ["credit"] = {0.78, 0.74, 0.64},
+    ["pausedBorder"] = {0.85, 0.65, 0.22, 0.95},
+    ["pausedText"] = {1.0, 0.86, 0.42},
 }
 local TOOLBAR = {
     ["height"] = 36,
@@ -1392,6 +1394,41 @@ function D4:CreateInstanceMap(provider)
         overlay.creditPill:SetShown(hasText and overlay._muPlanShown ~= true)
     end
 
+    local function TranslatePausedText(key, fallback)
+        if D4.Trans ~= nil then
+            local text = D4:Trans(key)
+            if type(text) == "string" and text ~= "" and text ~= key then return text end
+        end
+        return fallback
+    end
+
+    local function UpdatePausedPill()
+        if overlay == nil or overlay.pausedPill == nil then return end
+        local reason, pausedInst = nil, nil
+        if forced == nil and D4.GetInstancePositionPauseReason ~= nil then
+            reason, pausedInst = D4:GetInstancePositionPauseReason()
+        end
+        local show = reason ~= nil and shownInstance ~= nil and (pausedInst == nil or pausedInst == shownInstance)
+        if not show then
+            overlay.pausedKey = nil
+            if overlay.pausedPill:IsShown() then overlay.pausedPill:Hide() end
+            return
+        end
+        local text
+        if reason == "questdetails" then
+            text = TranslatePausedText("LID_MAPPOSPAUSEDQUESTDETAILS", "Dungeon position paused - Quest details open")
+        else
+            text = TranslatePausedText("LID_MAPPOSPAUSEDQUESTLOG", "Dungeon position paused - Mouse on QuestLog")
+        end
+        if overlay.pausedKey ~= text then
+            overlay.pausedKey = text
+            overlay.pausedText:SetText(text)
+            local textW = ceil(overlay.pausedText:GetStringWidth() or 0)
+            overlay.pausedPill:SetSize(max(80, textW + 32), 22)
+        end
+        if not overlay.pausedPill:IsShown() then overlay.pausedPill:Show() end
+    end
+
     local function CreateToolbar(container)
         local toolbar = CreateFrame("Frame", nil, container)
         toolbar:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -PIN_TOGGLE_OFFSET_X, PIN_TOGGLE_OFFSET_Y)
@@ -1924,6 +1961,26 @@ function D4:CreateInstanceMap(provider)
         overlay.credit:SetPoint("CENTER", overlay.creditPill, "CENTER", 0, 0)
         overlay.credit:SetTextColor(HUD_CHROME.credit[1], HUD_CHROME.credit[2], HUD_CHROME.credit[3])
         overlay.creditPill:Hide()
+        overlay.pausedPill = CreateFrame("Frame", nil, overlay)
+        overlay.pausedPill:SetPoint("TOP", overlay, "TOP", 0, -10)
+        overlay.pausedPill:SetFrameLevel(overlay:GetFrameLevel() + OVERLAY_CONTROL_OFFSET + 5)
+        overlay.pausedPill:EnableMouse(false)
+        ApplyHudChrome(overlay.pausedPill, 0.90, 0.92)
+        for edge = 1, 4 do
+            overlay.pausedPill.borders[edge]:SetColorTexture(HUD_CHROME.pausedBorder[1], HUD_CHROME.pausedBorder[2], HUD_CHROME.pausedBorder[3], HUD_CHROME.pausedBorder[4])
+        end
+        overlay.pausedBar1 = overlay.pausedPill:CreateTexture(nil, "OVERLAY")
+        overlay.pausedBar1:SetSize(3, 10)
+        overlay.pausedBar1:SetPoint("LEFT", overlay.pausedPill, "LEFT", 9, 0)
+        overlay.pausedBar1:SetColorTexture(HUD_CHROME.pausedText[1], HUD_CHROME.pausedText[2], HUD_CHROME.pausedText[3], 1)
+        overlay.pausedBar2 = overlay.pausedPill:CreateTexture(nil, "OVERLAY")
+        overlay.pausedBar2:SetSize(3, 10)
+        overlay.pausedBar2:SetPoint("LEFT", overlay.pausedBar1, "RIGHT", 2, 0)
+        overlay.pausedBar2:SetColorTexture(HUD_CHROME.pausedText[1], HUD_CHROME.pausedText[2], HUD_CHROME.pausedText[3], 1)
+        overlay.pausedText = overlay.pausedPill:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        overlay.pausedText:SetPoint("LEFT", overlay.pausedBar2, "RIGHT", 6, 0)
+        overlay.pausedText:SetTextColor(HUD_CHROME.pausedText[1], HUD_CHROME.pausedText[2], HUD_CHROME.pausedText[3])
+        overlay.pausedPill:Hide()
         overlay:Hide()
         levelButton = D4:CreateInstanceLevelPanel(overlay, {
             ["getTitle"] = provider.getLevelsTitle,
@@ -2025,6 +2082,8 @@ function D4:CreateInstanceMap(provider)
             HideMapPins()
             HidePosArrow()
             if overlay ~= nil then
+                if overlay.pausedPill ~= nil then overlay.pausedPill:Hide() end
+                overlay.pausedKey = nil
                 overlay:Hide()
                 HideLevelControls()
             end
@@ -2096,6 +2155,7 @@ function D4:CreateInstanceMap(provider)
             overlay.SyncOverlayStrata()
         end
         UpdatePosArrow(info)
+        UpdatePausedPill()
     end
 
     function map:Show(instances, level)
