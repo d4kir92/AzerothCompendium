@@ -1524,6 +1524,14 @@ function Tracker:GetTotalGold(run)
     return (run.gold or 0) + (run.itemGold or 0)
 end
 
+function Tracker:GetPerHour(amount, run)
+    if type(amount) ~= "number" or amount <= 0 or type(run) ~= "table" then return 0 end
+    local elapsed = self:GetElapsed(run)
+    if elapsed <= 0 then return 0 end
+
+    return floor((amount * 3600) / elapsed + 0.5)
+end
+
 function Tracker:ShowGoldTooltip(owner)
     local run = self:GetShownRun()
     if run == nil then return end
@@ -1531,6 +1539,7 @@ function Tracker:ShowGoldTooltip(owner)
     GameTooltip:SetText(AzerothCompendium:Trans("LID_LOOT"))
     GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DT_RAWGOLD"), self:FormatMoney(run.gold or 0), 0.9, 0.9, 0.9, 1, 1, 1)
     GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DT_ITEMGOLD"), self:FormatMoney(run.itemGold or 0), 0.9, 0.9, 0.9, 1, 1, 1)
+    GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DT_GOLDPERHOUR"), self:FormatMoney(self:GetPerHour(self:GetTotalGold(run), run)), 0.9, 0.9, 0.9, 1, 1, 1)
     GameTooltip:Show()
 end
 
@@ -1985,6 +1994,25 @@ function Tracker:CreateStat(parent)
     stat.best:SetWordWrap(false)
 
     return stat
+end
+
+function Tracker:ShowXPTooltip(owner)
+    local run = self:GetShownRun()
+    if run == nil then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(AzerothCompendium:Trans("LID_DT_MOBXP"))
+    GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DT_XPPERHOUR"), self:FormatNumber(self:GetPerHour(run.xp or 0, run)), 0.9, 0.9, 0.9, 1, 1, 1)
+    GameTooltip:Show()
+end
+
+function Tracker:ShowSecondStatTooltip(owner)
+    if self:ShowsXP() then
+        self:ShowXPTooltip(owner)
+
+        return
+    end
+
+    self:ShowReputationTooltip(owner)
 end
 
 function Tracker:ShowReputationTooltip(owner)
@@ -2463,7 +2491,7 @@ function Tracker:CreateFrame()
     end
 
     for index, onEnter in pairs({
-        [2] = function(sel) Tracker:ShowReputationTooltip(sel) end,
+        [2] = function(sel) Tracker:ShowSecondStatTooltip(sel) end,
         [3] = function(sel) Tracker:ShowGoldTooltip(sel) end
     }) do
         local hit = CreateFrame("Frame", nil, frame.stats)
@@ -2945,6 +2973,17 @@ function Tracker:UpdateStats()
         columns[1].value:SetTextColor(0.25, 1, 0.25)
     else
         columns[1].value:SetTextColor(1, 1, 1)
+    end
+
+    if GameTooltip and GameTooltip.IsShown and GameTooltip:IsShown() and GameTooltip.GetOwner then
+        local owner = GameTooltip:GetOwner()
+        if owner ~= nil and (owner.IsMouseOver == nil or owner:IsMouseOver()) then
+            if owner == columns[2].hit then
+                self:ShowSecondStatTooltip(owner)
+            elseif owner == columns[3].hit then
+                self:ShowGoldTooltip(owner)
+            end
+        end
     end
 end
 
