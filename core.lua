@@ -6390,8 +6390,10 @@ function AzerothCompendium:GetQuestNpcIndex()
                 name = name ~= nil and name ~= "" and tostring(name) or tostring(npcID),
                 starts = {},
                 ends = {},
+                objectives = {},
                 startSet = {},
                 endSet = {},
+                objectiveSet = {},
                 instances = {},
             }
             npcs[npcID] = rec
@@ -6402,10 +6404,15 @@ function AzerothCompendium:GetQuestNpcIndex()
         return rec
     end
 
-    local function AddQuestToNpc(rec, qid, isEnd)
+    local function AddQuestToNpc(rec, qid, mode)
         if rec == nil or type(qid) ~= "number" or qid <= 0 then return end
         if not AzerothCompendium:IsQuestForFlavor(qid) or AzerothCompendium:IsQuestUnavailable(qid) then return end
-        if isEnd then
+        if mode == "objective" then
+            if not rec.objectiveSet[qid] then
+                rec.objectiveSet[qid] = true
+                tinsert(rec.objectives, qid)
+            end
+        elseif mode then
             if not rec.endSet[qid] then
                 rec.endSet[qid] = true
                 tinsert(rec.ends, qid)
@@ -6445,9 +6452,19 @@ function AzerothCompendium:GetQuestNpcIndex()
         end
     end
 
+    for npcID, questList in pairs(AzerothCompendium.NPC_OBJECTIVE_QUESTS or {}) do
+        if type(npcID) == "number" and type(questList) == "table" then
+            local rec = EnsureNpc(npcID, nil, nil)
+            for _, qid in ipairs(questList) do
+                AddQuestToNpc(rec, qid, "objective")
+            end
+        end
+    end
+
     for _, rec in pairs(npcs) do
         table.sort(rec.starts)
         table.sort(rec.ends)
+        table.sort(rec.objectives)
     end
 
     AzerothCompendium.questNpcIndex = {
@@ -6512,6 +6529,7 @@ function AzerothCompendium:GetMapPinFactionSide(kind, arg, questArg)
         local all = {}
         for _, qid in ipairs(info.starts or {}) do tinsert(all, qid) end
         for _, qid in ipairs(info.ends or {}) do tinsert(all, qid) end
+        for _, qid in ipairs(info.objectives or {}) do tinsert(all, qid) end
         return CombineQuestSides(all)
     end
     if kind == "item" and type(arg) == "number" then
@@ -6588,10 +6606,21 @@ function AzerothCompendium:IsQuestEndReady(qid)
     return AzerothCompendium:IsQuestActive(qid) and AzerothCompendium:IsQuestReadyForTurnIn(qid)
 end
 
+function AzerothCompendium:IsQuestObjectiveActive(qid)
+    if type(qid) ~= "number" or qid <= 0 then return false end
+    if not AzerothCompendium:IsQuestForFlavor(qid) or AzerothCompendium:IsQuestUnavailable(qid) then return false end
+    local data = AzerothCompendium:GetQuestDataByID(qid)
+    local side = data ~= nil and data[3] or (AzerothCompendium.QUESTSIDES and AzerothCompendium.QUESTSIDES[qid])
+    if side ~= nil and not AzerothCompendium:IsQuestSideVisible(side) then return false end
+    if AzerothCompendium:IsQuestCompleted(qid) then return false end
+    return AzerothCompendium:IsQuestActive(qid) and not AzerothCompendium:IsQuestReadyForTurnIn(qid)
+end
+
 function AzerothCompendium:EvaluateQuestNpcPin(npcID, debugMode, manualStarts, manualEnds, showAll)
     local info = AzerothCompendium:GetQuestNpcInfo(npcID)
     local starts = type(manualStarts) == "table" and manualStarts or (info and info.starts) or {}
     local ends = type(manualEnds) == "table" and manualEnds or (info and info.ends) or {}
+    local objectives = info and info.objectives or {}
     local byQuest = {}
     local order = {}
     local seenStartCanon = {}
@@ -6611,6 +6640,7 @@ function AzerothCompendium:EvaluateQuestNpcPin(npcID, debugMode, manualStarts, m
                 level = GetLevel(qid),
                 hasStart = false,
                 hasEnd = false,
+                hasObjective = false,
                 ready = false,
                 priority = 9,
             }
@@ -6622,6 +6652,7 @@ function AzerothCompendium:EvaluateQuestNpcPin(npcID, debugMode, manualStarts, m
 
     local hasReadyEnd = false
     local hasAvailableStart = false
+    local hasActiveObjective = false
 
     for _, qid in ipairs(ends) do
         if showAll then
@@ -6658,6 +6689,21 @@ function AzerothCompendium:EvaluateQuestNpcPin(npcID, debugMode, manualStarts, m
         end
     end
 
+    for _, qid in ipairs(objectives) do
+        if showAll then
+            if type(qid) == "number" and qid > 0 then
+                local item = EnsureEntry(qid)
+                item.hasObjective = true
+                if item.priority > 3 then item.priority = 3 end
+            end
+        elseif AzerothCompendium:IsQuestObjectiveActive(qid) then
+            local item = EnsureEntry(qid)
+            item.hasObjective = true
+            hasActiveObjective = true
+            if item.priority > 3 then item.priority = 3 end
+        end
+    end
+
     table.sort(order, function(a, b)
         if a.priority ~= b.priority then return a.priority < b.priority end
         if a.level ~= b.level then return a.level < b.level end
@@ -6665,14 +6711,15 @@ function AzerothCompendium:EvaluateQuestNpcPin(npcID, debugMode, manualStarts, m
     end)
 
     if showAll then
-        local iconKind = (#starts > 0 and #ends == 0) and "queststart" or "questend"
+        local iconKind = (#starts > 0 and #ends == 0) and "queststart" or (#ends > 0 and "questend") or (#objectives > 0 and "questobjective") or "questend"
         return true, iconKind, false, order
     end
 
     if hasReadyEnd then return true, "questend", false, order end
     if hasAvailableStart then return true, "queststart", false, order end
+    if hasActiveObjective then return true, "questobjective", false, order end
     if debugMode then
-        local iconKind = (#starts > 0 and #ends == 0) and "queststart" or "questend"
+        local iconKind = (#starts > 0 and #ends == 0) and "queststart" or (#ends > 0 and "questend") or (#objectives > 0 and "questobjective") or "questend"
         return true, iconKind, true, order
     end
     return false, "queststart", false, order
@@ -6685,6 +6732,7 @@ function AzerothCompendium:AddQuestNpcTooltip(tooltip, npcID, nameOverride, debu
     tooltip:SetText(npcName, 1, 0.82, 0)
     local _, _, _, entries = AzerothCompendium:EvaluateQuestNpcPin(npcID, debugMode, manualStarts, manualEnds, showAll)
     local turnInLabel = AzerothCompendium:Trans("LID_QUESTENDER")
+    local objectiveLabel = AzerothCompendium:Trans("LID_QUESTOBJECTIVE")
     local shown = 0
     for _, item in ipairs(entries or {}) do
         local name = item.name or tostring(item.id)
@@ -6703,6 +6751,11 @@ function AzerothCompendium:AddQuestNpcTooltip(tooltip, npcID, nameOverride, debu
                 if color then r, g, b = color.r, color.g, color.b end
             end
             tooltip:AddLine("  " .. titleText, r, g, b, true)
+            shown = shown + 1
+        end
+        if item.hasObjective then
+            if shown > 0 then tooltip:AddLine(" ") end
+            tooltip:AddLine(format("  %s: %s", objectiveLabel, titleText), 0.6, 0.9, 1, true)
             shown = shown + 1
         end
         if C_QuestLog and C_QuestLog.RequestLoadQuestByID then pcall(C_QuestLog.RequestLoadQuestByID, item.id) end

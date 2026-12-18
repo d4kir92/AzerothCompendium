@@ -24,6 +24,7 @@ local PIN_ICONS = {
     ["up"] = {{"CaveUnderground-Up", "CaveUnderground-Down"}, "Interface\\Icons\\INV_Misc_Map_01"},
     ["queststart"] = {{"QuestNormal", "Quest-Available"}, "Interface\\GossipFrame\\AvailableQuestIcon"},
     ["questend"] = {{"QuestTurnin", "Quest-Complete"}, "Interface\\GossipFrame\\ActiveQuestIcon"},
+    ["questobjective"] = {{}, "Interface\\GossipFrame\\GossipGossipIcon"},
 }
 
 local QUEST_KINDS = {
@@ -299,6 +300,7 @@ function D4:GetInstanceNpcPinState(row)
     local npcInfo = D4.INSTANCEPININFO and D4.INSTANCEPININFO.npcs and D4.INSTANCEPININFO.npcs[npcID]
     local starts = type(row.starts) == "table" and row.starts or (npcInfo and type(npcInfo[2]) == "table" and npcInfo[2]) or {}
     local ends = type(row.ends) == "table" and row.ends or (npcInfo and type(npcInfo[3]) == "table" and npcInfo[3]) or {}
+    local objectives = D4.NPC_OBJECTIVE_QUESTS and type(D4.NPC_OBJECTIVE_QUESTS[npcID]) == "table" and D4.NPC_OBJECTIVE_QUESTS[npcID] or {}
     local questsInfo = D4.INSTANCEPININFO and D4.INSTANCEPININFO.quests or {}
     local fullInfo = D4.QUESTINFO
     local playerLevel = UnitLevel and UnitLevel("player") or 0
@@ -374,6 +376,7 @@ function D4:GetInstanceNpcPinState(row)
                 level = GetQuestLevel(qid),
                 hasStart = false,
                 hasEnd = false,
+                hasObjective = false,
                 ready = false,
                 priority = 9,
             }
@@ -383,7 +386,7 @@ function D4:GetInstanceNpcPinState(row)
         return item
     end
 
-    local hasReadyEnd, hasAvailableStart = false, false
+    local hasReadyEnd, hasAvailableStart, hasActiveObjective = false, false, false
     for _, qid in ipairs(ends) do
         if type(qid) == "number" and not D4:IsInstanceQuestCompleted(qid) and D4:IsInstanceQuestActive(qid) and D4:IsInstanceQuestReady(qid) then
             local item = EnsureEntry(qid)
@@ -403,6 +406,18 @@ function D4:GetInstanceNpcPinState(row)
         end
     end
 
+    for _, qid in ipairs(objectives) do
+        if type(qid) == "number" and not D4:IsInstanceQuestCompleted(qid) and D4:IsInstanceQuestActive(qid) and not D4:IsInstanceQuestReady(qid) then
+            local fi = fullInfo and fullInfo[qid]
+            if playerSide == 0 or fi == nil or fi[4] == nil or fi[4] == 0 or fi[4] == 3 or fi[4] == playerSide then
+                hasActiveObjective = true
+                local item = EnsureEntry(qid)
+                item.hasObjective = true
+                if item.priority > 3 then item.priority = 3 end
+            end
+        end
+    end
+
     table.sort(order, function(a, b)
         if a.priority ~= b.priority then return a.priority < b.priority end
         if a.level ~= b.level then return a.level < b.level end
@@ -411,8 +426,9 @@ function D4:GetInstanceNpcPinState(row)
 
     if hasReadyEnd then return true, "questend", false, order end
     if hasAvailableStart then return true, "queststart", false, order end
+    if hasActiveObjective then return true, "questobjective", false, order end
     if isDebug then
-        local iconKind = (#starts > 0 and #ends == 0) and "queststart" or "questend"
+        local iconKind = (#starts > 0 and #ends == 0) and "queststart" or (#ends > 0 and "questend") or (#objectives > 0 and "questobjective") or "questend"
         return true, iconKind, true, order
     end
     return false, "queststart", false, order
@@ -728,9 +744,11 @@ function D4:GetInstancePinFactionSide(row)
         local npcInfo = D4.INSTANCEPININFO and D4.INSTANCEPININFO.npcs and D4.INSTANCEPININFO.npcs[arg]
         local starts = type(row.starts) == "table" and row.starts or (npcInfo and type(npcInfo[2]) == "table" and npcInfo[2]) or {}
         local ends = type(row.ends) == "table" and row.ends or (npcInfo and type(npcInfo[3]) == "table" and npcInfo[3]) or {}
+        local objectives = D4.NPC_OBJECTIVE_QUESTS and type(D4.NPC_OBJECTIVE_QUESTS[arg]) == "table" and D4.NPC_OBJECTIVE_QUESTS[arg] or {}
         local all = {}
         for _, qid in ipairs(starts) do tinsert(all, qid) end
         for _, qid in ipairs(ends) do tinsert(all, qid) end
+        for _, qid in ipairs(objectives) do tinsert(all, qid) end
         return CombineStandaloneQuestSides(all)
     end
     if kind == "item" and type(arg) == "number" then

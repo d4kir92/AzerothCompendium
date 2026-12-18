@@ -1896,8 +1896,9 @@ function AzerothCompendium:ShowInstanceCardTooltip(row)
 end
 
 function AzerothCompendium:RefreshHoveredInstanceTooltip()
-    local owner = GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner()
-    if owner == nil or (owner.IsMouseOver ~= nil and not owner:IsMouseOver()) then return end
+    if GameTooltip == nil or not GameTooltip:IsShown() then return end
+    local owner = GameTooltip:GetOwner()
+    if type(owner) ~= "table" or (owner.IsMouseOver ~= nil and not owner:IsMouseOver()) then return end
     if owner.entry ~= nil and (owner.entry.type == "dungeon" or owner.entry.type == "raid") then
         AzerothCompendium:ShowInstanceCardTooltip(owner)
         return
@@ -4064,6 +4065,7 @@ MapPins.tier = {boss = 2, item = 3, marker = 3, objective = 3, queststart = 4, q
 MapPins.questIcons = {
     queststart = {{"QuestNormal", "Quest-Available"}, "Interface\\GossipFrame\\AvailableQuestIcon"},
     questend = {{"QuestTurnin", "Quest-Complete"}, "Interface\\GossipFrame\\ActiveQuestIcon"},
+    questobjective = {{}, "Interface\\GossipFrame\\GossipGossipIcon"},
 }
 MapPins.markerIcons = {
     {"Vial / Potion", "Interface\\Icons\\INV_Potion_83"},
@@ -12894,6 +12896,12 @@ function MapPins.GetQuestNpcOptions()
                 tinsert(qParts, AzerothCompendium:GetQuestNameByID(qid) or tostring(qid))
             end
         end
+        for _, qid in ipairs(rec.objectives or {}) do
+            if not qSeen[qid] then
+                qSeen[qid] = true
+                tinsert(qParts, AzerothCompendium:GetQuestNameByID(qid) or tostring(qid))
+            end
+        end
         local questCount = #qParts
         tinsert(options, {
             format("%s (%d)", rec.name, rec.id),
@@ -12922,6 +12930,14 @@ function MapPins.GetQuestNpcOptions()
             end
             if not matchesScope then
                 for _, qid in ipairs(rec.ends or {}) do
+                    if scopeQuests[qid] then
+                        matchesScope = true
+                        break
+                    end
+                end
+            end
+            if not matchesScope then
+                for _, qid in ipairs(rec.objectives or {}) do
                     if scopeQuests[qid] then
                         matchesScope = true
                         break
