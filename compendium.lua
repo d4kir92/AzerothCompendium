@@ -1529,6 +1529,70 @@ local function UpdateInstanceBackground(row, inst)
         end)
 
         row.locationPins = {CreateLocationPin(row, LOCATION_PINS.entrance), CreateLocationPin(row, LOCATION_PINS.path), CreateLocationPin(row, LOCATION_PINS.meetingStone), CreateLocationPin(row, LOCATION_PINS.vendor)}
+        row.legacyIcon = CreateFrame("Frame", nil, row)
+        row.legacyIcon:SetSize(14, 20)
+        row.legacyIcon:SetPoint("RIGHT", row.questCount, "LEFT", -5, 1)
+        row.legacyIcon:SetFrameLevel(row:GetFrameLevel() + 2)
+        row.legacyIcon:EnableMouse(true)
+        if row.legacyIcon.SetMouseClickEnabled then
+            row.legacyIcon:SetMouseClickEnabled(false)
+        else
+            row.legacyIcon:SetScript("OnMouseUp", function(sel)
+                local parent = sel:GetParent()
+                if parent.Click then parent:Click() end
+            end)
+        end
+
+        row.legacyIcon.texture = row.legacyIcon:CreateTexture(nil, "ARTWORK")
+        row.legacyIcon.texture:SetAllPoints(row.legacyIcon)
+        if C_Texture ~= nil and type(C_Texture.GetAtlasInfo) == "function" and C_Texture.GetAtlasInfo("Legacy-Tree-Frame-Points-Icon") ~= nil then
+            row.legacyIcon.texture:SetAtlas("Legacy-Tree-Frame-Points-Icon")
+        elseif C_Texture ~= nil and type(C_Texture.GetAtlasInfo) == "function" and C_Texture.GetAtlasInfo("UI-Legacy-Points-icon-c60") ~= nil then
+            row.legacyIcon.texture:SetAtlas("UI-Legacy-Points-icon-c60")
+        else
+            row.legacyIcon.texture:SetTexture("Interface\\AchievementFrame\\UI-Achievement-Shields")
+            row.legacyIcon.texture:SetTexCoord(0, 0.5, 0, 0.5)
+        end
+
+        row.legacyIcon.check = row.legacyIcon:CreateTexture(nil, "OVERLAY", nil, 2)
+        row.legacyIcon.check:SetSize(14, 14)
+        row.legacyIcon.check:SetPoint("CENTER", row.legacyIcon, "CENTER", 0, -1)
+        row.legacyIcon.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+        row.legacyIcon.check:Hide()
+        row.legacyIcon:SetScript("OnEnter", function(sel)
+            local parent = sel:GetParent()
+            local info = parent.achievementInfo
+            if info == nil then return end
+            if parent.LockHighlight then parent:LockHighlight() end
+            GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+            local title = info.achievementName and info.achievementName ~= "" and info.achievementName or AzerothCompendium:Trans("LID_LEGACYACHIEVEMENT")
+            GameTooltip:SetText(title)
+            if info.criterionName and info.criterionName ~= "" then
+                local statusIcon = info.done and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t " or "|TInterface\\RaidFrame\\ReadyCheck-NotReady:12:12|t "
+                GameTooltip:AddLine(statusIcon .. info.criterionName, info.done and 0.25 or 1, 1, info.done and 0.25 or 1)
+            end
+
+            if info.done then
+                GameTooltip:AddLine(AzerothCompendium:Trans("LID_LEGACYACHIEVEMENTDONE"), 0.25, 1, 0.25)
+            else
+                GameTooltip:AddLine(AzerothCompendium:Trans("LID_LEGACYACHIEVEMENTOPEN"), 1, 1, 1)
+            end
+
+            if info.progressTotal and info.progressTotal > 1 then
+                local progressDone = info.progressDone or 0
+                local allDone = info.parentCompleted or progressDone >= info.progressTotal
+                GameTooltip:AddLine(format("%s: %d/%d", title, progressDone, info.progressTotal), allDone and 0.25 or 0.7, allDone and 1 or 0.7, allDone and 0.25 or 0.7)
+            end
+
+            GameTooltip:Show()
+        end)
+
+        row.legacyIcon:SetScript("OnLeave", function(sel)
+            local parent = sel:GetParent()
+            if parent.UnlockHighlight then parent:UnlockHighlight() end
+            AzerothCompendium:HideGameTooltip()
+        end)
+
         row.attuneIcon = CreateFrame("Frame", nil, row)
         row.attuneIcon:SetSize(16, 16)
         row.attuneIcon:SetPoint("RIGHT", row.questCount, "LEFT", -6, 0)
@@ -1576,6 +1640,7 @@ local function UpdateInstanceBackground(row, inst)
     row.questCountHover:Hide()
     row.realsCount:Hide()
     row.realsHover:Hide()
+    row.legacyIcon:Hide()
     row.attuneIcon:Hide()
     for _, pin in ipairs(row.locationPins) do
         pin:Hide()
@@ -1724,22 +1789,29 @@ local function UpdateInstanceRow(row, inst)
 
     AzerothCompendium:UpdateReputationBar(row, inst)
     if listKind == "dungeon" or listKind == "raid" then
-        local completed, done, total, achievement = AzerothCompendium:GetInstanceCompletion(inst)
-        if completed then
+        local _, done, total, achievement, achievementInfo = AzerothCompendium:GetInstanceCompletion(inst)
+        local questsCompleted = done == total
+        if questsCompleted then
             row.questCount:SetTextColor(0.25, 1, 0.25)
-        elseif total == 0 then
-            row.questCount:SetTextColor(0.6, 0.6, 0.6)
         else
             row.questCount:SetTextColor(1, 1, 1)
         end
 
-        local questIcon = completed and "Interface\\RaidFrame\\ReadyCheck-Ready" or QUEST_COUNT_ICON
+        local questIcon = questsCompleted and "Interface\\RaidFrame\\ReadyCheck-Ready" or QUEST_COUNT_ICON
         row.questCount:SetText(format("|T%s:14:14|t %d/%d", questIcon, done, total))
         row.questCount:Show()
         row.questsDone = done
         row.questsTotal = total
         row.achievementDone = achievement
+        row.achievementInfo = achievementInfo
         row.questCountHover:Show()
+        if achievementInfo ~= nil and UsesLoadingScreens() and not inst.levelGroup then
+            if row.legacyIcon.texture.SetDesaturated then row.legacyIcon.texture:SetDesaturated(not achievement) end
+            row.legacyIcon.texture:SetAlpha(achievement and 1 or 0.7)
+            row.legacyIcon.check:SetShown(achievement == true)
+            row.legacyIcon:Show()
+        end
+
         if listKind == "dungeon" and UsesLoadingScreens() and not inst.levelGroup and AzerothCompendium:IsDailyRealsActive() then
             local realsDone, realsTotal = AzerothCompendium:GetInstanceDailyRealProgress(inst)
             if realsTotal > 0 then
@@ -1761,6 +1833,12 @@ local function UpdateInstanceRow(row, inst)
         if attunement and attunement.key ~= nil then
             local _, _, _, _, icon = AzerothCompendium:GetItemDisplay(attunement.key)
             local attuned = AzerothCompendium:IsAttuned(inst)
+            row.attuneIcon:ClearAllPoints()
+            if row.legacyIcon:IsShown() then
+                row.attuneIcon:SetPoint("RIGHT", row.legacyIcon, "LEFT", -4, -1)
+            else
+                row.attuneIcon:SetPoint("RIGHT", row.questCount, "LEFT", -6, 0)
+            end
             row.attuneIcon.texture:SetTexture(icon or 134400)
             row.attuneIcon.texture:SetDesaturated(not attuned)
             row.attuneIcon.texture:SetAlpha(attuned and 1 or 0.6)
@@ -14283,6 +14361,8 @@ AzerothCompendium:RegisterEvent(loader, "BANKFRAME_OPENED")
 AzerothCompendium:RegisterEvent(loader, "PLAYERBANKSLOTS_CHANGED")
 AzerothCompendium:RegisterEvent(loader, "PLAYERBANKBAGSLOTS_CHANGED")
 AzerothCompendium:RegisterEvent(loader, "PLAYERREAGENTBANKSLOTS_CHANGED")
+AzerothCompendium:RegisterEvent(loader, "ACHIEVEMENT_EARNED")
+AzerothCompendium:RegisterEvent(loader, "CRITERIA_UPDATE")
 loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent", function(sel, event, itemID, success)
     if event == "QUEST_ACCEPTED" then
         AzerothCompendium:MarkQuestSeen(success or itemID)
@@ -14454,6 +14534,22 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         elseif middleKind == "bosses" and compendium ~= nil and (listKind == "dungeon" or listKind == "raid") and AzerothCompendium:GetAttunement(selectedInstance) ~= nil then
             RefreshBosses()
         end
+        return
+    end
+
+    if event == "ACHIEVEMENT_EARNED" or event == "CRITERIA_UPDATE" then
+        AzerothCompendium:InvalidateAchievementState()
+        if compendium ~= nil and not compendium:IsShown() then
+            compendium.viewDirty = true
+            return
+        end
+        if sel.achievementRefreshPending or compendium == nil then return end
+        sel.achievementRefreshPending = true
+        AzerothCompendium:After(0, function()
+            sel.achievementRefreshPending = false
+            if compendium == nil or not compendium:IsShown() then return end
+            if listKind == "dungeon" or listKind == "raid" then RefreshInstances() end
+        end, "AzerothCompendium:LegacyAchievements")
         return
     end
 

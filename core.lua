@@ -3970,43 +3970,152 @@ function AzerothCompendium:GetInstanceEntrance(inst)
     return GetInstanceLocation(AzerothCompendium.INSTANCEENTRANCES, inst)
 end
 
+function AzerothCompendium:InvalidateAchievementState()
+    AzerothCompendium.achievementCriteriaState = nil
+end
+
 function AzerothCompendium:GetAchievementCriteriaState()
     local now = GetTime()
     local state = AzerothCompendium.achievementCriteriaState
     if state and now - state.time < 2 then return state end
-    state = {time = now, known = {}, done = {}}
+    state = {time = now, known = {}, done = {}, meta = {}, achievements = {}}
     AzerothCompendium.achievementCriteriaState = state
     if type(GetAchievementNumCriteria) ~= "function" or type(GetAchievementCriteriaInfo) ~= "function" then return state end
+    local hasInfo = type(GetAchievementInfo) == "function"
+    local hasValid = C_AchievementInfo ~= nil and type(C_AchievementInfo.IsValidAchievement) == "function"
+    local function RecordCriteriaKey(key, achievementID, achName, critName, itemDone, isValid)
+        if key == nil or key == "" or key == 0 then return end
+        state.known[key] = true
+        if itemDone then state.done[key] = true end
+        local prev = state.meta[key]
+        if prev == nil or (itemDone and not prev.done) or (itemDone == prev.done and isValid and not prev.valid) then
+            state.meta[key] = {
+                achievementID = achievementID,
+                achievementName = achName,
+                criterionName = critName,
+                done = itemDone,
+                valid = isValid
+            }
+        end
+    end
+
     for _, achievementID in ipairs(AzerothCompendium.INSTANCEACHIEVEMENTIDS or {}) do
-        local okCount, count = pcall(GetAchievementNumCriteria, achievementID)
-        for index = 1, okCount and tonumber(count) or 0 do
-            local ok, name, _, completed, _, _, _, _, assetID = pcall(GetAchievementCriteriaInfo, achievementID, index)
-            if ok then
-                for _, key in ipairs({name, assetID}) do
-                    if key ~= nil and key ~= "" and key ~= 0 then
-                        state.known[key] = true
-                        if completed then state.done[key] = true end
-                    end
+        local achName, achCompleted, achKnown = nil, false, not hasInfo
+        if hasInfo then
+            local okInfo, id, name, _, completed = pcall(GetAchievementInfo, achievementID)
+            if okInfo and id ~= nil then
+                achKnown = true
+                achName = name
+                achCompleted = completed == true
+            end
+        end
+
+        if achKnown then
+            local isValid = true
+            if hasValid then
+                local okValid, valid = pcall(C_AchievementInfo.IsValidAchievement, achievementID)
+                if okValid then isValid = valid == true end
+            end
+
+            local okCount, rawCount = pcall(GetAchievementNumCriteria, achievementID)
+            local count = okCount and tonumber(rawCount) or 0
+            local critDone = 0
+            for index = 1, count do
+                local ok, name, _, completed, _, _, _, _, assetID, _, criteriaID = pcall(GetAchievementCriteriaInfo, achievementID, index)
+                if ok then
+                    local itemDone = achCompleted or completed == true
+                    if itemDone then critDone = critDone + 1 end
+                    RecordCriteriaKey(criteriaID, achievementID, achName, name, itemDone, isValid)
+                    RecordCriteriaKey(assetID, achievementID, achName, name, itemDone, isValid)
+                    RecordCriteriaKey(name, achievementID, achName, name, itemDone, isValid)
                 end
             end
+
+            state.achievements[achievementID] = {
+                id = achievementID,
+                name = achName,
+                completed = achCompleted,
+                done = achCompleted and count or critDone,
+                total = count,
+                valid = isValid
+            }
         end
     end
 
     return state
 end
 
-function AzerothCompendium:IsInstanceAchievementDone(inst)
-    local requirements = inst and AzerothCompendium.INSTANCEACHIEVEMENTS and AzerothCompendium.INSTANCEACHIEVEMENTS[inst.id]
+function AzerothCompendium:GetInstanceAchievementInfo(inst)
+    if inst == nil or AzerothCompendium:GetFlavor() ~= FLAVOR_FOREVER then return nil end
+    local raidIDs = AzerothCompendium.INSTANCERAIDACHIEVEMENTS and AzerothCompendium.INSTANCERAIDACHIEVEMENTS[inst.id]
+    if raidIDs ~= nil then
+        local state = AzerothCompendium:GetAchievementCriteriaState()
+        local best = nil
+        for _, achievementID in ipairs(raidIDs) do
+            local entry = state.achievements[achievementID]
+            if entry ~= nil and (best == nil or (entry.completed and not best.completed) or (entry.completed == best.completed and entry.valid and not best.valid)) then best = entry end
+        end
+
+        if best == nil then return nil end
+        return {
+            done = best.completed == true,
+            achievementID = best.id,
+            achievementName = best.name,
+            criterionName = nil,
+            progressDone = best.done,
+            progressTotal = best.total,
+            parentCompleted = best.completed == true
+        }
+    end
+
+    local requirements = AzerothCompendium.INSTANCEACHIEVEMENTS and AzerothCompendium.INSTANCEACHIEVEMENTS[inst.id]
     if requirements == nil then return nil end
     local state = AzerothCompendium:GetAchievementCriteriaState()
     local result = nil
+    local bestMeta = nil
     for _, requirement in ipairs(requirements) do
-        local npcID, name = requirement[1], requirement[2]
-        if not (state.known[npcID] or state.known[name]) then return nil end
-        result = (result ~= false) and (state.done[npcID] or state.done[name]) == true
+        local npcID, name, ids = requirement[1], requirement[2], requirement[3]
+        local reqKnown = false
+        local reqDone = false
+        local reqMeta = nil
+        local function CheckKey(key)
+            if key == nil or key == "" or key == 0 then return end
+            if state.known[key] then reqKnown = true end
+            if state.done[key] then reqDone = true end
+            local meta = state.meta[key]
+            if meta ~= nil and (reqMeta == nil or (meta.done and not reqMeta.done) or (meta.done == reqMeta.done and meta.valid and not reqMeta.valid)) then reqMeta = meta end
+        end
+
+        if type(ids) == "table" then
+            for _, critID in ipairs(ids) do
+                CheckKey(critID)
+            end
+        end
+
+        CheckKey(npcID)
+        CheckKey(name)
+        if not reqKnown then return nil end
+        result = (result ~= false) and reqDone == true
+        if reqMeta ~= nil and (bestMeta == nil or (reqMeta.done and not bestMeta.done)) then bestMeta = reqMeta end
     end
 
-    return result
+    local ach = bestMeta and state.achievements[bestMeta.achievementID]
+    return {
+        done = result == true,
+        achievementID = bestMeta and bestMeta.achievementID,
+        achievementName = bestMeta and bestMeta.achievementName,
+        criterionName = bestMeta and bestMeta.criterionName,
+        progressDone = ach and ach.done,
+        progressTotal = ach and ach.total,
+        parentCompleted = ach and ach.completed == true
+    }
+end
+
+function AzerothCompendium:IsInstanceAchievementDone(inst)
+    local info = AzerothCompendium:GetInstanceAchievementInfo(inst)
+    if info == nil then return nil end
+
+    return info.done == true
 end
 
 function AzerothCompendium:GetInstanceCompletion(inst)
@@ -4020,10 +4129,11 @@ function AzerothCompendium:GetInstanceCompletion(inst)
         end
     end
 
-    local achievement = AzerothCompendium:IsInstanceAchievementDone(inst)
-    local completed = (total > 0 or achievement ~= nil) and done == total and achievement ~= false
+    local achievementInfo = AzerothCompendium:GetInstanceAchievementInfo(inst)
+    local achievement = achievementInfo and achievementInfo.done
+    local completed = done == total and achievement ~= false
 
-    return completed, done, total, achievement
+    return completed, done, total, achievement, achievementInfo
 end
 
 function AzerothCompendium:GetInstanceEntranceZoneName(inst)
