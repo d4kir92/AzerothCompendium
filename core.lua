@@ -4560,6 +4560,45 @@ function AzerothCompendium:IsAppearanceCollected(itemID, appearanceID, sourceID)
     return false
 end
 
+AzerothCompendium.ItemBindTypes = {}
+AzerothCompendium.ItemTransmogPending = {}
+AzerothCompendium.ItemTransmogRequested = {}
+AzerothCompendium.ItemTransmogFailed = {}
+AzerothCompendium.NON_TRANSMOG_INVTYPES = {
+    [""] = true,
+    INVTYPE_NON_EQUIP = true,
+    INVTYPE_NON_EQUIP_IGNORE = true,
+    INVTYPE_NECK = true,
+    INVTYPE_FINGER = true,
+    INVTYPE_TRINKET = true,
+    INVTYPE_BAG = true,
+    INVTYPE_QUIVER = true,
+    INVTYPE_RELIC = true,
+    INVTYPE_AMMO = true
+}
+
+function AzerothCompendium:GetItemBindType(itemID)
+    if itemID == nil then return nil end
+    local cached = AzerothCompendium.ItemBindTypes[itemID]
+    if cached ~= nil then return cached end
+    local isCached = C_Item and C_Item.IsItemDataCachedByID
+    if isCached ~= nil and not isCached(itemID) then return nil end
+    local bindType = select(14, AzerothCompendium:GetItemInfo(itemID))
+    if bindType == nil or (type(issecretvalue) == "function" and issecretvalue(bindType)) then return nil end
+    if type(bindType) == "number" then
+        AzerothCompendium.ItemBindTypes[itemID] = bindType
+        return bindType
+    end
+    return nil
+end
+
+function AzerothCompendium:IsItemBoE(itemID)
+    local bindType = AzerothCompendium:GetItemBindType(itemID)
+    if bindType == nil then return nil end
+    local boe = Enum and Enum.ItemBind and Enum.ItemBind.OnEquip or LE_ITEM_BIND_ON_EQUIP or 2
+    return bindType == boe
+end
+
 function AzerothCompendium:GetInstanceTransmogProgress(inst)
     if inst == nil or (inst.type ~= "dungeon" and inst.type ~= "raid") then return nil end
     if not AzerothCompendium:HasTransmogCollectionAPI() then return nil end
@@ -4568,20 +4607,52 @@ function AzerothCompendium:GetInstanceTransmogProgress(inst)
     local cached = ic.transmogCache[inst.id]
     if cached ~= nil then return cached ~= false and cached or nil end
     local hasSecret = type(issecretvalue) == "function"
+    local isCached = C_Item and C_Item.IsItemDataCachedByID
+    local existsByID = C_Item and C_Item.DoesItemExistByID
+    local request = C_Item and C_Item.RequestLoadItemDataByID
+    local pending = AzerothCompendium.ItemTransmogPending
+    local requested = AzerothCompendium.ItemTransmogRequested
+    local failed = AzerothCompendium.ItemTransmogFailed
+    local nonTmogSlots = AzerothCompendium.NON_TRANSMOG_INVTYPES
+    local hasPending = false
     local seenItems = {}
     local seenAppearances = {}
     local total = 0
     local collected = 0
+    local function MarkPending(itemID)
+        if failed[itemID] then return end
+        hasPending = true
+        pending[itemID] = true
+        if request ~= nil and not requested[itemID] then
+            requested[itemID] = true
+            request(itemID)
+        end
+    end
+
     local function CheckItem(entry)
         local itemID = entry[1]
-        local chance = tonumber(entry[2])
         if itemID == nil or seenItems[itemID] then return end
-        if chance ~= nil and chance > 0 and chance < AzerothCompendium.LOW_CHANCE_LIMIT then return end
         seenItems[itemID] = true
         local itemSide = AzerothCompendium.ITEMSIDES and AzerothCompendium.ITEMSIDES[itemID]
         if itemSide ~= nil and not AzerothCompendium:IsQuestSideVisible(itemSide) then return end
+        if existsByID ~= nil and not existsByID(itemID) then return end
+        local _, _, _, invType, _, classID = AzerothCompendium:GetItemInfoInstant(itemID)
+        if classID ~= nil and classID ~= 2 and classID ~= 4 then return end
+        if invType ~= nil and nonTmogSlots[invType] then return end
         local ok, appearanceID, sourceID = pcall(C_TransmogCollection.GetItemInfo, itemID)
-        if not ok or appearanceID == nil or appearanceID == 0 or (hasSecret and issecretvalue(appearanceID)) or seenAppearances[appearanceID] then return end
+        if not ok or appearanceID == nil or appearanceID == 0 or (hasSecret and issecretvalue(appearanceID)) then
+            if isCached ~= nil and not isCached(itemID) then MarkPending(itemID) end
+            return
+        end
+
+        local isBoE = AzerothCompendium:IsItemBoE(itemID)
+        if isBoE == nil then
+            MarkPending(itemID)
+            return
+        end
+
+        if isBoE or AzerothCompendium:IsJunkItem(itemID) then return end
+        if seenAppearances[appearanceID] then return end
         seenAppearances[appearanceID] = true
         total = total + 1
         if AzerothCompendium:IsAppearanceCollected(itemID, appearanceID, sourceID) then collected = collected + 1 end
@@ -4596,7 +4667,7 @@ function AzerothCompendium:GetInstanceTransmogProgress(inst)
     end
 
     if total == 0 then
-        ic.transmogCache[inst.id] = false
+        if not hasPending then ic.transmogCache[inst.id] = false end
 
         return nil
     end
@@ -4604,9 +4675,10 @@ function AzerothCompendium:GetInstanceTransmogProgress(inst)
     local result = {
         collected = collected,
         total = total,
-        complete = collected >= total
+        complete = not hasPending and collected >= total,
+        pending = hasPending
     }
-    ic.transmogCache[inst.id] = result
+    if not hasPending then ic.transmogCache[inst.id] = result end
 
     return result
 end

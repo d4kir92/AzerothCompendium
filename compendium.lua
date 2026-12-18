@@ -1895,6 +1895,20 @@ function AzerothCompendium:ShowInstanceCardTooltip(row)
     GameTooltip:Show()
 end
 
+function AzerothCompendium:RefreshHoveredInstanceTooltip()
+    local owner = GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner()
+    if owner == nil or (owner.IsMouseOver ~= nil and not owner:IsMouseOver()) then return end
+    if owner.entry ~= nil and (owner.entry.type == "dungeon" or owner.entry.type == "raid") then
+        AzerothCompendium:ShowInstanceCardTooltip(owner)
+        return
+    end
+    local parent = owner.GetParent and owner:GetParent()
+    if parent ~= nil and parent.clearedIcon == owner and parent.entry ~= nil then
+        local onEnter = owner:GetScript("OnEnter")
+        if onEnter ~= nil then onEnter(owner) end
+    end
+end
+
 function AzerothCompendium:ApplyClearedCheckmarkStyle(texture, gold)
     if texture == nil then return end
     local hasAtlas = C_Texture ~= nil and type(C_Texture.GetAtlasInfo) == "function"
@@ -14651,12 +14665,19 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         SearchSuggest.ItemReceived(itemID)
         local classChanged = AzerothCompendium.ItemClassPending[itemID]
         local junkPending = AzerothCompendium.ItemJunkPending[itemID]
+        local transmogPending = AzerothCompendium.ItemTransmogPending[itemID]
         AzerothCompendium.ItemClassPending[itemID] = nil
         AzerothCompendium.ItemJunkPending[itemID] = nil
+        if transmogPending then
+            AzerothCompendium.ItemTransmogPending[itemID] = nil
+            if not success then AzerothCompendium.ItemTransmogFailed[itemID] = true end
+            AzerothCompendium:InvalidateTransmogCache()
+        end
         if compendium == nil or not compendium:IsShown() then
-            if compendium ~= nil and (classChanged or junkPending) then compendium.viewDirty = true end
+            if compendium ~= nil and (classChanged or junkPending or transmogPending) then compendium.viewDirty = true end
             return
         end
+        if transmogPending then sel.transmogItemDirty = true end
         local loot = compendium.loot
         if success and loot and loot:IsShown() and loot.filterItems and loot.filterItems[itemID] then
             sel.lootItemDirty = true
@@ -14667,7 +14688,7 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
             sel.questItemDirty = true
         elseif compendium.mapView and compendium.mapView:IsShown() then
             sel.mapItemDirty = true
-        else
+        elseif not transmogPending then
             return
         end
     end
@@ -14854,12 +14875,14 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         local questItemDirty = sel.questItemDirty
         local mapItemDirty = sel.mapItemDirty
         local questDataDirty = sel.questDataDirty
+        local transmogItemDirty = sel.transmogItemDirty
         sel.lootFilterRefreshPending = nil
         sel.lootItemDirty = nil
         sel.questItemDirty = nil
         sel.mapItemDirty = nil
         sel.viewItemDirty = nil
         sel.questDataDirty = nil
+        sel.transmogItemDirty = nil
         if questDataDirty then AzerothCompendium:InvalidateInstanceQuests() end
         if compendium ~= nil and compendium:IsShown() then
             if listKind == "dashboard" then
@@ -14871,7 +14894,13 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
             elseif listKind == "worldquestitems" then
                 RefreshWorldQuestItemsView()
             else
-                if questDataDirty then compendium.instances:Refresh() end
+                if transmogItemDirty and (listKind == "dungeon" or listKind == "raid") then
+                    RefreshInstances()
+                    if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
+                    AzerothCompendium:RefreshHoveredInstanceTooltip()
+                elseif questDataDirty then
+                    compendium.instances:Refresh()
+                end
                 if compendium.loot:IsShown() and (refreshLootFilters or compendium.loot.sharedPending) then
                     RefreshDetail(true)
                 elseif compendium.loot:IsShown() and lootItemDirty then
