@@ -389,7 +389,11 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["getBossScale"] = function() return tonumber(AzerothCompendium:GetConfig("MAPPINS_BOSSSCALE", 1)) or 1 end,
     ["setBossScale"] = function(value) AzerothCompendium:SetConfig("MAPPINS_BOSSSCALE", value) end,
     ["getBossScaleText"] = function(percent) return format(AzerothCompendium:Trans("LID_BOSSPINSCALE"), percent) end,
-    ["isPinEnabled"] = function(kind) return AzerothCompendium.MapPins.IsEnabled(kind) end,
+    ["isPinEnabled"] = function(kind)
+        if AzerothCompendium.MapPins ~= nil and AzerothCompendium.MapPins.debug then return true end
+        if AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsEditing() then return true end
+        return AzerothCompendium.MapPins.IsEnabled(kind)
+    end,
     ["isPatrolEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL") end,
     ["isRouteEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTE") end,
     ["isRouteFullEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTEFULL") end,

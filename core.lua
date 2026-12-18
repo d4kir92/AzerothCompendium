@@ -5638,6 +5638,78 @@ function AzerothCompendium:GetQuestNpcInfo(npcID)
     return AzerothCompendium:GetQuestNpcIndex()[npcID]
 end
 
+local function ResolveQuestSide(qid)
+    if type(qid) ~= "number" or qid <= 0 then return nil end
+    local data = AzerothCompendium:GetQuestDataByID(qid)
+    local side = data ~= nil and data[3] or (AzerothCompendium.QUESTSIDES and AzerothCompendium.QUESTSIDES[qid])
+    if side == 1 or side == 2 then return side end
+    return nil
+end
+
+local function CombineQuestSides(questIDs)
+    local result = nil
+    for _, qid in ipairs(questIDs or {}) do
+        if type(qid) == "number" and qid > 0 and AzerothCompendium:IsQuestForFlavor(qid) and not AzerothCompendium:IsQuestUnavailable(qid) then
+            local s = ResolveQuestSide(qid)
+            if s == nil then return nil end
+            if result == nil then
+                result = s
+            elseif result ~= s then
+                return nil
+            end
+        end
+    end
+    return result
+end
+
+local function ResolveBossSide(npcID)
+    local bossSides = AzerothCompendium.INSTANCEPININFO and AzerothCompendium.INSTANCEPININFO.bossSides
+    if bossSides ~= nil and (bossSides[npcID] == 1 or bossSides[npcID] == 2) then return bossSides[npcID] end
+    for _, inst in ipairs(AzerothCompendium.INSTANCES or {}) do
+        for _, boss in ipairs(inst.bosses or {}) do
+            if (boss.side == 1 or boss.side == 2) and type(boss.npcs) == "table" then
+                for _, id in ipairs(boss.npcs) do
+                    if id == npcID then return boss.side end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+function AzerothCompendium:GetMapPinFactionSide(kind, arg, questArg)
+    if kind == "boss" and type(arg) == "number" then return ResolveBossSide(arg) end
+    if (kind == "queststart" or kind == "questend") and type(arg) == "number" then
+        return ResolveQuestSide(arg)
+    end
+    if kind == "npc" and type(arg) == "number" then
+        local info = AzerothCompendium:GetQuestNpcInfo(arg)
+        if info == nil then return nil end
+        local all = {}
+        for _, qid in ipairs(info.starts or {}) do tinsert(all, qid) end
+        for _, qid in ipairs(info.ends or {}) do tinsert(all, qid) end
+        return CombineQuestSides(all)
+    end
+    if kind == "item" and type(arg) == "number" then
+        local qids = {}
+        for qid, req in pairs(AzerothCompendium.QUESTREQUIREDITEMS or {}) do
+            local id = type(req) == "table" and req[1] or req
+            if id == arg then tinsert(qids, qid) end
+        end
+        for qid, startItem in pairs(AzerothCompendium.QUESTSTARTITEMS or {}) do
+            local id = type(startItem) == "table" and startItem[1] or startItem
+            if id == arg then tinsert(qids, qid) end
+        end
+        if #qids > 0 then return CombineQuestSides(qids) end
+        return nil
+    end
+    if (kind == "objective" or kind == "marker") and questArg ~= nil then
+        if type(questArg) == "number" then return ResolveQuestSide(questArg) end
+        if type(questArg) == "table" then return CombineQuestSides(questArg) end
+    end
+    return nil
+end
+
 function AzerothCompendium:IsQuestStartAcceptable(qid)
     if type(qid) ~= "number" or qid <= 0 then return false end
     if not AzerothCompendium:IsQuestForFlavor(qid) or AzerothCompendium:IsQuestUnavailable(qid) then return false end

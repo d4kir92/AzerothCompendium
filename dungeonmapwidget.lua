@@ -310,9 +310,11 @@ function MapWidget:UpdatePlayerArrow()
                 if AzerothCompendium.SetInstancePinScaleGetter ~= nil then AzerothCompendium:SetInstancePinScaleGetter(self.posArrow, function() return MapWidget:GetPartyPinScale() end) end
             end
 
-            AzerothCompendium:UpdateInstancePosArrow(self.posArrow, frame.art, info.file, "AC_MapWidget", true)
+            local shown, pu, pv = AzerothCompendium:UpdateInstancePosArrow(self.posArrow, frame.art, info.file, "AC_MapWidget", true)
+            if self.pinSet ~= nil and self.pinSet.UpdateRouteProgress ~= nil then self.pinSet:UpdateRouteProgress(shown and pu or nil, shown and pv or nil) end
         else
             AzerothCompendium:HideInstancePosArrow(self.posArrow, "AC_MapWidget")
+            if self.pinSet ~= nil and self.pinSet.UpdateRouteProgress ~= nil then self.pinSet:UpdateRouteProgress(nil, nil) end
         end
     end
 

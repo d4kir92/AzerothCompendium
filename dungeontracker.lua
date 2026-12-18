@@ -108,83 +108,51 @@ Tracker.moneySymbols = {
 
 Tracker.icons = {}
 Tracker.elapsed = 0
-Tracker.routes = {
-    [230] = {
-        default = "full",
-        list = {
-            {
-                key = "quest",
-                label = "LID_DT_ROUTE_QUEST",
-            },
-            {
-                key = "full",
-                label = "LID_DT_ROUTE_FULL",
-            },
-            {
-                key = "lava",
-                label = "LID_DT_ROUTE_LAVA",
-                bosses = {
-                    [9017] = true,
-                    [9938] = true,
-                    [8929] = true,
-                    [9019] = true,
-                },
-            },
-        },
-    },
-}
 
-local function ExtractRouteBosses(points)
-    if type(points) ~= "table" or #points == 0 then return nil end
-    local set = nil
-    for _, pt in ipairs(points) do
-        if type(pt) == "table" and pt.boss ~= nil then
-            set = set or {}
-            set[pt.boss] = true
+local function ExtractRouteBosses(route)
+    if type(route) ~= "table" then return nil end
+    local points = route.points
+    if type(points) == "table" and #points > 0 then
+        local faction = UnitFactionGroup and UnitFactionGroup("player")
+        local playerSide = faction == "Alliance" and 1 or faction == "Horde" and 2 or nil
+        local set = nil
+        for _, pt in ipairs(points) do
+            if type(pt) == "table" and pt.boss ~= nil and (pt.side == nil or playerSide == nil or pt.side == playerSide) then
+                set = set or {}
+                set[pt.boss] = true
+            end
         end
+        if set ~= nil then return set end
+    end
+    if type(route.bosses) == "table" and #route.bosses > 0 then
+        local set = {}
+        for _, npcID in ipairs(route.bosses) do
+            set[npcID] = true
+        end
+        return set
     end
 
-    return set
+    return nil
 end
 
 function Tracker:GetInstanceRoutes(run)
     if type(run) ~= "table" or run.instanceID == nil then return nil end
     local instID = run.instanceID
-    local staticCfg = self.routes[instID]
     local list = {}
     local byKey = {}
-    if type(staticCfg) == "table" and type(staticCfg.list) == "table" then
-        for _, entry in ipairs(staticCfg.list) do
-            local item = {
-                key = entry.key,
-                label = entry.label,
-                name = entry.name,
-                bosses = entry.bosses,
-            }
-            tinsert(list, item)
-            byKey[entry.key] = item
-        end
-    end
-
     local instRoute = AzerothCompendium.InstanceRoute
     local mapRoutes = instRoute ~= nil and instRoute.GetRoutes ~= nil and instRoute:GetRoutes(instID) or nil
     if type(mapRoutes) == "table" then
         for _, mr in ipairs(mapRoutes) do
-            if type(mr) == "table" and mr.key ~= nil then
-                local bossSet = ExtractRouteBosses(mr.points)
-                local existing = byKey[mr.key]
-                if existing ~= nil then
-                    if existing.bosses == nil and bossSet ~= nil then existing.bosses = bossSet end
-                else
-                    local item = {
-                        key = mr.key,
-                        label = mr.key == "full" and "LID_DT_ROUTE_FULL" or nil,
-                        name = instRoute:GetDisplayName(mr, instID),
-                        bosses = bossSet,
-                    }
-                    tinsert(list, item)
-                    byKey[mr.key] = item
-                end
+            if type(mr) == "table" and mr.key ~= nil and byKey[mr.key] == nil then
+                local item = {
+                    key = mr.key,
+                    label = instRoute.GetDisplayLabel ~= nil and instRoute:GetDisplayLabel(mr) or nil,
+                    name = instRoute:GetDisplayName(mr),
+                    bosses = ExtractRouteBosses(mr),
+                }
+                tinsert(list, item)
+                byKey[mr.key] = item
             end
         end
     end
@@ -199,7 +167,7 @@ function Tracker:GetInstanceRoutes(run)
     end
 
     return {
-        default = (staticCfg and staticCfg.default) or "full",
+        default = "full",
         list = list,
     }
 end
@@ -559,11 +527,10 @@ function Tracker:CountKilled(run, list)
 end
 
 function Tracker:PrepareRun(instanceID, name)
-    local routeCfg = self.routes[instanceID]
     local run = {
         instanceID = instanceID,
         name = name,
-        route = routeCfg and routeCfg.default or nil,
+        route = "full",
         xp = 0,
         rep = 0,
         factions = {},

@@ -3566,6 +3566,10 @@ function MapPins.Create(view)
     local labelFont, labelSize = pin.label:GetFont()
     if labelFont then pin.label:SetFont(labelFont, labelSize + 2, "THICKOUTLINE") end
     pin.label:Hide()
+    pin.factionBadge = pin:CreateTexture(nil, "OVERLAY", nil, 6)
+    pin.factionBadge:SetSize(14, 14)
+    pin.factionBadge:SetPoint("TOPLEFT", pin, "TOPLEFT", -4, 4)
+    pin.factionBadge:Hide()
     pin.dead = pin:CreateTexture(nil, "OVERLAY", nil, 3)
     pin.dead:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
     pin.dead:SetPoint("TOPLEFT", pin.portrait, "TOPLEFT", 1, -1)
@@ -3621,6 +3625,16 @@ function MapPins.Style(pin)
     pin.realCheck:Hide()
     pin.ring:Hide()
     pin.label:Hide()
+    local showFaction = MapPins.debug or (AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsEditing())
+    local fSide = showFaction and pin.entry ~= nil and AzerothCompendium.GetMapPinFactionSide ~= nil and AzerothCompendium:GetMapPinFactionSide(pin.kind, pin.entry[4], pin.entry.quest) or nil
+    if fSide == 1 or fSide == 2 then
+        local fSize = isBoss and 16 or 14
+        pin.factionBadge:SetSize(fSize, fSize)
+        pin.factionBadge:SetTexture(fSide == 1 and "Interface\\Timer\\Alliance-Logo" or "Interface\\Timer\\Horde-Logo")
+        pin.factionBadge:Show()
+    else
+        pin.factionBadge:Hide()
+    end
     pin.icon:SetTexCoord(0, 1, 0, 1)
     pin.highlight:SetTexCoord(0, 1, 0, 1)
     if MapPins.extraKinds[pin.kind] then
@@ -4493,15 +4507,17 @@ function MapPins.Update(view)
     local maps = GetInstanceMaps()
     local count = 0
     local spoilerHidden = 0
+    local routeEditing = AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsEditing()
+    local showAllPins = MapPins.debug or routeEditing
     for _, entry in ipairs(data or {}) do
         local kind = entry[1]
         local boss = nil
         local level = nil
         if kind == "boss" then
             boss = MapPins.FindBoss(entry[4])
-            if boss ~= nil and not MapPins.debug and not AzerothCompendium:IsBossForPlayer(boss) then
+            if boss ~= nil and not showAllPins and not AzerothCompendium:IsBossForPlayer(boss) then
                 boss = nil
-            elseif boss ~= nil and AzerothCompendium:IsBossSpoilerHidden(boss) then
+            elseif boss ~= nil and not showAllPins and AzerothCompendium:IsBossSpoilerHidden(boss) then
                 boss = nil
                 spoilerHidden = spoilerHidden + 1
             end
@@ -4512,7 +4528,7 @@ function MapPins.Update(view)
         local extra = (kind == "marker" or kind == "objective") and MapPins.IsMarkerPinVisible(entry) or (kind == "queststart" or kind == "questend" or kind == "npc") and MapPins.IsQuestPinVisible(entry)
         local itemVisible = kind == "item" and type(entry[4]) == "number" and MapPins.IsItemPinVisible(entry)
         local toggleKind = (kind == "npc" or kind == "objective" or kind == "marker" and entry.quest ~= nil) and "quest" or kind
-        if MapPins.IsEnabled(toggleKind) and not MapPins.IsHidden(entry) and (kind == "entrance" or extra or itemVisible or boss ~= nil or level ~= nil) then
+        if (routeEditing or MapPins.IsEnabled(toggleKind)) and not MapPins.IsHidden(entry) and (kind == "entrance" or extra or itemVisible or boss ~= nil or level ~= nil) then
             count = count + 1
             local pin = MapPins.pool[count]
             if pin == nil then
@@ -5290,7 +5306,7 @@ function MapPins.OnClick(pin, mouse)
         return
     end
 
-    if mouse == "LeftButton" and MapPins.debug and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsDrawing() and compendium ~= nil and compendium.mapView ~= nil and compendium.mapView.info ~= nil then
+    if mouse == "LeftButton" and MapPins.debug and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:CanHandleClick() and compendium ~= nil and compendium.mapView ~= nil and compendium.mapView.info ~= nil then
         AzerothCompendium:HideGameTooltip()
         local cu, cv = MapPins.GetCursorArtPos(compendium.mapView.art)
         if AzerothCompendium.InstanceRouteDebug:HandlePinClick(pin.kind, compendium.mapView.info.id, pin.entry[2], pin.entry[3], pin.entry[4], mouse, cu, cv, pin.kind == "level" and pin.entry.pair or pin.entry.label) then return end
@@ -9683,7 +9699,7 @@ local function CreateJournal()
     mapView.viewport:SetScript("OnMouseUp", function(_, button)
         local dragged = mapView.dragMoved == true
         mapView.viewport.StopDrag()
-        if button == "LeftButton" and MapPins.debug and not dragged and mapView.info ~= nil and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsDrawing() then
+        if button == "LeftButton" and MapPins.debug and not dragged and mapView.info ~= nil and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:CanHandleClick() then
             local u, v = MapPins.GetCursorArtPos(mapView.art)
             if u ~= nil and AzerothCompendium.InstanceRouteDebug:HandleCanvasClick(mapView.info.id, u, v, button) then return end
         end
@@ -9772,9 +9788,11 @@ local function CreateJournal()
             local enabled = AzerothCompendium.GetSharedOption == nil or AzerothCompendium:GetSharedOption("INSTANCEPLAYERPOS")
             if enabled then
                 if mapView.posArrow == nil then mapView.posArrow = AzerothCompendium:CreateInstancePosArrow(mapView.viewport, mapView.viewport:GetFrameLevel() + 700, 24) end
-                AzerothCompendium:UpdateInstancePosArrow(mapView.posArrow, mapView.art, mapView.info.file, "AC_Compendium", true)
+                local shown, pu, pv = AzerothCompendium:UpdateInstancePosArrow(mapView.posArrow, mapView.art, mapView.info.file, "AC_Compendium", true)
+                if MapPins.routeLayer ~= nil and MapPins.routeLayer.UpdatePlayerProgress ~= nil then MapPins.routeLayer:UpdatePlayerProgress(shown and pu or nil, shown and pv or nil) end
             else
                 AzerothCompendium:HideInstancePosArrow(mapView.posArrow, "AC_Compendium")
+                if MapPins.routeLayer ~= nil and MapPins.routeLayer.UpdatePlayerProgress ~= nil then MapPins.routeLayer:UpdatePlayerProgress(nil, nil) end
             end
         end
 
@@ -13201,6 +13219,7 @@ function MapPins.RegisterWorldMapDebugHook()
             if MapPins.questPicker ~= nil and MapPins.questPicker:IsShown() and MapPins.questPicker:IsMouseOver() then return true end
             if MapPins.itemPicker ~= nil and MapPins.itemPicker:IsShown() and MapPins.itemPicker:IsMouseOver() then return true end
             if MapPins.npcPicker ~= nil and MapPins.npcPicker:IsShown() and MapPins.npcPicker:IsMouseOver() then return true end
+            if AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug.window ~= nil and AzerothCompendium.InstanceRouteDebug.window:IsShown() and AzerothCompendium.InstanceRouteDebug.window:IsMouseOver() then return true end
             return false
         end,
         onWorldMapChanged = function()
@@ -13218,6 +13237,7 @@ function MapPins.RegisterWorldMapDebugHook()
                         local npcID = boss.npcs and boss.npcs[1]
                         local rank = boss.classification or npcID and AzerothCompendium.BOSSRANKS and AzerothCompendium.BOSSRANKS[npcID] or 1
                         local row = {"boss", entry[2], entry[3], entry[4], AzerothCompendium:GetBossName(boss), boss.level, boss.model, rank}
+                        if boss.side == 1 or boss.side == 2 then row.side = boss.side end
                         if type(entry.path) == "table" and #entry.path >= 2 then
                             row.path = entry.path
                             row.loop = entry.loop == true
@@ -13271,7 +13291,7 @@ function MapPins.RegisterWorldMapDebugHook()
         end,
         onPinClick = function(pin, button)
             local entry = pin ~= nil and pin.row ~= nil and pin.row.debugEntry or nil
-            if button == "LeftButton" and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsDrawing() and pin ~= nil and pin.row ~= nil then
+            if button == "LeftButton" and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:CanHandleClick() and pin ~= nil and pin.row ~= nil then
                 AzerothCompendium:HideGameTooltip()
                 local target = MapPins.GetDebugTarget()
                 if target ~= nil and target.art ~= nil then
@@ -13307,7 +13327,7 @@ function MapPins.RegisterWorldMapDebugHook()
             return true
         end,
         onCanvasClick = function(info, u, v, button)
-            if button == "LeftButton" and info ~= nil and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsDrawing() and AzerothCompendium.InstanceRouteDebug:HandleCanvasClick(info.key or info.id, u, v, button) then return true end
+            if button == "LeftButton" and info ~= nil and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:CanHandleClick() and AzerothCompendium.InstanceRouteDebug:HandleCanvasClick(info.key or info.id, u, v, button) then return true end
             if button ~= "LeftButton" or MapPins.selected == nil or info == nil then return false end
             local entry = MapPins.selected
             if MapPins.SupportsPatrol(entry) and MapPins.patrolMode then
@@ -13728,10 +13748,10 @@ function MapPins.CreateDebugUI()
     output.reset:SetPoint("LEFT", output.select, "RIGHT", 6, 0)
     output.help = MapPins.CreateButton(output, "Help", 60, function() AzerothCompendium:PrintMapPinDebugHelp() end)
     output.help:SetPoint("LEFT", output.reset, "RIGHT", 6, 0)
-    output.addRoute = MapPins.CreateButton(output, "Add Route", 86, function()
+    output.addRoute = MapPins.CreateButton(output, "Routes", 86, function()
         if AzerothCompendium.InstanceRouteDebug == nil then return end
         MapPins.patrolMode = false
-        AzerothCompendium.InstanceRouteDebug:Open(MapPins.GetRouteHost(), true)
+        AzerothCompendium.InstanceRouteDebug:Open(MapPins.GetRouteHost(), false)
     end)
     output.addRoute:SetPoint("LEFT", output.help, "RIGHT", 6, 0)
     output.close = MapPins.CreateButton(output, "Close", 72, function() AzerothCompendium:ToggleMapPinDebug() end)
@@ -13876,7 +13896,10 @@ function MapPins.DebugRefresh()
         btn:SetEnabled(target ~= nil and (not isZoneTarget or not btn.instanceOnly))
     end
     if MapPins.output.addRoute ~= nil then
-        MapPins.output.addRoute:SetEnabled(target ~= nil and not isZoneTarget and target.inst ~= nil)
+        local canRoute = target ~= nil and not isZoneTarget and target.inst ~= nil
+        MapPins.output.addRoute:SetEnabled(canRoute)
+        local hasExisting = canRoute and AzerothCompendium.InstanceRoute ~= nil and #(AzerothCompendium.InstanceRoute:GetRoutes(target.inst.id)) > 0
+        MapPins.output.addRoute:SetText(hasExisting and "Edit Route" or "Add Route")
     end
     MapPins.output:Show()
     local entry = MapPins.selected
