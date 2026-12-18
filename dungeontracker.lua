@@ -927,11 +927,21 @@ function Tracker:NarrowWingByMap(run)
     return false
 end
 
+function Tracker:GetRunInstanceID(run)
+    if run == nil then return nil end
+    if run.wing ~= nil then return run.wing end
+    local candidates = self:GetRunCandidates(run)
+    if #candidates == 1 then return candidates[1].id end
+
+    return run.instanceID
+end
+
 function Tracker:CheckFinished(run)
     if run.finished then return end
     local bosses = self:GetBosses(run)
     if #bosses > 0 and self:CountKilled(run, bosses) == #bosses then
         run.finished = time()
+        AzerothCompendium:MarkInstanceCleared(self:GetRunInstanceID(run))
         self:UpdateBest(run)
         if run.mode ~= "unranked" then self:OnRunEnded(run, false) end
     end
@@ -1025,6 +1035,9 @@ function Tracker:MarkKilled(npcID, remote)
     end
 
     self:NarrowWing(npcID)
+    local clearInstID = self.npcWing[npcID]
+    if clearInstID == nil or clearInstID == 0 then clearInstID = self:GetRunInstanceID(run) end
+    if clearInstID ~= nil and clearInstID ~= 0 and AzerothCompendium:IsInstanceEndBoss(clearInstID, npcID) then AzerothCompendium:MarkInstanceCleared(clearInstID) end
     self:CheckFinished(run)
     self:Refresh()
     self:NotifyMapChange()

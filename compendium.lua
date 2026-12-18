@@ -1593,6 +1593,55 @@ local function UpdateInstanceBackground(row, inst)
             AzerothCompendium:HideGameTooltip()
         end)
 
+        row.clearedIcon = CreateFrame("Frame", nil, row)
+        row.clearedIcon:SetSize(32, 32)
+        row.clearedIcon:SetPoint("CENTER", row, "CENTER", 0, 0)
+        row.clearedIcon:SetFrameLevel(row:GetFrameLevel() + 3)
+        row.clearedIcon:EnableMouse(true)
+        if row.clearedIcon.SetMouseClickEnabled then
+            row.clearedIcon:SetMouseClickEnabled(false)
+        else
+            row.clearedIcon:SetScript("OnMouseUp", function(sel)
+                local parent = sel:GetParent()
+                if parent.Click then parent:Click() end
+            end)
+        end
+
+        row.clearedIcon.texture = row.clearedIcon:CreateTexture(nil, "ARTWORK")
+        row.clearedIcon.texture:SetAllPoints(row.clearedIcon)
+        row.clearedIcon:SetScript("OnEnter", function(sel)
+            local parent = sel:GetParent()
+            local info = parent.clearedInfo
+            local entry = parent.entry
+            if info == nil or not info.cleared or entry == nil then return end
+            if parent.LockHighlight then parent:LockHighlight() end
+            local isRaid = entry.type == "raid"
+            GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+            GameTooltip:SetText(AzerothCompendium:Trans(isRaid and "LID_RAIDCLEARED" or "LID_DUNGEONCLEARED"))
+            GameTooltip:AddLine(AzerothCompendium:Trans(isRaid and "LID_RAIDCLEAREDDESC" or "LID_DUNGEONCLEAREDDESC"), 0.25, 1, 0.25, true)
+            AzerothCompendium:AddInstanceProgressTooltipLines(entry, info)
+            GameTooltip:Show()
+        end)
+
+        row.clearedIcon:SetScript("OnLeave", function(sel)
+            local parent = sel:GetParent()
+            if parent.UnlockHighlight then parent:UnlockHighlight() end
+            AzerothCompendium:HideGameTooltip()
+        end)
+
+        row:HookScript("OnSizeChanged", function(sel)
+            AzerothCompendium:LayoutInstanceHeader(sel)
+            AzerothCompendium:SizeInstanceClearedIcon(sel)
+        end)
+
+        row:HookScript("OnEnter", function(sel)
+            AzerothCompendium:ShowInstanceCardTooltip(sel)
+        end)
+
+        row:HookScript("OnLeave", function()
+            AzerothCompendium:HideGameTooltip()
+        end)
+
         row.attuneIcon = CreateFrame("Frame", nil, row)
         row.attuneIcon:SetSize(16, 16)
         row.attuneIcon:SetPoint("RIGHT", row.questCount, "LEFT", -6, 0)
@@ -1641,6 +1690,7 @@ local function UpdateInstanceBackground(row, inst)
     row.realsCount:Hide()
     row.realsHover:Hide()
     row.legacyIcon:Hide()
+    row.clearedIcon:Hide()
     row.attuneIcon:Hide()
     for _, pin in ipairs(row.locationPins) do
         pin:Hide()
@@ -1654,6 +1704,11 @@ local function UpdateInstanceBackground(row, inst)
         row.text:SetFontObject("GameFontNormal")
         local fontFile, _, fontFlags = row.text:GetFont()
         if fontFile then row.text:SetFont(fontFile, INSTANCE_NAME_FONT_SIZE, fontFlags) end
+        row.text:SetWordWrap(false)
+        if row.text.SetMaxLines then row.text:SetMaxLines(1) end
+        if row.subText.SetMaxLines then row.subText:SetMaxLines(1) end
+        row.bossCount:SetWordWrap(false)
+        if row.bossCount.SetMaxLines then row.bossCount:SetMaxLines(1) end
         local textX = 6
         local typeIcon = AzerothCompendium:GetQuestTagIcon(INSTANCE_TYPE_TAGS[inst.type or listKind])
         if typeIcon then
@@ -1681,15 +1736,18 @@ local function UpdateInstanceBackground(row, inst)
 
         local textY = -INSTANCE_TYPE_ICON_OFFSET - INSTANCE_TYPE_ICON_SIZE / 2
         local textRight = UpdateLocationPins(row, inst) - 2
-        local bossTotal = inst.type == "raid" and #(inst.bosses or {}) or 0
+        local bossTotal = (inst.type == "dungeon" or inst.type == "raid") and AzerothCompendium:GetInstanceBossCount(inst) or 0
         if bossTotal > 0 then
-            row.bossCount:ClearAllPoints()
-            row.bossCount:SetPoint("RIGHT", row, "TOPRIGHT", textRight, textY)
             row.bossCount:SetText(format("|TInterface\\TargetingFrame\\UI-TargetingFrame-Skull:14:14|t %s", format(AzerothCompendium:Trans("LID_BOSSCOUNT"), bossTotal)))
             row.bossCount:Show()
-            textRight = textRight - row.bossCount:GetStringWidth() - 4
         end
 
+        row.headerLayout = {
+            textX = textX,
+            pinRight = textRight,
+            textY = textY,
+            hasBossCount = bossTotal > 0
+        }
         row.text:SetPoint("LEFT", row, "TOPLEFT", textX, textY)
         row.text:SetPoint("RIGHT", row, "TOPRIGHT", textRight, textY)
         row.subText:ClearAllPoints()
@@ -1699,14 +1757,190 @@ local function UpdateInstanceBackground(row, inst)
         row.info:SetJustifyH("LEFT")
         row.info:SetTextColor(1, 1, 1)
     else
+        row.headerLayout = nil
+        row.headerHasLine2 = false
         row.loadingShade:Hide()
         row.text:SetFontObject("GameFontNormalSmall")
+        row.text:SetWordWrap(false)
+        if row.text.SetMaxLines then row.text:SetMaxLines(1) end
         row.info:SetPoint("RIGHT", row, "RIGHT", -6, 0)
         row.info:SetJustifyH("RIGHT")
         row.info:SetTextColor(0.5, 0.5, 0.5)
         row.text:SetPoint("LEFT", row, "LEFT", 6, 0)
         row.text:SetPoint("RIGHT", row.info, "LEFT", -4, 0)
     end
+end
+
+function AzerothCompendium:LayoutInstanceHeader(row)
+    if row == nil or row.headerLayout == nil or row.text == nil then return end
+    local layout = row.headerLayout
+    local textX, pinRight, textY = layout.textX, layout.pinRight, layout.textY
+    if not layout.hasBossCount or row.bossCount == nil or not row.bossCount:IsShown() then
+        row.headerHasLine2 = row.subText ~= nil and row.subText:IsShown()
+        row.text:ClearAllPoints()
+        row.text:SetPoint("LEFT", row, "TOPLEFT", textX, textY)
+        row.text:SetPoint("RIGHT", row, "TOPRIGHT", pinRight, textY)
+        if row.subText ~= nil then
+            row.subText:ClearAllPoints()
+            row.subText:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -2)
+            row.subText:SetPoint("TOPRIGHT", row.text, "BOTTOMRIGHT", 0, -2)
+        end
+
+        return
+    end
+
+    local nameW = row.text.GetUnboundedStringWidth and row.text:GetUnboundedStringWidth() or (row.text.GetStringWidth and row.text:GetStringWidth()) or 0
+    local bossW = row.bossCount.GetUnboundedStringWidth and row.bossCount:GetUnboundedStringWidth() or (row.bossCount.GetStringWidth and row.bossCount:GetStringWidth()) or 0
+    local rowW = row.GetWidth and row:GetWidth() or 0
+    local avail = rowW - textX + pinRight
+    local fitsLine1 = rowW <= 0 or (nameW + 10 + bossW <= avail)
+    row.headerHasLine2 = (not fitsLine1) or (row.subText ~= nil and row.subText:IsShown())
+    if fitsLine1 then
+        row.bossCount:ClearAllPoints()
+        row.bossCount:SetJustifyH("RIGHT")
+        row.bossCount:SetPoint("RIGHT", row, "TOPRIGHT", pinRight, textY)
+        row.text:ClearAllPoints()
+        row.text:SetPoint("LEFT", row, "TOPLEFT", textX, textY)
+        row.text:SetPoint("RIGHT", row, "TOPRIGHT", pinRight - bossW - 6, textY)
+        if row.subText ~= nil then
+            row.subText:ClearAllPoints()
+            row.subText:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -2)
+            row.subText:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        end
+    else
+        row.text:ClearAllPoints()
+        row.text:SetPoint("LEFT", row, "TOPLEFT", textX, textY)
+        row.text:SetPoint("RIGHT", row, "TOPRIGHT", pinRight, textY)
+        if row.subText ~= nil and row.subText:IsShown() then
+            row.bossCount:ClearAllPoints()
+            row.bossCount:SetJustifyH("RIGHT")
+            row.bossCount:SetPoint("TOP", row.text, "BOTTOM", 0, -2)
+            row.bossCount:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+            row.subText:ClearAllPoints()
+            row.subText:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -2)
+            row.subText:SetPoint("RIGHT", row.bossCount, "LEFT", -6, 0)
+        else
+            row.bossCount:ClearAllPoints()
+            row.bossCount:SetJustifyH("LEFT")
+            row.bossCount:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -2)
+        end
+    end
+end
+
+function AzerothCompendium:AddInstanceProgressTooltipLines(inst, clearedInfo)
+    if inst == nil then return end
+    local cleared = clearedInfo or AzerothCompendium:GetInstanceClearedInfo(inst)
+    if cleared ~= nil and cleared.cleared then
+        if cleared.kills ~= nil and cleared.kills > 0 then
+            GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_INSTANCECLEAREDKILLS"), cleared.kills), 0.25, 1, 0.25)
+        elseif cleared.achievementName ~= nil and cleared.achievementName ~= "" then
+            GameTooltip:AddLine(format("%s (%s)", format(AzerothCompendium:Trans("LID_CARDTOOLTIP_ENDBOSS"), 1, 1), cleared.achievementName), 0.25, 1, 0.25)
+        else
+            GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_ENDBOSS"), 1, 1), 0.25, 1, 0.25)
+        end
+    else
+        GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_ENDBOSS"), 0, 1), 1, 1, 1)
+    end
+
+    local _, done, total, achievement, achievementInfo = AzerothCompendium:GetInstanceCompletion(inst)
+    if achievementInfo ~= nil then
+        local achDone = achievement == true and 1 or 0
+        GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_LEGACY"), achDone, 1), achDone == 1 and 0.25 or 1, 1, achDone == 1 and 0.25 or 1)
+    end
+
+    GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_QUESTS"), done, total), done == total and 0.25 or 1, 1, done == total and 0.25 or 1)
+    local tmog = AzerothCompendium:GetInstanceTransmogProgress(inst)
+    if tmog ~= nil and tmog.total > 0 then
+        if tmog.complete then
+            GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_TRANSMOGS"), tmog.collected, tmog.total), 1, 0.82, 0)
+        else
+            GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_TRANSMOGS"), tmog.collected, tmog.total), 1, 1, 1)
+        end
+    end
+
+    local recipes = AzerothCompendium:GetInstanceRecipeProgress(inst)
+    if recipes ~= nil and recipes.total > 0 then
+        local allLearned = recipes.learned >= recipes.total
+        GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_RECIPES"), recipes.learned, recipes.total), allLearned and 0.25 or 1, 1, allLearned and 0.25 or 1)
+    end
+
+    local keyOwned, keyTotal = AzerothCompendium:GetInstanceKeyStatus(inst)
+    if keyOwned ~= nil then
+        local hasKey = keyOwned >= keyTotal
+        GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_KEY"), keyOwned, keyTotal), hasKey and 0.25 or 1, 1, hasKey and 0.25 or 1)
+    end
+
+    if inst.type == "dungeon" and AzerothCompendium:IsDailyRealsActive() then
+        local realsDone, realsTotal = AzerothCompendium:GetInstanceDailyRealProgress(inst)
+        if realsTotal > 0 then
+            local r, g, b = 1, 1, 1
+            if realsDone >= realsTotal then
+                r, g, b = 0.25, 1, 0.25
+            elseif realsDone > 0 then
+                r, g, b = 1, 0.9, 0.55
+            end
+
+            GameTooltip:AddLine(format("%d/%d %s", realsDone, realsTotal, AzerothCompendium:Trans("LID_UNDERMINEREALS")), r, g, b)
+        end
+    end
+
+    local bestTime = AzerothCompendium:GetInstanceBestRunTime(inst)
+    if bestTime ~= nil then
+        GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_BESTTIME"), AzerothCompendium:FormatRunDuration(bestTime)), 1, 0.9, 0.55)
+    end
+end
+
+function AzerothCompendium:ShowInstanceCardTooltip(row)
+    local inst = row and row.entry
+    if inst == nil or inst.levelGroup or (inst.type ~= "dungeon" and inst.type ~= "raid") then return end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:SetText(AzerothCompendium:GetInstanceName(inst))
+    AzerothCompendium:AddInstanceProgressTooltipLines(inst, row.clearedInfo)
+    GameTooltip:Show()
+end
+
+function AzerothCompendium:ApplyClearedCheckmarkStyle(texture, gold)
+    if texture == nil then return end
+    local hasAtlas = C_Texture ~= nil and type(C_Texture.GetAtlasInfo) == "function"
+    if gold then
+        if hasAtlas and C_Texture.GetAtlasInfo("common-icon-checkmark-yellow") ~= nil then
+            texture:SetAtlas("common-icon-checkmark-yellow")
+            if texture.SetDesaturated then texture:SetDesaturated(false) end
+            texture:SetVertexColor(1, 1, 1, 1)
+        else
+            texture:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+            texture:SetTexCoord(0, 1, 0, 1)
+            if texture.SetDesaturated then texture:SetDesaturated(true) end
+            texture:SetVertexColor(1, 0.82, 0, 1)
+        end
+    else
+        if hasAtlas and C_Texture.GetAtlasInfo("common-icon-checkmark") ~= nil then
+            texture:SetAtlas("common-icon-checkmark")
+            if texture.SetDesaturated then texture:SetDesaturated(false) end
+            texture:SetVertexColor(1, 1, 1, 1)
+        else
+            texture:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+            texture:SetTexCoord(0, 1, 0, 1)
+            if texture.SetDesaturated then texture:SetDesaturated(false) end
+            texture:SetVertexColor(1, 1, 1, 1)
+        end
+    end
+end
+
+function AzerothCompendium:SizeInstanceClearedIcon(row)
+    if row == nil or row.clearedIcon == nil or not row.clearedIcon:IsShown() then return end
+    local size = 16
+    local offsetY = 0
+    if UsesLoadingScreens() and (row.entry == nil or not row.entry.levelGroup) then
+        local rowH = row.GetHeight and row:GetHeight() or INSTANCE_ROW_H
+        if rowH <= 0 then rowH = INSTANCE_ROW_H end
+        size = max(22, min(44, floor(rowH * 0.30)))
+        if row.headerHasLine2 and rowH < 105 then offsetY = -4 end
+    end
+
+    row.clearedIcon:SetSize(size, size)
+    row.clearedIcon:ClearAllPoints()
+    row.clearedIcon:SetPoint("CENTER", row, "CENTER", 0, offsetY)
 end
 
 function AzerothCompendium:UpdateReputationBar(row, inst)
@@ -1772,6 +2006,8 @@ local function UpdateInstanceRow(row, inst)
         end
     end
 
+    AzerothCompendium:LayoutInstanceHeader(row)
+
     if inst.minLevel and inst.maxLevel and inst.minLevel == inst.maxLevel then
         row.info:SetText(inst.minLevel)
     elseif inst.minLevel and inst.maxLevel then
@@ -1797,14 +2033,27 @@ local function UpdateInstanceRow(row, inst)
             row.questCount:SetTextColor(1, 1, 1)
         end
 
-        local questIcon = questsCompleted and "Interface\\RaidFrame\\ReadyCheck-Ready" or QUEST_COUNT_ICON
-        row.questCount:SetText(format("|T%s:14:14|t %d/%d", questIcon, done, total))
+        row.questCount:SetText(format("|T%s:14:14|t %d/%d", QUEST_COUNT_ICON, done, total))
         row.questCount:Show()
         row.questsDone = done
         row.questsTotal = total
         row.achievementDone = achievement
         row.achievementInfo = achievementInfo
         row.questCountHover:Show()
+        local clearedInfo = not inst.levelGroup and AzerothCompendium:GetInstanceClearedInfo(inst) or nil
+        local fullyCompleted = clearedInfo ~= nil and clearedInfo.cleared == true and achievement ~= false and questsCompleted
+        row.clearedInfo = fullyCompleted and clearedInfo or nil
+        if fullyCompleted then
+            local transmogInfo = AzerothCompendium:GetInstanceTransmogProgress(inst)
+            row.transmogInfo = transmogInfo
+            AzerothCompendium:ApplyClearedCheckmarkStyle(row.clearedIcon.texture, transmogInfo ~= nil and transmogInfo.complete == true)
+            row.clearedIcon:Show()
+            AzerothCompendium:SizeInstanceClearedIcon(row)
+        else
+            row.transmogInfo = nil
+            row.clearedIcon:Hide()
+        end
+
         if achievementInfo ~= nil and UsesLoadingScreens() and not inst.levelGroup then
             if row.legacyIcon.texture.SetDesaturated then row.legacyIcon.texture:SetDesaturated(not achievement) end
             row.legacyIcon.texture:SetAlpha(achievement and 1 or 0.7)
@@ -14363,6 +14612,12 @@ AzerothCompendium:RegisterEvent(loader, "PLAYERBANKBAGSLOTS_CHANGED")
 AzerothCompendium:RegisterEvent(loader, "PLAYERREAGENTBANKSLOTS_CHANGED")
 AzerothCompendium:RegisterEvent(loader, "ACHIEVEMENT_EARNED")
 AzerothCompendium:RegisterEvent(loader, "CRITERIA_UPDATE")
+AzerothCompendium:RegisterEvent(loader, "TRANSMOG_COLLECTION_UPDATED")
+AzerothCompendium:RegisterEvent(loader, "TRANSMOG_COLLECTION_SOURCE_ADDED")
+AzerothCompendium:RegisterEvent(loader, "LEARNED_SPELL_IN_TAB")
+AzerothCompendium:RegisterEvent(loader, "TRADE_SKILL_UPDATE")
+AzerothCompendium:RegisterEvent(loader, "NEW_RECIPE_LEARNED")
+AzerothCompendium:RegisterEvent(loader, "SKILL_LINES_CHANGED")
 loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent", function(sel, event, itemID, success)
     if event == "QUEST_ACCEPTED" then
         AzerothCompendium:MarkQuestSeen(success or itemID)
@@ -14537,8 +14792,17 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         return
     end
 
-    if event == "ACHIEVEMENT_EARNED" or event == "CRITERIA_UPDATE" then
-        AzerothCompendium:InvalidateAchievementState()
+    if event == "LEARNED_SPELL_IN_TAB" or event == "TRADE_SKILL_UPDATE" or event == "NEW_RECIPE_LEARNED" or event == "SKILL_LINES_CHANGED" then
+        AzerothCompendium:InvalidateRecipeCache()
+        return
+    end
+
+    if event == "ACHIEVEMENT_EARNED" or event == "CRITERIA_UPDATE" or event == "TRANSMOG_COLLECTION_UPDATED" or event == "TRANSMOG_COLLECTION_SOURCE_ADDED" then
+        if event == "TRANSMOG_COLLECTION_UPDATED" or event == "TRANSMOG_COLLECTION_SOURCE_ADDED" then
+            AzerothCompendium:InvalidateTransmogCache()
+        else
+            AzerothCompendium:InvalidateAchievementState()
+        end
         if compendium ~= nil and not compendium:IsShown() then
             compendium.viewDirty = true
             return
@@ -14548,7 +14812,10 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         AzerothCompendium:After(0, function()
             sel.achievementRefreshPending = false
             if compendium == nil or not compendium:IsShown() then return end
-            if listKind == "dungeon" or listKind == "raid" then RefreshInstances() end
+            if listKind == "dungeon" or listKind == "raid" then
+                RefreshInstances()
+                if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
+            end
         end, "AzerothCompendium:LegacyAchievements")
         return
     end
@@ -14639,5 +14906,18 @@ AzerothCompendium:OnDailyRealsChanged(function()
         if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
         if middleKind == "bosses" and compendium.bosses:IsShown() then compendium.bosses:Refresh() end
         if middleKind == "map" and compendium.mapView ~= nil and compendium.mapView:IsShown() then MapPins.Update(compendium.mapView) end
+    end
+end)
+
+AzerothCompendium:OnInstanceClearedChanged(function()
+    if compendium == nil then return end
+    if not compendium:IsShown() then
+        compendium.viewDirty = true
+        return
+    end
+
+    if listKind == "dungeon" or listKind == "raid" then
+        RefreshInstances()
+        if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
     end
 end)

@@ -3972,6 +3972,10 @@ end
 
 function AzerothCompendium:InvalidateAchievementState()
     AzerothCompendium.achievementCriteriaState = nil
+    if AzerothCompendium.InstanceCleared ~= nil then
+        AzerothCompendium.InstanceCleared.cache = nil
+        AzerothCompendium.InstanceCleared.cacheTime = 0
+    end
 end
 
 function AzerothCompendium:GetAchievementCriteriaState()
@@ -4134,6 +4138,611 @@ function AzerothCompendium:GetInstanceCompletion(inst)
     local completed = done == total and achievement ~= false
 
     return completed, done, total, achievement, achievementInfo
+end
+
+AzerothCompendium.InstanceCleared = {
+    listeners = {},
+    cache = nil,
+    cacheTime = 0,
+    transmogCache = nil,
+    recipeKnownCache = nil,
+    syncedHistory = false,
+    ENDBOSSES = {
+        [389] = {11519},
+        [16919] = {261319},
+        [43] = {3654},
+        [36] = {639},
+        [33] = {4275},
+        [16611] = {250657},
+        [34] = {1716},
+        [16732] = {260326},
+        [48] = {4829},
+        [16544] = {246020},
+        [90] = {7800},
+        [47] = {4421},
+        [189001] = {4543},
+        [189002] = {6487},
+        [189003] = {3975},
+        [189004] = {3976, 3977},
+        [900001] = {260243},
+        [900002] = {258968},
+        [129] = {7358},
+        [70] = {2748},
+        [209] = {7267},
+        [349] = {12201},
+        [900003] = {255702},
+        [109] = {5709},
+        [230] = {9019},
+        [900004] = {247234},
+        [229001] = {9568},
+        [229002] = {10363},
+        [289] = {1853},
+        [329001] = {10813},
+        [329002] = {10440},
+        [429001] = {11501},
+        [429002] = {11496},
+        [429003] = {11492},
+        [900005] = {261809},
+        [249] = {10184},
+        [2981] = {250079},
+        [3052] = {259912},
+        [409] = {11502, 228438},
+        [469] = {11583},
+        [309] = {14834},
+        [509] = {15339},
+        [531] = {15727},
+        [533] = {15990},
+        [543] = {17537, 18434, 17536, 18432},
+        [542] = {17377, 18607},
+        [540] = {16808, 20597},
+        [557] = {18344, 20266},
+        [558] = {18373, 20306},
+        [556] = {18473, 20706},
+        [555] = {18708, 20657},
+        [547] = {17942, 19894},
+        [546] = {17882, 20184},
+        [545] = {17798, 20633},
+        [560] = {18096, 20531},
+        [269] = {17881, 20737},
+        [552] = {20912, 21599},
+        [553] = {17977, 21582},
+        [554] = {19220, 21537},
+        [585] = {24664, 24857},
+        [532] = {15690},
+        [568] = {23863},
+        [544] = {17257},
+        [565] = {19044},
+        [548] = {21212},
+        [550] = {19622},
+        [534] = {17968},
+        [564] = {22917},
+        [580] = {25315},
+    },
+    ACHIEVEMENTS = {
+        [389] = {629},
+        [36] = {628, 5083},
+        [43] = {630},
+        [33] = {631, 5093},
+        [48] = {632},
+        [34] = {633},
+        [90] = {634},
+        [47] = {635},
+        [129] = {636},
+        [189004] = {637},
+        [70] = {638},
+        [209] = {639},
+        [349] = {640},
+        [109] = {641},
+        [230] = {642},
+        [229001] = {643},
+        [229002] = {1307},
+        [429] = {644},
+        [429001] = {644},
+        [429002] = {644},
+        [429003] = {644},
+        [289] = {645},
+        [329] = {646},
+        [409] = {686},
+        [469] = {685},
+        [509] = {689},
+        [531] = {687},
+        [543] = {647, 667},
+        [542] = {648, 668},
+        [547] = {649, 669},
+        [546] = {650, 670},
+        [557] = {651, 671},
+        [558] = {666, 672},
+        [560] = {652, 673},
+        [556] = {653, 674},
+        [555] = {654, 675},
+        [269] = {655, 676},
+        [545] = {656, 677},
+        [540] = {657, 678},
+        [554] = {658, 679},
+        [553] = {659, 680},
+        [552] = {660, 681},
+        [585] = {661, 682},
+        [532] = {690},
+        [565] = {692},
+        [544] = {693},
+        [548] = {694},
+        [534] = {695},
+        [550] = {696},
+        [564] = {697},
+        [580] = {698},
+        [574] = {477, 489},
+        [576] = {478, 490},
+        [595] = {479, 500},
+        [601] = {480, 491},
+        [619] = {481, 492},
+        [600] = {482, 493},
+        [608] = {483, 494},
+        [604] = {484, 495},
+        [599] = {485, 496},
+        [602] = {486, 497},
+        [578] = {487, 498},
+        [575] = {488, 499},
+        [650] = {3778, 4296, 4297, 4298},
+        [632] = {4516, 4519},
+        [658] = {4517, 4520},
+        [668] = {4518, 4521},
+        [533] = {576, 577},
+        [616] = {622, 623},
+        [615] = {1876, 625},
+        [603] = {2894, 2895},
+        [649] = {3917, 3916},
+        [249] = {4396, 4397},
+        [631] = {4532, 4608},
+        [724] = {4817, 4815},
+        [624] = {1722, 1721, 3136, 3137, 3836, 3837, 4585, 4586},
+        [645] = {4833, 5060},
+        [643] = {4839, 5061},
+        [670] = {4840, 5062},
+        [644] = {4841, 5065},
+        [725] = {4846, 5063},
+        [657] = {4847, 5064},
+        [755] = {4848, 5066},
+        [859] = {5768},
+        [568] = {5769},
+        [938] = {6117},
+        [939] = {6118},
+        [940] = {6119},
+        [669] = {4842},
+        [671] = {4850},
+        [754] = {4851},
+        [720] = {5802},
+        [967] = {6107, 6177},
+        [757] = {5416, 6045, 6108},
+        [961] = {6457, 6456},
+        [959] = {6469, 6470},
+        [994] = {6755, 6756},
+        [960] = {6757, 6758},
+        [962] = {6759},
+        [1001] = {7413, 6760},
+        [1004] = {637, 6761},
+        [1007] = {645, 6762},
+        [1011] = {6763},
+        [1008] = {6844},
+        [1009] = {6845},
+        [996] = {6689},
+        [1098] = {8072},
+        [1136] = {8462},
+    },
+}
+
+function AzerothCompendium:OnInstanceClearedChanged(callback)
+    local ic = AzerothCompendium.InstanceCleared
+    if type(callback) == "function" then
+        tinsert(ic.listeners, callback)
+
+        return
+    end
+
+    for _, listener in ipairs(ic.listeners) do
+        pcall(listener)
+    end
+end
+
+function AzerothCompendium:InvalidateInstanceClearedCache()
+    local ic = AzerothCompendium.InstanceCleared
+    ic.cache = nil
+    ic.cacheTime = 0
+end
+
+function AzerothCompendium:IsInstanceEndBoss(instID, npcID)
+    if instID == nil or npcID == nil then return false end
+    local list = AzerothCompendium.InstanceCleared.ENDBOSSES[instID]
+    if type(list) ~= "table" then return false end
+    for _, bossNpcID in ipairs(list) do
+        if bossNpcID == npcID then return true end
+    end
+
+    return false
+end
+
+function AzerothCompendium:MarkInstanceCleared(instID, silent, timestamp)
+    if instID == nil then return false end
+    ACOTABPC = ACOTABPC or {}
+    if type(ACOTABPC.DUNGEONCLEARED) ~= "table" then ACOTABPC.DUNGEONCLEARED = {} end
+    local already = ACOTABPC.DUNGEONCLEARED[instID] ~= nil
+    if not already then
+        ACOTABPC.DUNGEONCLEARED[instID] = timestamp or (time and time()) or true
+        AzerothCompendium:InvalidateInstanceClearedCache()
+        if not silent then AzerothCompendium:OnInstanceClearedChanged() end
+
+        return true
+    end
+
+    return false
+end
+
+function AzerothCompendium:SyncClearedFromHistory()
+    local ic = AzerothCompendium.InstanceCleared
+    if ic.syncedHistory then return end
+    if type(ACOTABPC) ~= "table" then return end
+    ic.syncedHistory = true
+    local runs = {}
+    if type(ACOTABPC.DUNGEONRUN) == "table" then tinsert(runs, ACOTABPC.DUNGEONRUN) end
+    if type(ACOTABPC.DUNGEONRUNS) == "table" then
+        for _, run in ipairs(ACOTABPC.DUNGEONRUNS) do
+            if type(run) == "table" then tinsert(runs, run) end
+        end
+    end
+
+    if #runs == 0 then return end
+    local instances = AzerothCompendium.INSTANCES or {}
+    local instanceMaps = AzerothCompendium.WorldMap and AzerothCompendium.WorldMap.instanceMaps
+    for _, run in ipairs(runs) do
+        local ts = run.finished or run.left or run.start
+        local candidates = {}
+        local mapped = run.instanceID ~= nil and instanceMaps and instanceMaps[run.instanceID]
+        local wanted = nil
+        if mapped ~= nil then
+            wanted = {}
+            for _, id in ipairs(mapped) do
+                wanted[id] = true
+            end
+        end
+
+        for _, inst in ipairs(instances) do
+            if inst.id == run.instanceID or inst.parentID == run.instanceID or (wanted ~= nil and wanted[inst.id]) then tinsert(candidates, inst) end
+        end
+
+        if #candidates == 0 and type(run.name) == "string" then
+            for _, inst in ipairs(instances) do
+                if inst.name == run.name or AzerothCompendium:GetInstanceBaseName(inst) == run.name then tinsert(candidates, inst) end
+            end
+        end
+
+        if run.finished ~= nil then
+            if run.wing ~= nil then
+                AzerothCompendium:MarkInstanceCleared(run.wing, true, ts)
+            elseif #candidates == 1 then
+                AzerothCompendium:MarkInstanceCleared(candidates[1].id, true, ts)
+            elseif run.instanceID ~= nil and #candidates == 0 then
+                AzerothCompendium:MarkInstanceCleared(run.instanceID, true, ts)
+            end
+        end
+
+        if type(run.killed) == "table" then
+            for _, inst in ipairs(candidates) do
+                for _, npcID in ipairs(ic.ENDBOSSES[inst.id] or {}) do
+                    if run.killed[npcID] then
+                        AzerothCompendium:MarkInstanceCleared(inst.id, true, ts)
+                        break
+                    end
+                end
+            end
+        end
+    end
+end
+
+function AzerothCompendium:ParseStatisticCount(raw)
+    if raw == nil or (type(issecretvalue) == "function" and issecretvalue(raw)) then return 0 end
+    if type(raw) == "number" then return raw > 0 and raw or 0 end
+    if type(raw) ~= "string" then return 0 end
+    local cleaned = raw:gsub("[%s,%.]", "")
+    if cleaned == "" or cleaned:find("%D") then return 0 end
+
+    return tonumber(cleaned) or 0
+end
+
+function AzerothCompendium:GetInstanceClearedInfo(inst)
+    if inst == nil or (inst.type ~= "dungeon" and inst.type ~= "raid") then return nil end
+    AzerothCompendium:SyncClearedFromHistory()
+    local ic = AzerothCompendium.InstanceCleared
+    local now = GetTime()
+    if ic.cache == nil or now - ic.cacheTime >= 2 then
+        ic.cache = {}
+        ic.cacheTime = now
+    end
+
+    local cached = ic.cache[inst.id]
+    if cached ~= nil then return cached ~= false and cached or nil end
+    local result = nil
+    local flavor = AzerothCompendium:GetFlavor()
+    if flavor == FLAVOR_FOREVER and type(GetStatistic) == "function" then
+        local statIDs = AzerothCompendium.FOREVERBOSSKILLSTATS and AzerothCompendium.FOREVERBOSSKILLSTATS[inst.id]
+        if type(statIDs) == "table" then
+            local bestKills = 0
+            for _, statID in ipairs(statIDs) do
+                local ok, raw = pcall(GetStatistic, statID)
+                if ok then
+                    local kills = AzerothCompendium:ParseStatisticCount(raw)
+                    if kills > bestKills then bestKills = kills end
+                end
+            end
+
+            if bestKills > 0 then
+                result = {
+                    cleared = true,
+                    source = "stat",
+                    kills = bestKills
+                }
+            end
+        end
+    end
+
+    if result == nil and flavor ~= FLAVOR_FOREVER and type(GetAchievementInfo) == "function" then
+        local achIDs = ic.ACHIEVEMENTS[inst.id]
+        if type(achIDs) == "table" then
+            local hasSecret = type(issecretvalue) == "function"
+            for _, achID in ipairs(achIDs) do
+                local ok, id, name, _, completed, _, _, _, _, _, _, _, _, wasEarnedByMe = pcall(GetAchievementInfo, achID)
+                if ok and id ~= nil and (not hasSecret or (not issecretvalue(completed) and not issecretvalue(wasEarnedByMe))) then
+                    local doneByMe = (wasEarnedByMe ~= nil and wasEarnedByMe == true) or (wasEarnedByMe == nil and completed == true)
+                    if doneByMe then
+                        local safeName = (not hasSecret or not issecretvalue(name)) and type(name) == "string" and name or nil
+                        result = {
+                            cleared = true,
+                            source = "achievement",
+                            achievementID = id,
+                            achievementName = safeName
+                        }
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    if result == nil and type(ACOTABPC) == "table" and type(ACOTABPC.DUNGEONCLEARED) == "table" and ACOTABPC.DUNGEONCLEARED[inst.id] then
+        result = {
+            cleared = true,
+            source = "saved",
+            timestamp = tonumber(ACOTABPC.DUNGEONCLEARED[inst.id])
+        }
+    end
+
+    ic.cache[inst.id] = result or false
+
+    return result
+end
+
+function AzerothCompendium:InvalidateTransmogCache()
+    if AzerothCompendium.InstanceCleared ~= nil then AzerothCompendium.InstanceCleared.transmogCache = nil end
+end
+
+function AzerothCompendium:HasTransmogCollectionAPI()
+    return C_TransmogCollection ~= nil and type(C_TransmogCollection.GetItemInfo) == "function"
+end
+
+function AzerothCompendium:IsAppearanceCollected(itemID, appearanceID, sourceID)
+    if C_TransmogCollection == nil then return false end
+    local hasSecret = type(issecretvalue) == "function"
+    if type(C_TransmogCollection.PlayerHasTransmog) == "function" then
+        local ok, has = pcall(C_TransmogCollection.PlayerHasTransmog, itemID)
+        if ok and (not hasSecret or not issecretvalue(has)) and has == true then return true end
+    end
+
+    if sourceID ~= nil and type(C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance) == "function" then
+        local ok, has = pcall(C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance, sourceID)
+        if ok and (not hasSecret or not issecretvalue(has)) and has == true then return true end
+    end
+
+    if appearanceID ~= nil and type(C_TransmogCollection.GetAllAppearanceSources) == "function" and type(C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance) == "function" then
+        local ok, sources = pcall(C_TransmogCollection.GetAllAppearanceSources, appearanceID)
+        if ok and type(sources) == "table" then
+            for _, altSourceID in ipairs(sources) do
+                local okHas, has = pcall(C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance, altSourceID)
+                if okHas and (not hasSecret or not issecretvalue(has)) and has == true then return true end
+            end
+        end
+    elseif appearanceID ~= nil and type(C_TransmogCollection.GetAppearanceSources) == "function" then
+        local ok, sources = pcall(C_TransmogCollection.GetAppearanceSources, appearanceID)
+        if ok and type(sources) == "table" then
+            for _, src in ipairs(sources) do
+                if type(src) == "table" and (not hasSecret or not issecretvalue(src.isCollected)) and src.isCollected == true then return true end
+            end
+        end
+    end
+
+    return false
+end
+
+function AzerothCompendium:GetInstanceTransmogProgress(inst)
+    if inst == nil or (inst.type ~= "dungeon" and inst.type ~= "raid") then return nil end
+    if not AzerothCompendium:HasTransmogCollectionAPI() then return nil end
+    local ic = AzerothCompendium.InstanceCleared
+    if ic.transmogCache == nil then ic.transmogCache = {} end
+    local cached = ic.transmogCache[inst.id]
+    if cached ~= nil then return cached ~= false and cached or nil end
+    local hasSecret = type(issecretvalue) == "function"
+    local seenItems = {}
+    local seenAppearances = {}
+    local total = 0
+    local collected = 0
+    local function CheckItem(entry)
+        local itemID = entry[1]
+        local chance = tonumber(entry[2])
+        if itemID == nil or seenItems[itemID] then return end
+        if chance ~= nil and chance > 0 and chance < AzerothCompendium.LOW_CHANCE_LIMIT then return end
+        seenItems[itemID] = true
+        local itemSide = AzerothCompendium.ITEMSIDES and AzerothCompendium.ITEMSIDES[itemID]
+        if itemSide ~= nil and not AzerothCompendium:IsQuestSideVisible(itemSide) then return end
+        local ok, appearanceID, sourceID = pcall(C_TransmogCollection.GetItemInfo, itemID)
+        if not ok or appearanceID == nil or appearanceID == 0 or (hasSecret and issecretvalue(appearanceID)) or seenAppearances[appearanceID] then return end
+        seenAppearances[appearanceID] = true
+        total = total + 1
+        if AzerothCompendium:IsAppearanceCollected(itemID, appearanceID, sourceID) then collected = collected + 1 end
+    end
+
+    for _, boss in ipairs(inst.bosses or {}) do
+        if not boss.trash and not boss.all and not boss.recipes and AzerothCompendium:IsBossForPlayer(boss) then
+            for _, entry in ipairs(AzerothCompendium:GetBossLoot(boss) or {}) do
+                CheckItem(entry)
+            end
+        end
+    end
+
+    if total == 0 then
+        ic.transmogCache[inst.id] = false
+
+        return nil
+    end
+
+    local result = {
+        collected = collected,
+        total = total,
+        complete = collected >= total
+    }
+    ic.transmogCache[inst.id] = result
+
+    return result
+end
+
+function AzerothCompendium:InvalidateRecipeCache()
+    if AzerothCompendium.InstanceCleared ~= nil then AzerothCompendium.InstanceCleared.recipeKnownCache = nil end
+end
+
+function AzerothCompendium:IsRecipeItemLearned(itemID)
+    if itemID == nil then return false end
+    local ic = AzerothCompendium.InstanceCleared
+    if ic.recipeKnownCache == nil then ic.recipeKnownCache = {} end
+    local cached = ic.recipeKnownCache[itemID]
+    if cached ~= nil then return cached end
+    local knownText = type(ITEM_SPELL_KNOWN) == "string" and ITEM_SPELL_KNOWN or nil
+    if knownText == nil or knownText == "" then return false end
+    local texts = AzerothCompendium:ReadItemTooltipLines(itemID)
+    if #texts == 0 or texts[1] == RETRIEVING_ITEM_INFO or texts[1] == RETRIEVING_DATA then return false end
+    local hasSecret = type(issecretvalue) == "function"
+    local learned = false
+    for _, text in ipairs(texts) do
+        if type(text) == "string" and (not hasSecret or not issecretvalue(text)) and (text == knownText or text:find(knownText, 1, true) ~= nil) then
+            learned = true
+            break
+        end
+    end
+
+    if #texts >= 2 or learned then ic.recipeKnownCache[itemID] = learned end
+
+    return learned
+end
+
+function AzerothCompendium:GetInstanceRecipeProgress(inst)
+    if inst == nil or (inst.type ~= "dungeon" and inst.type ~= "raid") then return nil end
+    local seen = {}
+    local learned = 0
+    local total = 0
+    local function CheckRecipe(entry)
+        local itemID = entry[1]
+        if itemID == nil or seen[itemID] then return end
+        local classID = entry.itemClass or select(6, AzerothCompendium:GetItemInfoInstant(itemID))
+        if classID ~= 9 then return end
+        seen[itemID] = true
+        local itemSide = AzerothCompendium.ITEMSIDES and AzerothCompendium.ITEMSIDES[itemID]
+        if itemSide ~= nil and not AzerothCompendium:IsQuestSideVisible(itemSide) then return end
+        total = total + 1
+        if AzerothCompendium:IsRecipeItemLearned(itemID) then learned = learned + 1 end
+    end
+
+    for _, boss in ipairs(inst.bosses or {}) do
+        if AzerothCompendium:IsBossForPlayer(boss) then
+            for _, entry in ipairs(AzerothCompendium:GetBossLoot(boss) or {}) do
+                CheckRecipe(entry)
+            end
+        end
+    end
+
+    if total == 0 then return nil end
+
+    return {
+        learned = learned,
+        total = total
+    }
+end
+
+function AzerothCompendium:GetInstanceKeyStatus(inst)
+    local attunement = AzerothCompendium:GetAttunement(inst)
+    if attunement == nil or attunement.key == nil or attunement.opens ~= nil then return nil end
+    local owned = AzerothCompendium:HasAttunementKey(attunement.key)
+    if not owned then
+        for _, questID in ipairs(attunement.done or {}) do
+            if AzerothCompendium:IsQuestCompleted(questID) then
+                owned = true
+                break
+            end
+        end
+    end
+
+    return owned and 1 or 0, 1, attunement.key
+end
+
+function AzerothCompendium:GetInstanceBossCount(inst)
+    if inst == nil or (inst.type ~= "dungeon" and inst.type ~= "raid") then return 0 end
+    local count = 0
+    for _, boss in ipairs(inst.bosses or {}) do
+        if not boss.trash and not boss.all and not boss.recipes and AzerothCompendium:IsBossForPlayer(boss) then count = count + 1 end
+    end
+
+    return count
+end
+
+function AzerothCompendium:FormatRunDuration(seconds)
+    seconds = max(0, floor(tonumber(seconds) or 0))
+    local hours = floor(seconds / 3600)
+    local minutes = floor(seconds % 3600 / 60)
+    if hours > 0 then return format("%d:%02d:%02d", hours, minutes, seconds % 60) end
+
+    return format("%d:%02d", minutes, seconds % 60)
+end
+
+function AzerothCompendium:GetInstanceBestRunTime(inst)
+    if inst == nil or inst.id == nil or type(ACOTABPC) ~= "table" or type(ACOTABPC.DUNGEONBESTS) ~= "table" then return nil end
+    local bests = ACOTABPC.DUNGEONBESTS
+    local ids = {tostring(inst.id)}
+    local instanceMaps = AzerothCompendium.WorldMap and AzerothCompendium.WorldMap.instanceMaps
+    if type(instanceMaps) == "table" then
+        for mapID, mapped in pairs(instanceMaps) do
+            if type(mapped) == "table" and #mapped == 1 and mapped[1] == inst.id and tostring(mapID) ~= ids[1] then
+                tinsert(ids, tostring(mapID))
+            end
+        end
+    end
+
+    local bestTime = nil
+    local function Consider(entry)
+        if type(entry) ~= "table" then return end
+        local t = tonumber(entry.time)
+        if t ~= nil and t > 0 and (bestTime == nil or t < bestTime) then bestTime = t end
+    end
+
+    for _, idStr in ipairs(ids) do
+        Consider(bests["ranked:" .. idStr])
+        Consider(bests[idStr])
+    end
+
+    if bestTime == nil then
+        for _, idStr in ipairs(ids) do
+            local rankedPrefix = "ranked:" .. idStr .. ":"
+            local plainPrefix = idStr .. ":"
+            for key, entry in pairs(bests) do
+                if type(key) == "string" and (key:sub(1, #rankedPrefix) == rankedPrefix or key:sub(1, #plainPrefix) == plainPrefix) then Consider(entry) end
+            end
+        end
+    end
+
+    return bestTime
 end
 
 function AzerothCompendium:GetInstanceEntranceZoneName(inst)
@@ -5011,7 +5620,7 @@ function AzerothCompendium:ReadItemTooltipLines(itemID)
         if ok and type(data) == "table" and type(data.lines) == "table" then
             for _, line in ipairs(data.lines) do
                 if TooltipUtil and TooltipUtil.SurfaceArgs and line.leftText == nil then pcall(TooltipUtil.SurfaceArgs, line) end
-                if type(line.leftText) == "string" then tinsert(texts, line.leftText) end
+                if type(line.leftText) == "string" and (type(issecretvalue) ~= "function" or not issecretvalue(line.leftText)) then tinsert(texts, line.leftText) end
             end
             if #texts > 0 then return texts end
         end
