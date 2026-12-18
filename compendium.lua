@@ -1851,11 +1851,7 @@ function AzerothCompendium:AddInstanceProgressTooltipLines(inst, clearedInfo)
     GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_QUESTS"), done, total), done == total and 0.25 or 1, 1, done == total and 0.25 or 1)
     local tmog = AzerothCompendium:GetInstanceTransmogProgress(inst)
     if tmog ~= nil and tmog.total > 0 then
-        if tmog.complete then
-            GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_TRANSMOGS"), tmog.collected, tmog.total), 1, 0.82, 0)
-        else
-            GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_TRANSMOGS"), tmog.collected, tmog.total), 1, 1, 1)
-        end
+        GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_CARDTOOLTIP_TRANSMOGS"), tmog.collected, tmog.total), tmog.complete and 0.25 or 1, 1, tmog.complete and 0.25 or 1)
     end
 
     local recipes = AzerothCompendium:GetInstanceRecipeProgress(inst)
@@ -2044,9 +2040,9 @@ local function UpdateInstanceRow(row, inst)
         local fullyCompleted = clearedInfo ~= nil and clearedInfo.cleared == true and achievement ~= false and questsCompleted
         row.clearedInfo = fullyCompleted and clearedInfo or nil
         if fullyCompleted then
-            local transmogInfo = AzerothCompendium:GetInstanceTransmogProgress(inst)
+            local isGold, transmogInfo = AzerothCompendium:IsInstanceGoldComplete(inst)
             row.transmogInfo = transmogInfo
-            AzerothCompendium:ApplyClearedCheckmarkStyle(row.clearedIcon.texture, transmogInfo ~= nil and transmogInfo.complete == true)
+            AzerothCompendium:ApplyClearedCheckmarkStyle(row.clearedIcon.texture, isGold == true)
             row.clearedIcon:Show()
             AzerothCompendium:SizeInstanceClearedIcon(row)
         else
@@ -14617,7 +14613,6 @@ AzerothCompendium:RegisterEvent(loader, "TRANSMOG_COLLECTION_SOURCE_ADDED")
 AzerothCompendium:RegisterEvent(loader, "LEARNED_SPELL_IN_TAB")
 AzerothCompendium:RegisterEvent(loader, "TRADE_SKILL_UPDATE")
 AzerothCompendium:RegisterEvent(loader, "NEW_RECIPE_LEARNED")
-AzerothCompendium:RegisterEvent(loader, "SKILL_LINES_CHANGED")
 loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent", function(sel, event, itemID, success)
     if event == "QUEST_ACCEPTED" then
         AzerothCompendium:MarkQuestSeen(success or itemID)
@@ -14725,6 +14720,7 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
 
     if event == "SKILL_LINES_CHANGED" then
         AzerothCompendium.professionCache = nil
+        AzerothCompendium:InvalidateRecipeCache()
         AzerothCompendium:InvalidateInstanceQuests()
         if compendium ~= nil and not compendium:IsShown() then
             compendium.viewDirty = true
@@ -14792,14 +14788,11 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         return
     end
 
-    if event == "LEARNED_SPELL_IN_TAB" or event == "TRADE_SKILL_UPDATE" or event == "NEW_RECIPE_LEARNED" or event == "SKILL_LINES_CHANGED" then
-        AzerothCompendium:InvalidateRecipeCache()
-        return
-    end
-
-    if event == "ACHIEVEMENT_EARNED" or event == "CRITERIA_UPDATE" or event == "TRANSMOG_COLLECTION_UPDATED" or event == "TRANSMOG_COLLECTION_SOURCE_ADDED" then
+    if event == "ACHIEVEMENT_EARNED" or event == "CRITERIA_UPDATE" or event == "TRANSMOG_COLLECTION_UPDATED" or event == "TRANSMOG_COLLECTION_SOURCE_ADDED" or event == "LEARNED_SPELL_IN_TAB" or event == "TRADE_SKILL_UPDATE" or event == "NEW_RECIPE_LEARNED" then
         if event == "TRANSMOG_COLLECTION_UPDATED" or event == "TRANSMOG_COLLECTION_SOURCE_ADDED" then
             AzerothCompendium:InvalidateTransmogCache()
+        elseif event == "LEARNED_SPELL_IN_TAB" or event == "TRADE_SKILL_UPDATE" or event == "NEW_RECIPE_LEARNED" then
+            AzerothCompendium:InvalidateRecipeCache()
         else
             AzerothCompendium:InvalidateAchievementState()
         end

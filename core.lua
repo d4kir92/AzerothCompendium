@@ -4647,8 +4647,18 @@ function AzerothCompendium:GetInstanceRecipeProgress(inst)
     local function CheckRecipe(entry)
         local itemID = entry[1]
         if itemID == nil or seen[itemID] then return end
-        local classID = entry.itemClass or select(6, AzerothCompendium:GetItemInfoInstant(itemID))
+        local chance = tonumber(entry[2])
+        for _, mob in ipairs(entry.mobs or {}) do
+            local mobChance = tonumber(mob.chance)
+            if mobChance ~= nil and (chance == nil or mobChance > chance) then chance = mobChance end
+        end
+
+        if chance ~= nil and chance > 0 and chance < AzerothCompendium.LOW_CHANCE_LIMIT then return end
+        local _, _, _, _, _, infoClassID, subClassID = AzerothCompendium:GetItemInfoInstant(itemID)
+        local classID = entry.itemClass or infoClassID
         if classID ~= 9 then return end
+        if subClassID == nil or AzerothCompendium.RecipeSkillLines[subClassID] == nil then return end
+        if not AzerothCompendium:IsRecipeForMyProfessions(subClassID) then return end
         seen[itemID] = true
         local itemSide = AzerothCompendium.ITEMSIDES and AzerothCompendium.ITEMSIDES[itemID]
         if itemSide ~= nil and not AzerothCompendium:IsQuestSideVisible(itemSide) then return end
@@ -4670,6 +4680,23 @@ function AzerothCompendium:GetInstanceRecipeProgress(inst)
         learned = learned,
         total = total
     }
+end
+
+function AzerothCompendium:IsInstanceGoldComplete(inst)
+    local tmog = AzerothCompendium:GetInstanceTransmogProgress(inst)
+    local recipes = AzerothCompendium:GetInstanceRecipeProgress(inst)
+    local hasAny = false
+    if tmog ~= nil and tmog.total > 0 then
+        hasAny = true
+        if not tmog.complete then return false, tmog, recipes end
+    end
+
+    if recipes ~= nil and recipes.total > 0 then
+        hasAny = true
+        if recipes.learned < recipes.total then return false, tmog, recipes end
+    end
+
+    return hasAny, tmog, recipes
 end
 
 function AzerothCompendium:GetInstanceKeyStatus(inst)
