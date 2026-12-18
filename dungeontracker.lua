@@ -185,12 +185,20 @@ function Tracker:GetRunRoute(run)
     return fallback or cfg.list[1], cfg
 end
 
-function Tracker:GetRouteLabel(run, lang)
+function Tracker:GetRouteLabel(run, lang, alwaysShow)
+    if type(run) ~= "table" then return nil end
     local route, cfg = self:GetRunRoute(run)
-    if route == nil or cfg == nil or type(cfg.list) ~= "table" or #cfg.list <= 1 then return nil end
-    if route.label ~= nil then return AzerothCompendium:Trans(route.label, lang) end
+    if not alwaysShow and (route == nil or cfg == nil or type(cfg.list) ~= "table" or #cfg.list <= 1) then return nil end
+    if run.route ~= nil and (route == nil or route.key ~= run.route) then
+        return run.routeName or run.route
+    end
+    if route ~= nil then
+        if route.label ~= nil then return AzerothCompendium:Trans(route.label, lang) end
 
-    return route.name or route.key
+        return route.name or route.key
+    end
+
+    return run.routeName or AzerothCompendium:Trans("LID_DT_ROUTE_FULL", lang)
 end
 
 function Tracker:BossMatchesRoute(boss, allowed)
@@ -209,17 +217,18 @@ function Tracker:SetRunRoute(routeKey)
     if run == nil or run.ended or (run.finished and run.mode ~= "unranked") then return end
     local cfg = self:GetInstanceRoutes(run)
     if cfg == nil or type(cfg.list) ~= "table" then return end
-    local valid = false
+    local chosen = nil
     for _, entry in ipairs(cfg.list) do
         if entry.key == routeKey then
-            valid = true
+            chosen = entry
             break
         end
     end
 
-    if not valid then return end
+    if chosen == nil then return end
     if (run.route or cfg.default) == routeKey then return end
     run.route = routeKey
+    run.routeName = chosen.label == nil and chosen.name or nil
     if AzerothCompendium.InstanceRoute ~= nil and AzerothCompendium.InstanceRoute.SetSelectedKey ~= nil then
         AzerothCompendium.InstanceRoute:SetSelectedKey(run.instanceID, routeKey)
     end
@@ -389,7 +398,7 @@ function Tracker:GetRunCandidates(run)
     return list
 end
 
-function Tracker:GetRunTitle(run, includeRoute)
+function Tracker:GetRunTitle(run, includeRoute, alwaysRoute)
     local candidates = self:GetRunCandidates(run)
     local inst = candidates[1]
     if run.wing then
@@ -400,7 +409,7 @@ function Tracker:GetRunTitle(run, includeRoute)
 
     local title = (inst and (run.wing or #candidates == 1)) and AzerothCompendium:GetInstanceName(inst) or (run.name or "")
     if includeRoute then
-        local routeLabel = self:GetRouteLabel(run)
+        local routeLabel = self:GetRouteLabel(run, nil, alwaysRoute)
         if routeLabel ~= nil and routeLabel ~= "" then title = format("%s (%s)", title, routeLabel) end
     end
 
@@ -422,6 +431,13 @@ function Tracker:ArchiveRun(run)
         if entry == run then return end
     end
 
+    local activeRoute = self:GetRunRoute(run)
+    if activeRoute ~= nil then
+        run.route = run.route or activeRoute.key
+        if activeRoute.label == nil and activeRoute.name ~= nil and activeRoute.name ~= "" then
+            run.routeName = activeRoute.name
+        end
+    end
     run.active = nil
     run.closed = nil
     run.reset = nil
@@ -429,6 +445,30 @@ function Tracker:ArchiveRun(run)
     tinsert(history, 1, run)
     for index = #history, self.config.historyMax + 1, -1 do
         tremove(history, index)
+    end
+end
+
+function Tracker:DeleteRun(run)
+    if type(run) ~= "table" then return end
+    local history = self:GetHistory()
+    for index = #history, 1, -1 do
+        if history[index] == run then
+            tremove(history, index)
+            break
+        end
+    end
+
+    if ACOTABPC ~= nil and ACOTABPC.DUNGEONRUN == run then
+        ACOTABPC.DUNGEONRUN = nil
+        self.away = nil
+    end
+    if self.viewRun == run then self.viewRun = nil end
+    if self.lastViewed == run then self.lastViewed = nil end
+    if self.pendingDeleteRun == run then self.pendingDeleteRun = nil end
+    if self.frame ~= nil and self.frame:IsShown() then
+        self:Refresh()
+    else
+        self:UpdateVisibility()
     end
 end
 
@@ -684,6 +724,70 @@ function Tracker:ShowUnrankedPrompt()
     frame:Show()
     frame:Raise()
     self:RefreshUnrankedPrompt()
+end
+
+function Tracker:CreateDeletePrompt()
+    if self.deletePrompt ~= nil then return self.deletePrompt end
+    local frame = AzerothCompendium:CreateCompendiumDialog("AzerothCompendiumDungeonDeletePrompt", AzerothCompendium:Trans("LID_DT_DELETERUN"))
+    if ButtonFrameTemplate_HidePortrait then pcall(ButtonFrameTemplate_HidePortrait, frame) end
+    if type(frame.Inset) == "table" then frame.Inset:Hide() end
+    frame:SetFrameStrata("DIALOG")
+    frame:SetSize(360, 118)
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    frame.titleText = self:GetTitleRegion(frame)
+    frame.message = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.message:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
+    frame.message:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -34)
+    frame.message:SetJustifyH("CENTER")
+    frame.message:SetWordWrap(true)
+    frame.confirm = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.confirm:SetSize(110, 24)
+    frame.confirm:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -6, 14)
+    frame.confirm:SetScript("OnClick", function()
+        local target = Tracker.pendingDeleteRun
+        Tracker.pendingDeleteRun = nil
+        frame:Hide()
+        if target ~= nil then Tracker:DeleteRun(target) end
+    end)
+    frame.cancel = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    frame.cancel:SetSize(110, 24)
+    frame.cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 6, 14)
+    frame.cancel:SetScript("OnClick", function()
+        Tracker.pendingDeleteRun = nil
+        frame:Hide()
+    end)
+    frame:SetScript("OnHide", function() Tracker.pendingDeleteRun = nil end)
+    frame:Hide()
+    self.deletePrompt = frame
+    AzerothCompendium:OnLanguage(function() Tracker:RefreshDeletePrompt() end)
+
+    return frame
+end
+
+function Tracker:RefreshDeletePrompt()
+    local frame = self.deletePrompt
+    local run = self.pendingDeleteRun
+    if frame == nil or not frame:IsShown() or run == nil then return end
+    if frame.titleText then frame.titleText:SetText(AzerothCompendium:Trans("LID_DT_DELETERUN")) end
+    local dateText = run == self:GetRun() and AzerothCompendium:Trans("LID_DT_CURRENT") or date("%d.%m.%y %H:%M", run.start or 0)
+    local summary = format("%s - %s", self:GetRunTitle(run, true, true), dateText)
+    frame.message:SetText(AzerothCompendium:Trans("LID_DT_CONFIRMDELETE", nil, summary))
+    frame.confirm:SetText(DELETE or YES or "Delete")
+    frame.cancel:SetText(CANCEL or NO or "Cancel")
+    local textHeight = frame.message.GetStringHeight and frame.message:GetStringHeight() or 14
+    frame:SetHeight(max(112, ceil(textHeight) + 86))
+end
+
+function Tracker:RequestDeleteRun(run)
+    if type(run) ~= "table" then return end
+    local frame = self:CreateDeletePrompt()
+    self.pendingDeleteRun = run
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    frame:Show()
+    frame:Raise()
+    self:RefreshDeletePrompt()
 end
 
 function Tracker:RequestControl(action)
@@ -2675,8 +2779,24 @@ function Tracker:CreateRunRow(parent)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(16, 16)
     row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -3)
+    row.delete = CreateFrame("Button", nil, row)
+    row.delete:SetSize(16, 16)
+    row.delete:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -3)
+    row.delete:SetHitRectInsets(-3, -3, -3, -3)
+    row.delete:SetNormalTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+    row.delete:SetPushedTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Down")
+    row.delete:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight", "ADD")
+    row.delete:SetScript("OnClick", function()
+        if row.run ~= nil then Tracker:RequestDeleteRun(row.run) end
+    end)
+    row.delete:SetScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:Trans("LID_DT_DELETERUN"))
+        GameTooltip:Show()
+    end)
+    row.delete:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
     row.date = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    row.date:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -5)
+    row.date:SetPoint("RIGHT", row.delete, "LEFT", -6, 0)
     row.date:SetJustifyH("RIGHT")
     row.date:SetWordWrap(false)
     row.title = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -2695,7 +2815,7 @@ function Tracker:CreateRunRow(parent)
         local current = run == Tracker:GetRun()
         local bosses = Tracker:GetBosses(run)
         self.icon:SetTexture((run.finished or run.ended) and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting")
-        self.title:SetText(Tracker:GetRunTitle(run, true))
+        self.title:SetText(Tracker:GetRunTitle(run, true, true))
         self.date:SetText(current and AzerothCompendium:Trans("LID_DT_CURRENT") or date("%d.%m.%y %H:%M", run.start or 0))
         local secondText = Tracker:ShowsXP() and format("%s %s   ", Tracker:FormatNumber(run.xp or 0), XP or "XP") or format("%s %s   ", Tracker:FormatNumber(run.rep or 0), AzerothCompendium:Trans("LID_REPUTATION"))
         self.info:SetText(format("%s   %s   %s %d/%d   %s%s", Tracker:GetModeLabel(run), Tracker:FormatTime(Tracker:GetElapsed(run)), AzerothCompendium:Trans("LID_BOSSES"), Tracker:CountKilled(run, bosses), #bosses, secondText, Tracker:FormatMoney(Tracker:GetTotalGold(run))))
@@ -3009,7 +3129,7 @@ function Tracker:Refresh()
 
     local run = self:GetShownRun()
     if run == nil then return end
-    local title = self:GetRunTitle(run)
+    local title = self:GetRunTitle(run, self.viewRun ~= nil, true)
     if self.viewRun then title = format("%s - %s", title, date("%d.%m.%y", run.start or 0)) end
     if frame.titleText then frame.titleText:SetText(title) end
     self:SyncChromeLevels(frame)
