@@ -1955,12 +1955,7 @@ local function UpdateBossPortrait(row, boss)
     end
 
     local bossLevel = not (boss.all or boss.trash) and AzerothCompendium:GetBossLevel(boss) or nil
-    local labelText = nil
-    if bossLevel ~= nil and bossLevel >= LEVEL_SKULL_MIN then
-        labelText = AzerothCompendium:Trans("LID_LEVELFILTER") .. " ??"
-    elseif bossLevel ~= nil then
-        labelText = AzerothCompendium:Trans("LID_LEVEL", nil, bossLevel)
-    end
+    local labelText = AzerothCompendium:FormatBossLevel(bossLevel)
 
     local textY = -offsetY
     row.levelLabel:ClearAllPoints()
@@ -4605,8 +4600,8 @@ function MapPins.OnEnter(pin)
     elseif pin.kind == "boss" then
         pin.ring:SetVertexColor(1, 1, 1, 1)
         GameTooltip:SetText(AzerothCompendium:GetBossName(pin.boss))
-        local pinLevel = AzerothCompendium:GetBossLevel(pin.boss)
-        if pinLevel ~= nil then GameTooltip:AddLine(AzerothCompendium:Trans("LID_LEVEL", nil, pinLevel), 1, 1, 1) end
+        local pinLevel = AzerothCompendium:FormatBossLevel(AzerothCompendium:GetBossLevel(pin.boss))
+        if pinLevel ~= nil then GameTooltip:AddLine(pinLevel, 1, 1, 1) end
         AzerothCompendium:AddBossDailyRealTooltipLine(GameTooltip, AzerothCompendium:GetBossDailyRealStatus(pin.boss, selectedInstance))
         GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPPINBOSSHINT"), 0.6, 0.6, 0.6)
     elseif pin.kind == "item" then
@@ -5662,9 +5657,10 @@ local function CreateLootRow(scroller)
                     local tooltip = GameTooltip
                     tooltip:SetOwner(sel, "ANCHOR_RIGHT")
                     tooltip:SetText(AzerothCompendium:GetBossName(sel.source))
-                    if sel.source.level ~= nil then
+                    local levelText = AzerothCompendium:FormatBossLevel(sel.source.level)
+                    if levelText ~= nil then
                         local r, g, b = AzerothCompendium:GetLevelDifficultyColor(sel.source.level)
-                        tooltip:AddLine(AzerothCompendium:Trans("LID_LEVEL", nil, sel.source.level), r, g, b)
+                        tooltip:AddLine(levelText, r, g, b)
                     end
                     if sel.source.inst ~= nil and sel.source.inst ~= selectedInstance then tooltip:AddLine(AzerothCompendium:GetInstanceName(sel.source.inst), 0.9, 0.9, 0.9) end
                     if sel.source.chance ~= nil then tooltip:AddLine(format("%.2f%%", sel.source.chance), 1, 0.82, 0) end

@@ -758,6 +758,12 @@ function AzerothCompendium:GetBossLevel(boss)
     return AzerothCompendium:IsHeroicSelected() and boss.heroicLevel or boss.normalLevel
 end
 
+function AzerothCompendium:FormatBossLevel(level)
+    if type(level) ~= "number" then return nil end
+    if level >= 999 or level <= 0 then return AzerothCompendium:Trans("LID_LEVELFILTER") .. " ??" end
+    return AzerothCompendium:Trans("LID_LEVEL", nil, level)
+end
+
 function AzerothCompendium:SelectDifficultyForItem(boss, itemID)
     if boss == nil or boss.normalLoot == nil or AzerothCompendium:GetFlavor() ~= "tbc" then return end
     for _, entry in ipairs(AzerothCompendium:GetBossLoot(boss)) do

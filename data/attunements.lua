@@ -75,7 +75,7 @@ AzerothCompendium.ATTUNEMENTS = {
 		["factionID"] = 2819,
 		["standing"] = 6,
 		["repItem"] = 277153,
-		["unlocksBosses"] = {259911, 259905, 259912},
+		["unlocksBosses"] = {259911, 259905, 259912, 259913},
 		["hintKey"] = "LID_BARROWBROOCHHINT",
 		["steps"] = {
 			{

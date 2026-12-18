@@ -2587,8 +2587,8 @@ function Tracker:ShowBossTooltip(icon)
     end
 
     GameTooltip:AddLine(AzerothCompendium:GetBossName(entry.boss), 1, 0.82, 0)
-    local level = AzerothCompendium:GetBossLevel(entry.boss)
-    if level then GameTooltip:AddLine(format("%s %d", LEVEL or "Level", level), 1, 1, 1) end
+    local levelText = AzerothCompendium:FormatBossLevel(AzerothCompendium:GetBossLevel(entry.boss))
+    if levelText ~= nil then GameTooltip:AddLine(levelText, 1, 1, 1) end
     if icon.killed then GameTooltip:AddLine(DEAD or "Dead", 1, 0.25, 0.25) end
     GameTooltip:Show()
 end
