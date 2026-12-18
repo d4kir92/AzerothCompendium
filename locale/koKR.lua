@@ -325,6 +325,7 @@ AzerothCompendium:AddTrans("koKR", "LID_ONLYRELEVANT", "내 레벨에 맞는 던
 AzerothCompendium:AddTrans("koKR", "LID_ONLYRELEVANTHINT", "표시된 레벨 범위에 캐릭터의 현재 레벨이 포함되는 던전만 표시합니다. 레벨이 오르면 갱신됩니다. 이 캐릭터에 저장됩니다.")
 AzerothCompendium:AddTrans("koKR", "LID_OPENCOMPENDIUM", "도감 열기")
 AzerothCompendium:AddTrans("koKR", "LID_OPENSETTINGS", "설정 열기")
+AzerothCompendium:AddTrans("koKR", "LID_OPTIONAL", "선택")
 AzerothCompendium:AddTrans("koKR", "LID_OTHER", "기타")
 AzerothCompendium:AddTrans("koKR", "LID_OVERVIEW", "개요")
 AzerothCompendium:AddTrans("koKR", "LID_PARIAHGELK", "겔크 (보라색 입구 밖)")

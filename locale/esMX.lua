@@ -325,6 +325,7 @@ AzerothCompendium:AddTrans("esMX", "LID_ONLYRELEVANT", "Adecuados para mi nivel"
 AzerothCompendium:AddTrans("esMX", "LID_ONLYRELEVANTHINT", "Muestra solo calabozos cuyo intervalo de niveles incluye el nivel actual de tu personaje. Se actualiza al subir de nivel. Se guarda para este personaje.")
 AzerothCompendium:AddTrans("esMX", "LID_OPENCOMPENDIUM", "Abrir el compendio")
 AzerothCompendium:AddTrans("esMX", "LID_OPENSETTINGS", "Abrir opciones")
+AzerothCompendium:AddTrans("esMX", "LID_OPTIONAL", "Opcional")
 AzerothCompendium:AddTrans("esMX", "LID_OTHER", "Otros")
 AzerothCompendium:AddTrans("esMX", "LID_OVERVIEW", "Vista general")
 AzerothCompendium:AddTrans("esMX", "LID_PARIAHGELK", "Gelk (fuera del portal morado)")

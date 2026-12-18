@@ -325,6 +325,7 @@ AzerothCompendium:AddTrans("esES", "LID_ONLYRELEVANT", "Adecuadas para mi nivel"
 AzerothCompendium:AddTrans("esES", "LID_ONLYRELEVANTHINT", "Muestra solo mazmorras cuyo intervalo de niveles incluye el nivel actual de tu personaje. Se actualiza al subir de nivel. Se guarda para este personaje.")
 AzerothCompendium:AddTrans("esES", "LID_OPENCOMPENDIUM", "Abrir el compendio")
 AzerothCompendium:AddTrans("esES", "LID_OPENSETTINGS", "Abrir opciones")
+AzerothCompendium:AddTrans("esES", "LID_OPTIONAL", "Opcional")
 AzerothCompendium:AddTrans("esES", "LID_OTHER", "Otros")
 AzerothCompendium:AddTrans("esES", "LID_OVERVIEW", "Vista general")
 AzerothCompendium:AddTrans("esES", "LID_PARIAHGELK", "Gelk (fuera del portal morado)")

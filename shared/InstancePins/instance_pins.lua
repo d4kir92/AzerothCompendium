@@ -1823,6 +1823,7 @@ function InstanceRoute:ClonePoint(pt)
     local copy = {pt[1], Round3(pt[2]), Round3(pt[3])}
     if pt.kind ~= nil then copy.kind = pt.kind end
     if pt.boss ~= nil then copy.boss = pt.boss end
+    if type(pt.optional) == "boolean" then copy.optional = pt.optional end
     if pt.id ~= nil then copy.id = pt.id end
     if pt.label ~= nil then copy.label = pt.label end
     if pt.side == 1 or pt.side == 2 then copy.side = pt.side end
@@ -1961,6 +1962,19 @@ function InstanceRoute:GetActiveRoute(instanceID, preferredKey)
     return fullRoute or routes[1]
 end
 
+function InstanceRoute:IsBossOptional(npcID, ptOptional)
+    if ptOptional == true then return true end
+    if ptOptional == false then return false end
+    if npcID == nil then return false end
+    if D4.OPTIONALBOSSES ~= nil and D4.OPTIONALBOSSES[npcID] == true then return true end
+    local rank = D4.BOSSRANKS and D4.BOSSRANKS[npcID]
+    if rank == nil and D4.INSTANCEPININFO ~= nil and D4.INSTANCEPININFO.bosses ~= nil then
+        local bInfo = D4.INSTANCEPININFO.bosses[npcID]
+        rank = type(bInfo) == "table" and bInfo[4] or nil
+    end
+    return rank == 2 or rank == 4
+end
+
 function InstanceRoute:SplitLegs(points)
     local legs = {}
     if type(points) ~= "table" or #points == 0 then return legs end
@@ -1975,6 +1989,7 @@ function InstanceRoute:SplitLegs(points)
                 to = i,
                 boss = pt.boss,
                 bossOrder = bossOrder,
+                optional = self:IsBossOptional(pt.boss, pt.optional),
             })
             legStart = i
         end
@@ -2070,6 +2085,7 @@ function InstanceRoute:BuildViewState(route, artID, isBossKilled, showFull, isDe
                     kind = pt.kind,
                     boss = pt.boss,
                     bossNum = pt.boss ~= nil and bossNum or nil,
+                    optional = pt.boss ~= nil and self:IsBossOptional(pt.boss, pt.optional) or nil,
                     id = pt.id,
                     label = pt.label,
                     side = pt.side,
@@ -2086,7 +2102,8 @@ function InstanceRoute:BuildViewState(route, artID, isBossKilled, showFull, isDe
     local points = self:FilterPointsForSide(rawPoints, side)
     if #points == 0 then return state end
     local legs = self:SplitLegs(points)
-    local activeLegIdx = nil
+    local activeLegs = {}
+    local activeLegSet = {}
     local hasBossLeg = false
     local lastKilledLegIdx = 0
     for idx, leg in ipairs(legs) do
@@ -2095,18 +2112,26 @@ function InstanceRoute:BuildViewState(route, artID, isBossKilled, showFull, isDe
             if isBossKilled ~= nil and isBossKilled(leg.boss) == true then lastKilledLegIdx = idx end
         end
     end
+    local hitRequired = false
     for idx = lastKilledLegIdx + 1, #legs do
         local leg = legs[idx]
         if leg.boss ~= nil and not (isBossKilled ~= nil and isBossKilled(leg.boss) == true) then
-            activeLegIdx = idx
-            state.activeBoss = leg.boss
-            break
+            tinsert(activeLegs, idx)
+            activeLegSet[idx] = true
+            if state.activeBoss == nil then state.activeBoss = leg.boss end
+            if not leg.optional then
+                state.activeBoss = leg.boss
+                hitRequired = true
+                break
+            end
         end
     end
     if not hasBossLeg then
-        activeLegIdx = 1
-    elseif activeLegIdx == nil and #legs > 0 and legs[#legs].boss == nil and legs[#legs].to > legs[#legs].from then
-        activeLegIdx = #legs
+        tinsert(activeLegs, 1)
+        activeLegSet[1] = true
+    elseif not hitRequired and #legs > 0 and legs[#legs].boss == nil and legs[#legs].to > legs[#legs].from then
+        tinsert(activeLegs, #legs)
+        activeLegSet[#legs] = true
     end
 
     local function AppendLegSegments(leg, status)
@@ -2129,13 +2154,15 @@ function InstanceRoute:BuildViewState(route, artID, isBossKilled, showFull, isDe
             local status = "future"
             if leg.boss ~= nil and isBossKilled ~= nil and isBossKilled(leg.boss) == true then
                 status = "done"
-            elseif idx == activeLegIdx then
+            elseif activeLegSet[idx] then
                 status = "active"
             end
             AppendLegSegments(leg, status)
         end
-    elseif activeLegIdx ~= nil then
-        AppendLegSegments(legs[activeLegIdx], "active")
+    elseif #activeLegs > 0 then
+        for _, idx in ipairs(activeLegs) do
+            AppendLegSegments(legs[idx], "active")
+        end
     end
 
     return state
@@ -2282,7 +2309,8 @@ local function CreateRouteDot(parent, onPointClick)
             title = format("Step %s%s - Entrance", stepTag, sideTag)
         elseif info.boss ~= nil then
             local bName = sel.getBossName ~= nil and sel.getBossName(info.boss) or tostring(info.boss)
-            title = format("Step %s%s - Boss %d: %s", stepTag, sideTag, info.bossNum or 1, bName)
+            local optTag = info.optional and " [Optional]" or ""
+            title = format("Step %s%s - Boss %d: %s%s", stepTag, sideTag, info.bossNum or 1, bName, optTag)
         elseif info.to ~= nil then
             title = format("Step %s%s - Floor -> %s", stepTag, sideTag, tostring(info.to))
         elseif info.from ~= nil then
@@ -2649,7 +2677,11 @@ function D4:CreateInstanceRouteLayer(parent)
                     rr, rg, rb = 0.25, 0.95, 0.45
                 elseif info.boss ~= nil then
                     label = "B" .. tostring(info.bossNum or 1)
-                    rr, rg, rb = 1.0, 0.82, 0.2
+                    if info.optional then
+                        rr, rg, rb = 0.45, 0.78, 0.95
+                    else
+                        rr, rg, rb = 1.0, 0.82, 0.2
+                    end
                 elseif info.to ~= nil then
                     label = ">"
                     rr, rg, rb = 0.85, 0.45, 1.0
@@ -2830,6 +2862,22 @@ function RouteDebug:CycleSelectedPointSide()
         pt.side = 2
     else
         pt.side = nil
+    end
+    self:Notify()
+end
+
+function RouteDebug:ToggleSelectedPointOptional()
+    local route = self.selectedRoute
+    if route == nil or self.selectedPoint == nil or route.points[self.selectedPoint] == nil then return end
+    local pt = route.points[self.selectedPoint]
+    if pt.boss == nil then return end
+    local defaultOpt = InstanceRoute:IsBossOptional(pt.boss, nil)
+    local curOpt = InstanceRoute:IsBossOptional(pt.boss, pt.optional)
+    local nextOpt = not curOpt
+    if nextOpt == defaultOpt then
+        pt.optional = nil
+    else
+        pt.optional = nextOpt
     end
     self:Notify()
 end
@@ -3150,6 +3198,11 @@ function RouteDebug:FormatExportLines(getBossName)
                     extra = ", kind = \"entrance\""
                 elseif pt.boss ~= nil then
                     extra = format(", boss = %d", pt.boss)
+                    if pt.optional == true then
+                        extra = extra .. ", optional = true"
+                    elseif pt.optional == false then
+                        extra = extra .. ", optional = false"
+                    end
                     local bName = getBossName ~= nil and getBossName(pt.boss) or nil
                     if bName ~= nil and bName ~= "" then comment = " -- " .. bName end
                 elseif pt.to ~= nil then
@@ -3329,14 +3382,16 @@ function RouteDebug:EnsureWindow()
     win.delBtn = MakeBtn("Delete", 60, function() RouteDebug:DeleteSelectedRoute() end)
     win.delBtn:SetPoint("LEFT", win.clearBtn, "RIGHT", 6, 0)
 
-    win.sideBoth = MakeBtn("Both", 70, function() RouteDebug:SetDrawSide(nil) end)
+    win.sideBoth = MakeBtn("Both", 50, function() RouteDebug:SetDrawSide(nil) end)
     win.sideBoth:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -106)
-    win.sideAlliance = MakeBtn("Alliance", 74, function() RouteDebug:SetDrawSide(1) end)
-    win.sideAlliance:SetPoint("LEFT", win.sideBoth, "RIGHT", 6, 0)
-    win.sideHorde = MakeBtn("Horde", 70, function() RouteDebug:SetDrawSide(2) end)
-    win.sideHorde:SetPoint("LEFT", win.sideAlliance, "RIGHT", 6, 0)
-    win.tagPtBtn = MakeBtn("Pt: Both", 68, function() RouteDebug:CycleSelectedPointSide() end)
-    win.tagPtBtn:SetPoint("LEFT", win.sideHorde, "RIGHT", 6, 0)
+    win.sideAlliance = MakeBtn("Alliance", 62, function() RouteDebug:SetDrawSide(1) end)
+    win.sideAlliance:SetPoint("LEFT", win.sideBoth, "RIGHT", 5, 0)
+    win.sideHorde = MakeBtn("Horde", 54, function() RouteDebug:SetDrawSide(2) end)
+    win.sideHorde:SetPoint("LEFT", win.sideAlliance, "RIGHT", 5, 0)
+    win.tagPtBtn = MakeBtn("Pt: Both", 60, function() RouteDebug:CycleSelectedPointSide() end)
+    win.tagPtBtn:SetPoint("LEFT", win.sideHorde, "RIGHT", 5, 0)
+    win.optPtBtn = MakeBtn("Opt", 54, function() RouteDebug:ToggleSelectedPointOptional() end)
+    win.optPtBtn:SetPoint("LEFT", win.tagPtBtn, "RIGHT", 5, 0)
 
     win.status = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     win.status:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -132)
@@ -3385,6 +3440,10 @@ function RouteDebug:RefreshUI()
         local selPtObj = self.selectedPoint ~= nil and route.points[self.selectedPoint] or nil
         win.tagPtBtn:SetEnabled(selPtObj ~= nil)
         win.tagPtBtn:SetText(selPtObj == nil and "Pt: -" or (selPtObj.side == 1 and "|cff4da6ffPt: A|r" or selPtObj.side == 2 and "|cffff5050Pt: H|r" or "Pt: Both"))
+        local selIsBoss = selPtObj ~= nil and selPtObj.boss ~= nil
+        local selOpt = selIsBoss and InstanceRoute:IsBossOptional(selPtObj.boss, selPtObj.optional)
+        win.optPtBtn:SetEnabled(selIsBoss)
+        win.optPtBtn:SetText(not selIsBoss and "Opt" or (selOpt and "|cff73c7f2[Opt]|r" or "Opt"))
         local stepLabels = InstanceRoute:ComputeStepLabels(route.points)
         local bossCount = 0
         local summary = {}
@@ -3398,7 +3457,8 @@ function RouteDebug:RefreshUI()
             elseif pt.boss ~= nil then
                 bossCount = bossCount + 1
                 local bName = getBossName ~= nil and getBossName(pt.boss) or tostring(pt.boss)
-                tinsert(summary, format("%s|cffffd100%d. %s|r", sPrefix, bossCount, bName))
+                local optSuffix = InstanceRoute:IsBossOptional(pt.boss, pt.optional) and " |cff73c7f2(Optional)|r" or ""
+                tinsert(summary, format("%s|cffffd100%d. %s|r%s", sPrefix, bossCount, bName, optSuffix))
             elseif pt.to ~= nil then
                 local lName = getLevelName ~= nil and getLevelName(pt.to) or tostring(pt.to)
                 tinsert(summary, format("%s|cffd870ff-> %s|r", sPrefix, lName))

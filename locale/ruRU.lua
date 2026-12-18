@@ -325,6 +325,7 @@ AzerothCompendium:AddTrans("ruRU", "LID_ONLYRELEVANT", "Для моего уро
 AzerothCompendium:AddTrans("ruRU", "LID_ONLYRELEVANTHINT", "Показывает только подземелья, диапазон уровней которых включает текущий уровень персонажа. Обновляется при повышении уровня. Сохраняется для этого персонажа.")
 AzerothCompendium:AddTrans("ruRU", "LID_OPENCOMPENDIUM", "Открыть справочник")
 AzerothCompendium:AddTrans("ruRU", "LID_OPENSETTINGS", "Открыть настройки")
+AzerothCompendium:AddTrans("ruRU", "LID_OPTIONAL", "Необязательно")
 AzerothCompendium:AddTrans("ruRU", "LID_OTHER", "Прочее")
 AzerothCompendium:AddTrans("ruRU", "LID_OVERVIEW", "Обзор")
 AzerothCompendium:AddTrans("ruRU", "LID_PARIAHGELK", "Гелк (снаружи у фиолетового входа)")

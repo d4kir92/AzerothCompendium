@@ -41,6 +41,7 @@ Tracker.config = {
     fallback = "Interface\\Icons\\INV_Misc_QuestionMark",
     deadMark = "Interface\\RaidFrame\\ReadyCheck-NotReady",
     mask = "Interface\\CharacterFrame\\TempPortraitAlphaMask",
+    optionalRing = {0.45, 0.78, 0.95},
 }
 
 Tracker.ranks = {
@@ -110,29 +111,34 @@ Tracker.icons = {}
 Tracker.elapsed = 0
 
 local function ExtractRouteBosses(route)
-    if type(route) ~= "table" then return nil end
+    if type(route) ~= "table" then return nil, nil end
     local points = route.points
     if type(points) == "table" and #points > 0 then
         local faction = UnitFactionGroup and UnitFactionGroup("player")
         local playerSide = faction == "Alliance" and 1 or faction == "Horde" and 2 or nil
         local set = nil
+        local opt = nil
         for _, pt in ipairs(points) do
             if type(pt) == "table" and pt.boss ~= nil and (pt.side == nil or playerSide == nil or pt.side == playerSide) then
                 set = set or {}
                 set[pt.boss] = true
+                if type(pt.optional) == "boolean" then
+                    opt = opt or {}
+                    opt[pt.boss] = pt.optional
+                end
             end
         end
-        if set ~= nil then return set end
+        if set ~= nil then return set, opt end
     end
     if type(route.bosses) == "table" and #route.bosses > 0 then
         local set = {}
         for _, npcID in ipairs(route.bosses) do
             set[npcID] = true
         end
-        return set
+        return set, nil
     end
 
-    return nil
+    return nil, nil
 end
 
 function Tracker:GetInstanceRoutes(run)
@@ -145,11 +151,13 @@ function Tracker:GetInstanceRoutes(run)
     if type(mapRoutes) == "table" then
         for _, mr in ipairs(mapRoutes) do
             if type(mr) == "table" and mr.key ~= nil and byKey[mr.key] == nil then
+                local routeBosses, routeOptional = ExtractRouteBosses(mr)
                 local item = {
                     key = mr.key,
                     label = instRoute.GetDisplayLabel ~= nil and instRoute:GetDisplayLabel(mr) or nil,
                     name = instRoute:GetDisplayName(mr),
-                    bosses = ExtractRouteBosses(mr),
+                    bosses = routeBosses,
+                    optionalBosses = routeOptional,
                 }
                 tinsert(list, item)
                 byKey[mr.key] = item
@@ -206,6 +214,25 @@ function Tracker:BossMatchesRoute(boss, allowed)
     if type(boss) ~= "table" or type(boss.npcs) ~= "table" then return false end
     for _, npcID in ipairs(boss.npcs) do
         if allowed[npcID] then return true end
+    end
+
+    return false
+end
+
+function Tracker:IsBossOptional(boss, routeOptional)
+    if type(boss) ~= "table" then return false end
+    if type(boss.npcs) == "table" and routeOptional ~= nil then
+        for _, npcID in ipairs(boss.npcs) do
+            if routeOptional[npcID] == true then return true end
+            if routeOptional[npcID] == false then return false end
+        end
+    end
+    if boss.optional == true then return true end
+    local globalOpt = AzerothCompendium.OPTIONALBOSSES
+    if type(boss.npcs) == "table" and globalOpt ~= nil then
+        for _, npcID in ipairs(boss.npcs) do
+            if globalOpt[npcID] == true then return true end
+        end
     end
 
     return false
@@ -488,9 +515,10 @@ function Tracker:GetShownRun()
 end
 
 function Tracker:GetBosses(run)
-    local bosses, rares, seen = {}, {}, {}
+    local bosses, rares, optionals, seen = {}, {}, {}, {}
     local route = self:GetRunRoute(run)
     local allowed = route and route.bosses or nil
+    local routeOptional = route and route.optionalBosses or nil
     for _, inst in ipairs(self:GetRunCandidates(run)) do
         if run.wing == nil or run.wing == inst.id then
             for index, boss in ipairs(inst.bosses or {}) do
@@ -499,12 +527,15 @@ function Tracker:GetBosses(run)
                     seen[npcID] = true
                     local rank = self:GetBossRank(boss)
                     local style = self.ranks[rank]
-                    local target = style and style.rare and rares or bosses
+                    local isRare = style and style.rare == true
+                    local isOptional = not isRare and self:IsBossOptional(boss, routeOptional)
+                    local target = isRare and rares or isOptional and optionals or bosses
                     tinsert(target, {
                         boss = boss,
                         rank = rank,
                         order = index,
-                        level = AzerothCompendium:GetBossLevel(boss) or 1000
+                        level = AzerothCompendium:GetBossLevel(boss) or 1000,
+                        optional = isOptional or nil
                     })
                 end
             end
@@ -518,9 +549,10 @@ function Tracker:GetBosses(run)
     end
 
     sort(bosses, Compare)
+    sort(optionals, Compare)
     sort(rares, Compare)
 
-    return bosses, rares
+    return bosses, rares, optionals
 end
 
 function Tracker:IsKilled(run, boss)
@@ -1802,9 +1834,10 @@ function Tracker:SetBossesCollapsed(collapsed)
     self:Layout()
 end
 
-function Tracker:GetBossHeaderText(run, bosses, rares)
+function Tracker:GetBossHeaderText(run, bosses, rares, optionals)
     local parts = {}
     if #bosses > 0 then tinsert(parts, format("%s (%d/%d)", AzerothCompendium:Trans("LID_BOSSES"), self:CountKilled(run, bosses), #bosses)) end
+    if type(optionals) == "table" and #optionals > 0 then tinsert(parts, format("%s (%d/%d)", AzerothCompendium:Trans("LID_OPTIONAL"), self:CountKilled(run, optionals), #optionals)) end
     if #rares > 0 then tinsert(parts, format("%s (%d/%d)", AzerothCompendium:Trans("LID_DT_RAREBOSSES"), self:CountKilled(run, rares), #rares)) end
 
     return table.concat(parts, " / ")
@@ -2470,6 +2503,9 @@ function Tracker:CreateFrame()
     ui.AddContentBorder(frame.bosses)
     frame.bossHeader = self:CreateSectionHeader(frame.content, function() Tracker:SetBossesCollapsed(not Tracker:IsBossesCollapsed()) end)
     frame.bossLabel = frame.bossHeader.label
+    frame.bossLabel:SetPoint("RIGHT", frame.bossHeader, "RIGHT", 0, 0)
+    frame.bossLabel:SetJustifyH("LEFT")
+    frame.bossLabel:SetWordWrap(false)
     frame.lootHeader = self:CreateSectionHeader(frame.content, function() Tracker:SetLootCollapsed(not Tracker:IsLootCollapsed()) end)
     frame.lootLabel = frame.lootHeader.label
     frame.lootLabel:SetPoint("RIGHT", frame.lootHeader, "RIGHT", 0, 0)
@@ -2602,6 +2638,10 @@ function Tracker:ShowBossTooltip(icon)
     GameTooltip:AddLine(AzerothCompendium:GetBossName(entry.boss), 1, 0.82, 0)
     local levelText = AzerothCompendium:FormatBossLevel(AzerothCompendium:GetBossLevel(entry.boss))
     if levelText ~= nil then GameTooltip:AddLine(levelText, 1, 1, 1) end
+    if entry.optional then
+        local c = self.config.optionalRing
+        GameTooltip:AddLine(AzerothCompendium:Trans("LID_OPTIONAL"), c[1], c[2], c[3])
+    end
     if icon.killed then GameTooltip:AddLine(DEAD or "Dead", 1, 0.25, 0.25) end
     GameTooltip:Show()
 end
@@ -2616,7 +2656,8 @@ function Tracker:UpdateBadge(icon, entry)
         return
     end
 
-    icon.badgeRing:SetColorTexture(style.ring[1], style.ring[2], style.ring[3], 1)
+    local ringColor = entry.optional and self.config.optionalRing or style.ring
+    icon.badgeRing:SetColorTexture(ringColor[1], ringColor[2], ringColor[3], 1)
     icon.badgeSkull:SetShown(skull)
     icon.badgeText:SetShown(not skull)
     if not skull then
@@ -2656,7 +2697,7 @@ function Tracker:UpdateIcon(icon, entry, killed)
     local shade = killed and 0.6 or 1
     icon.portrait:SetVertexColor(shade, shade, shade)
     local style = self.ranks[entry.rank]
-    local ringColor = (style or self.ranks[0]).ring
+    local ringColor = entry.optional and self.config.optionalRing or (style or self.ranks[0]).ring
     icon.ring:SetVertexColor(ringColor[1], ringColor[2], ringColor[3], 1)
     icon.ring:SetDesaturated(killed)
     if style and style.dragon and AzerothCompendium:IsBossDragonShown(entry.rank) then
@@ -3058,12 +3099,12 @@ function Tracker:Layout()
         frame.controls[3]:SetText(AzerothCompendium:Trans("LID_DT_END"))
         frame.controls[3]:SetEnabled(unranked)
     end
-    local bosses, rares = self.bossList or {}, self.rareList or {}
+    local bosses, optionals, rares = self.bossList or {}, self.optionalList or {}, self.rareList or {}
     local bossesCollapsed = self:IsBossesCollapsed()
     local iconWidth = innerWidth - c.panelPad * 2
     local index = 0
     local combined = {}
-    for _, list in ipairs({bosses, rares}) do
+    for _, list in ipairs({bosses, optionals, rares}) do
         for _, entry in ipairs(list) do
             tinsert(combined, entry)
         end
@@ -3150,8 +3191,8 @@ function Tracker:Refresh()
     frame.statColumns[1].label:SetText(self:GetModeLabel(run))
     frame.statColumns[2].label:SetText(AzerothCompendium:Trans(showXP and "LID_DT_MOBXP" or "LID_REPUTATION"))
     frame.statColumns[3].label:SetText(AzerothCompendium:Trans("LID_LOOT"))
-    self.bossList, self.rareList = self:GetBosses(run)
-    frame.bossLabel:SetText(self:GetBossHeaderText(run, self.bossList, self.rareList))
+    self.bossList, self.rareList, self.optionalList = self:GetBosses(run)
+    frame.bossLabel:SetText(self:GetBossHeaderText(run, self.bossList, self.rareList, self.optionalList))
     local loot, total = self:GetFilteredLoot(run)
     frame.lootLabel:SetText(format("%s (%d)", AzerothCompendium:Trans("LID_LOOT"), #loot))
     frame.lootEmpty:SetText(AzerothCompendium:Trans(total == 0 and "LID_DT_NOLOOT" or "LID_DT_NOLOOTFILTERED"))
