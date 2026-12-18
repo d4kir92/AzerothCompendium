@@ -61,6 +61,8 @@ local WorldMap = {
         ["INSTANCEMAPGROUPLIST"] = "WORLDMAPGROUPLIST",
         ["INSTANCEPINS_BOSS"] = "MAPPINS_BOSS",
         ["INSTANCEPINS_PATROL"] = "INSTANCEPINS_PATROL",
+        ["INSTANCEPINS_ROUTE"] = "INSTANCEPINS_ROUTE",
+        ["INSTANCEPINS_ROUTEFULL"] = "INSTANCEPINS_ROUTEFULL",
         ["INSTANCEPINS_ITEM"] = "MAPPINS_ITEM",
         ["INSTANCEPINS_QUEST"] = "MAPPINS_QUEST",
         ["INSTANCEPINS_ENTRANCE"] = "MAPPINS_ENTRANCE",
@@ -91,7 +93,7 @@ AzerothCompendium.WorldMap = WorldMap
 function AzerothCompendium:GetSharedOption(key)
     if key == "DESIGN" then return AzerothCompendium:GetDesign() end
     local own = WorldMap.sharedKeys[key]
-    local default = key ~= "BOSSDRAGONS" and key ~= "BOSSRAREDRAGONS" and key ~= "RAREALERT_WORLD"
+    local default = key ~= "BOSSDRAGONS" and key ~= "BOSSRAREDRAGONS" and key ~= "RAREALERT_WORLD" and key ~= "INSTANCEPINS_ROUTEFULL"
     if strfind(own, "^MAPPINS_") then default = AzerothCompendium:GetConfig("MAPPINS", true) end
     return AzerothCompendium:GetConfig(own, default) ~= false
 end
@@ -135,7 +137,7 @@ function AzerothCompendium:SetSharedOption(key, value)
 end
 
 AzerothCompendium:RegisterSharedSettings({
-    ["keys"] = {"DUNGEONWORLDMAPPINS", "MEETINGSTONEWORLDMAPPINS", "DUNGEONMINIMAPPINS", "MEETINGSTONEMINIMAPPINS", "INSTANCEMAPTOOLBAR", "INSTANCEMAPGROUPLIST", "INSTANCEPINS_BOSS", "INSTANCEPINS_PATROL", "INSTANCEPINS_ITEM", "INSTANCEPINS_QUEST", "INSTANCEPINS_ENTRANCE", "INSTANCEPINS_LEVEL", "INSTANCEPLAYERPOS", "INSTANCEGROUPPOS", "LIBRARYBOOKWORLDMAPPINS", "BOSSDRAGONS", "BOSSRAREDRAGONS", "RAREALERT_DUNGEON", "RAREALERT_WORLD"},
+    ["keys"] = {"DUNGEONWORLDMAPPINS", "MEETINGSTONEWORLDMAPPINS", "DUNGEONMINIMAPPINS", "MEETINGSTONEMINIMAPPINS", "INSTANCEMAPTOOLBAR", "INSTANCEMAPGROUPLIST", "INSTANCEPINS_BOSS", "INSTANCEPINS_PATROL", "INSTANCEPINS_ROUTE", "INSTANCEPINS_ROUTEFULL", "INSTANCEPINS_ITEM", "INSTANCEPINS_QUEST", "INSTANCEPINS_ENTRANCE", "INSTANCEPINS_LEVEL", "INSTANCEPLAYERPOS", "INSTANCEGROUPPOS", "LIBRARYBOOKWORLDMAPPINS", "BOSSDRAGONS", "BOSSRAREDRAGONS", "RAREALERT_DUNGEON", "RAREALERT_WORLD"},
     ["rawKeys"] = {"DESIGN"},
     ["getDB"] = function() return ACOTAB end,
     ["get"] = function(key) return AzerothCompendium:GetSharedOption(key) end,
@@ -266,6 +268,18 @@ function WorldMap.GetPins(level)
                     if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
                     tinsert(rows, row)
                 end
+            elseif kind == "npc" then
+                if type(entry[4]) == "number" then
+                    local npcInfo = AzerothCompendium:GetQuestNpcInfo(entry[4])
+                    local row = {"npc", entry[2], entry[3], entry[4], npcInfo and npcInfo.name or format("NPC %d", entry[4])}
+                    if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
+                    if type(entry.path) == "table" and #entry.path >= 2 then
+                        row.path = entry.path
+                        row.loop = entry.loop == true
+                        row.speed = entry.speed
+                    end
+                    tinsert(rows, row)
+                end
             elseif (kind == "marker" or kind == "objective") and entry[4] ~= nil and entry[4] ~= "" then
                 local row = {kind, entry[2], entry[3], entry[4]}
                 if entry.label ~= nil and entry.label ~= "" then row.label = entry.label end
@@ -377,6 +391,12 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["getBossScaleText"] = function(percent) return format(AzerothCompendium:Trans("LID_BOSSPINSCALE"), percent) end,
     ["isPinEnabled"] = function(kind) return AzerothCompendium.MapPins.IsEnabled(kind) end,
     ["isPatrolEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL") end,
+    ["isRouteEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTE") end,
+    ["isRouteFullEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTEFULL") end,
+    ["getRouteBossName"] = function(npcID)
+        if AzerothCompendium.MapPins ~= nil and AzerothCompendium.MapPins.GetNpcName ~= nil then return AzerothCompendium.MapPins.GetNpcName(npcID) end
+        return tostring(npcID)
+    end,
     ["isPlayerPosEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPLAYERPOS") end,
     ["isGroupPosEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEGROUPPOS") end,
     ["isQuestPinVisible"] = function(row) return AzerothCompendium.MapPins.IsQuestPinVisible(row) end,
@@ -389,15 +409,21 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["isBossKilled"] = function(row) return AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(row[4]) end,
     ["getBossReal"] = function(row) return AzerothCompendium:GetBossDailyRealStatus(row[4]) end,
     ["addBossTooltipLines"] = function(tooltip, row) AzerothCompendium:AddBossDailyRealTooltipLine(tooltip, AzerothCompendium:GetBossDailyRealStatus(row[4])) end,
+    ["showNpcTooltip"] = function(tooltip, row) AzerothCompendium:AddQuestNpcTooltip(tooltip, row[4], row[5], row.debugEntry ~= nil, row.hint) end,
     ["getQuestKindText"] = function(row) return AzerothCompendium:Trans(row[1] == "queststart" and "LID_MAPPINQUESTSTART" or "LID_MAPPINQUESTEND") end,
     ["setPinEnabled"] = function(kind, enabled) AzerothCompendium:SetSharedOption("INSTANCEPINS_" .. strupper(kind), enabled) end,
     ["setPatrolEnabled"] = function(enabled) AzerothCompendium:SetSharedOption("INSTANCEPINS_PATROL", enabled) end,
+    ["setRouteEnabled"] = function(enabled) AzerothCompendium:SetSharedOption("INSTANCEPINS_ROUTE", enabled) end,
+    ["setRouteFullEnabled"] = function(enabled) AzerothCompendium:SetSharedOption("INSTANCEPINS_ROUTEFULL", enabled) end,
     ["getToggleText"] = function(kind, enabled)
         local def = WorldMap.GetPinType(kind)
         return def ~= nil and AzerothCompendium:Trans((enabled and "LID_HIDE" or "LID_SHOW") .. def[3]) or ""
     end,
     ["getPatrolToggleText"] = function(enabled)
         return AzerothCompendium:Trans(enabled and "LID_PAUSEPATROLBOSSES" or "LID_PLAYPATROLBOSSES")
+    end,
+    ["getRouteToggleText"] = function(enabled)
+        return AzerothCompendium:Trans(enabled and "LID_HIDEINSTANCEROUTE" or "LID_SHOWINSTANCEROUTE"), AzerothCompendium:Trans("LID_RIGHTCLICK") .. ": " .. AzerothCompendium:Trans("LID_SELECTINSTANCEROUTE")
     end,
 })
 
@@ -1238,6 +1264,13 @@ function AzerothCompendiumAPI.RefreshInstanceMap()
     WorldMap.customKey = nil
     if WorldMap.map ~= nil then WorldMap.map:Invalidate() end
     if WorldMapFrame ~= nil and WorldMapFrame:IsShown() then WorldMap.UpdateCustomPins(true) end
+end
+
+function AzerothCompendiumAPI.SelectWorldMapInstanceLevel(artKey)
+    if WorldMap.map ~= nil and WorldMap.map.SelectLevelByKey ~= nil then
+        return WorldMap.map:SelectLevelByKey(artKey)
+    end
+    return false
 end
 
 function AzerothCompendiumAPI.GetWorldMapDebugTarget()

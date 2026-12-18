@@ -108,6 +108,162 @@ Tracker.moneySymbols = {
 
 Tracker.icons = {}
 Tracker.elapsed = 0
+Tracker.routes = {
+    [230] = {
+        default = "full",
+        list = {
+            {
+                key = "quest",
+                label = "LID_DT_ROUTE_QUEST",
+            },
+            {
+                key = "full",
+                label = "LID_DT_ROUTE_FULL",
+            },
+            {
+                key = "lava",
+                label = "LID_DT_ROUTE_LAVA",
+                bosses = {
+                    [9017] = true,
+                    [9938] = true,
+                    [8929] = true,
+                    [9019] = true,
+                },
+            },
+        },
+    },
+}
+
+local function ExtractRouteBosses(points)
+    if type(points) ~= "table" or #points == 0 then return nil end
+    local set = nil
+    for _, pt in ipairs(points) do
+        if type(pt) == "table" and pt.boss ~= nil then
+            set = set or {}
+            set[pt.boss] = true
+        end
+    end
+
+    return set
+end
+
+function Tracker:GetInstanceRoutes(run)
+    if type(run) ~= "table" or run.instanceID == nil then return nil end
+    local instID = run.instanceID
+    local staticCfg = self.routes[instID]
+    local list = {}
+    local byKey = {}
+    if type(staticCfg) == "table" and type(staticCfg.list) == "table" then
+        for _, entry in ipairs(staticCfg.list) do
+            local item = {
+                key = entry.key,
+                label = entry.label,
+                name = entry.name,
+                bosses = entry.bosses,
+            }
+            tinsert(list, item)
+            byKey[entry.key] = item
+        end
+    end
+
+    local instRoute = AzerothCompendium.InstanceRoute
+    local mapRoutes = instRoute ~= nil and instRoute.GetRoutes ~= nil and instRoute:GetRoutes(instID) or nil
+    if type(mapRoutes) == "table" then
+        for _, mr in ipairs(mapRoutes) do
+            if type(mr) == "table" and mr.key ~= nil then
+                local bossSet = ExtractRouteBosses(mr.points)
+                local existing = byKey[mr.key]
+                if existing ~= nil then
+                    if existing.bosses == nil and bossSet ~= nil then existing.bosses = bossSet end
+                else
+                    local item = {
+                        key = mr.key,
+                        label = mr.key == "full" and "LID_DT_ROUTE_FULL" or nil,
+                        name = instRoute:GetDisplayName(mr, instID),
+                        bosses = bossSet,
+                    }
+                    tinsert(list, item)
+                    byKey[mr.key] = item
+                end
+            end
+        end
+    end
+
+    if byKey["full"] == nil then
+        local fullEntry = {
+            key = "full",
+            label = "LID_DT_ROUTE_FULL",
+        }
+        tinsert(list, 1, fullEntry)
+        byKey["full"] = fullEntry
+    end
+
+    return {
+        default = (staticCfg and staticCfg.default) or "full",
+        list = list,
+    }
+end
+
+function Tracker:GetRunRoute(run)
+    local cfg = self:GetInstanceRoutes(run)
+    if cfg == nil or type(cfg.list) ~= "table" then return nil, nil end
+    local wanted = run.route or cfg.default
+    local fallback = nil
+    for _, entry in ipairs(cfg.list) do
+        if entry.key == wanted then return entry, cfg end
+        if entry.key == cfg.default then fallback = entry end
+    end
+
+    return fallback or cfg.list[1], cfg
+end
+
+function Tracker:GetRouteLabel(run, lang)
+    local route, cfg = self:GetRunRoute(run)
+    if route == nil or cfg == nil or type(cfg.list) ~= "table" or #cfg.list <= 1 then return nil end
+    if route.label ~= nil then return AzerothCompendium:Trans(route.label, lang) end
+
+    return route.name or route.key
+end
+
+function Tracker:BossMatchesRoute(boss, allowed)
+    if allowed == nil then return true end
+    if type(boss) ~= "table" or type(boss.npcs) ~= "table" then return false end
+    for _, npcID in ipairs(boss.npcs) do
+        if allowed[npcID] then return true end
+    end
+
+    return false
+end
+
+function Tracker:SetRunRoute(routeKey)
+    if self.viewRun ~= nil then return end
+    local run = self:GetRun()
+    if run == nil or run.ended or (run.finished and run.mode ~= "unranked") then return end
+    local cfg = self:GetInstanceRoutes(run)
+    if cfg == nil or type(cfg.list) ~= "table" then return end
+    local valid = false
+    for _, entry in ipairs(cfg.list) do
+        if entry.key == routeKey then
+            valid = true
+            break
+        end
+    end
+
+    if not valid then return end
+    if (run.route or cfg.default) == routeKey then return end
+    run.route = routeKey
+    if AzerothCompendium.InstanceRoute ~= nil and AzerothCompendium.InstanceRoute.SetSelectedKey ~= nil then
+        AzerothCompendium.InstanceRoute:SetSelectedKey(run.instanceID, routeKey)
+    end
+    if AzerothCompendium.WorldMap ~= nil and AzerothCompendium.WorldMap.map ~= nil and AzerothCompendium.WorldMap.map.Invalidate ~= nil then
+        AzerothCompendium.WorldMap.map:Invalidate()
+    end
+    if AzerothCompendium.DungeonMapWidget ~= nil and AzerothCompendium.DungeonMapWidget.Refresh ~= nil then
+        AzerothCompendium.DungeonMapWidget:Refresh()
+    end
+    if run.start ~= nil then self:CheckFinished(run) end
+    self:Refresh()
+end
 local function IsSecret(value)
     return issecretvalue ~= nil and issecretvalue(value)
 end
@@ -265,7 +421,7 @@ function Tracker:GetRunCandidates(run)
     return list
 end
 
-function Tracker:GetRunTitle(run)
+function Tracker:GetRunTitle(run, includeRoute)
     local candidates = self:GetRunCandidates(run)
     local inst = candidates[1]
     if run.wing then
@@ -274,9 +430,13 @@ function Tracker:GetRunTitle(run)
         end
     end
 
-    if inst and (run.wing or #candidates == 1) then return AzerothCompendium:GetInstanceName(inst) end
+    local title = (inst and (run.wing or #candidates == 1)) and AzerothCompendium:GetInstanceName(inst) or (run.name or "")
+    if includeRoute then
+        local routeLabel = self:GetRouteLabel(run)
+        if routeLabel ~= nil and routeLabel ~= "" then title = format("%s (%s)", title, routeLabel) end
+    end
 
-    return run.name or ""
+    return title
 end
 
 function Tracker:GetHistory()
@@ -321,10 +481,12 @@ end
 
 function Tracker:GetBosses(run)
     local bosses, rares, seen = {}, {}, {}
+    local route = self:GetRunRoute(run)
+    local allowed = route and route.bosses or nil
     for _, inst in ipairs(self:GetRunCandidates(run)) do
         if run.wing == nil or run.wing == inst.id then
             for index, boss in ipairs(inst.bosses or {}) do
-                local npcID = not boss.trash and not boss.all and type(boss.npcs) == "table" and AzerothCompendium:IsBossForPlayer(boss) and boss.npcs[1]
+                local npcID = not boss.trash and not boss.all and type(boss.npcs) == "table" and AzerothCompendium:IsBossForPlayer(boss) and self:BossMatchesRoute(boss, allowed) and boss.npcs[1]
                 if npcID and not seen[npcID] then
                     seen[npcID] = true
                     local rank = self:GetBossRank(boss)
@@ -397,9 +559,11 @@ function Tracker:CountKilled(run, list)
 end
 
 function Tracker:PrepareRun(instanceID, name)
+    local routeCfg = self.routes[instanceID]
     local run = {
         instanceID = instanceID,
         name = name,
+        route = routeCfg and routeCfg.default or nil,
         xp = 0,
         rep = 0,
         factions = {},
@@ -706,6 +870,8 @@ function Tracker:GetBest(run)
     ACOTABPC = ACOTABPC or {}
     if type(ACOTABPC.DUNGEONBESTS) ~= "table" then ACOTABPC.DUNGEONBESTS = {} end
     local key = tostring(run.wing or run.instanceID)
+    local route, cfg = self:GetRunRoute(run)
+    if route ~= nil and cfg ~= nil and route.key ~= cfg.default then key = key .. ":" .. route.key end
     if run.mode or not run.start then key = "ranked:" .. key end
     local best = ACOTABPC.DUNGEONBESTS[key]
     if type(best) ~= "table" then
@@ -1347,8 +1513,10 @@ function Tracker:FormatChatMessage(run, richMoney)
     local lang = self:GetChatLanguage()
     local secondText = self:ShowsXP() and format(" %s: %s", AzerothCompendium:Trans("LID_DT_XP", lang), self:FormatNumber(run.xp or 0)) or format(" %s: %s", AzerothCompendium:Trans("LID_REPUTATION", lang), self:FormatNumber(run.rep or 0))
     local moneyText = richMoney and self:FormatMoney(self:GetTotalGold(run)) or self:FormatPlainMoney(self:GetTotalGold(run), lang)
+    local routeLabel = self:GetRouteLabel(run, lang)
+    local routePrefix = routeLabel ~= nil and routeLabel ~= "" and (routeLabel .. " - ") or ""
 
-    return format("[%s] %s: %s%s %s: %s", AzerothCompendium:Trans("LID_TITLE", lang), AzerothCompendium:Trans("LID_DT_TIME", lang), self:FormatTime(self:GetElapsed(run)), secondText, AzerothCompendium:Trans("LID_LOOT", lang), moneyText)
+    return format("[%s] %s%s: %s%s %s: %s", AzerothCompendium:Trans("LID_TITLE", lang), routePrefix, AzerothCompendium:Trans("LID_DT_TIME", lang), self:FormatTime(self:GetElapsed(run)), secondText, AzerothCompendium:Trans("LID_LOOT", lang), moneyText)
 end
 
 function Tracker:GetPostChannel()
@@ -2066,7 +2234,6 @@ function Tracker:CreateFrame()
     if ButtonFrameTemplate_HidePortrait then pcall(ButtonFrameTemplate_HidePortrait, frame) end
     if type(frame.Inset) == "table" then frame.Inset:Hide() end
     AzerothCompendium:ApplyWidgetLayer(frame, "tracker")
-    frame:SetFrameStrata("HIGH")
     frame:SetToplevel(false)
     frame:SetMovable(true)
     frame:SetResizable(true)
@@ -2196,6 +2363,14 @@ function Tracker:CreateFrame()
         frame.statColumns[index].hit = hit
     end
 
+    frame.routeGroup = CreateFrame("Frame", nil, frame.content)
+    frame.routeGroup.acoSegmentGroup = true
+    frame.routeGroup.acoSegmentColor = AzerothCompendium.Theme.colors.control
+    frame.routeGroup:SetPoint("TOPLEFT", frame.stats, "BOTTOMLEFT", 0, -c.gap)
+    frame.routeGroup:SetPoint("TOPRIGHT", frame.stats, "BOTTOMRIGHT", 0, -c.gap)
+    frame.routeGroup:SetHeight(22)
+    frame.routeGroup:Hide()
+    frame.routeButtons = {}
     frame.controls = CreateFrame("Frame", nil, frame.content)
     frame.controls:SetPoint("TOPLEFT", frame.stats, "BOTTOMLEFT", 0, -c.gap)
     frame.controls:SetPoint("TOPRIGHT", frame.stats, "BOTTOMRIGHT", 0, -c.gap)
@@ -2553,7 +2728,7 @@ function Tracker:CreateRunRow(parent)
         local current = run == Tracker:GetRun()
         local bosses = Tracker:GetBosses(run)
         self.icon:SetTexture((run.finished or run.ended) and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting")
-        self.title:SetText(Tracker:GetRunTitle(run))
+        self.title:SetText(Tracker:GetRunTitle(run, true))
         self.date:SetText(current and AzerothCompendium:Trans("LID_DT_CURRENT") or date("%d.%m.%y %H:%M", run.start or 0))
         local secondText = Tracker:ShowsXP() and format("%s %s   ", Tracker:FormatNumber(run.xp or 0), XP or "XP") or format("%s %s   ", Tracker:FormatNumber(run.rep or 0), AzerothCompendium:Trans("LID_REPUTATION"))
         self.info:SetText(format("%s   %s   %s %d/%d   %s%s", Tracker:GetModeLabel(run), Tracker:FormatTime(Tracker:GetElapsed(run)), AzerothCompendium:Trans("LID_BOSSES"), Tracker:CountKilled(run, bosses), #bosses, secondText, Tracker:FormatMoney(Tracker:GetTotalGold(run))))
@@ -2632,6 +2807,71 @@ function Tracker:UpdateStats()
     end
 end
 
+function Tracker:LayoutRouteButtons(frame, routeCfg, activeRoute, editable, innerWidth)
+    local list = routeCfg.list
+    local count = #list
+    local gap = 2
+    local btnWidth = max(40, (innerWidth - gap * (count - 1)) / count)
+    local modern = AzerothCompendium.Theme:IsModern()
+    local created = false
+    for index, entry in ipairs(list) do
+        local button = frame.routeButtons[index]
+        if button == nil then
+            button = CreateFrame("Button", nil, frame.routeGroup, "UIPanelButtonTemplate")
+            button:SetHeight(22)
+            button.acoSegment = function() return button.routeActive == true end
+            button:SetScript("OnClick", function(sel) Tracker:SetRunRoute(sel.routeKey) end)
+            frame.routeButtons[index] = button
+            created = true
+        end
+
+        local active = activeRoute ~= nil and activeRoute.key == entry.key
+        button.routeKey = entry.key
+        button.routeActive = active
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", frame.routeGroup, "TOPLEFT", (index - 1) * (btnWidth + gap), 0)
+        button:SetWidth(btnWidth)
+        button:SetText(entry.label ~= nil and AzerothCompendium:Trans(entry.label) or entry.name or entry.key or "")
+        button:SetEnabled(editable)
+        if active then
+            button:LockHighlight()
+            button:SetNormalFontObject("GameFontHighlightSmall")
+        else
+            button:UnlockHighlight()
+            button:SetNormalFontObject(modern and "GameFontDisableSmall" or "GameFontNormalSmall")
+        end
+
+        button:Show()
+    end
+
+    for index = count + 1, #frame.routeButtons do
+        frame.routeButtons[index]:Hide()
+    end
+
+    if modern then
+        local theme = AzerothCompendium.Theme
+        local needsScan = created or frame.routeGroup.acoTheme == nil
+        if not needsScan then
+            for index = 1, count do
+                if frame.routeButtons[index].acoTheme == nil then
+                    needsScan = true
+                    break
+                end
+            end
+        end
+        if needsScan and theme.Scan ~= nil and theme.ApplyRecord ~= nil then
+            local prev = #theme.records
+            theme:Scan(frame.routeGroup)
+            for i = prev + 1, #theme.records do
+                theme:ApplyRecord(theme.records[i], true)
+            end
+        end
+    end
+    for index = 1, count do
+        AzerothCompendium.Theme:UpdateFrame(frame.routeButtons[index])
+    end
+end
+
 function Tracker:Layout()
     local frame = self.frame
     if frame == nil or frame.layingOut then return end
@@ -2684,11 +2924,26 @@ function Tracker:Layout()
     end
 
     local run = self:GetShownRun()
+    local route, routeCfg = self:GetRunRoute(run)
+    local hasRoutes = routeCfg ~= nil and type(routeCfg.list) == "table" and #routeCfg.list > 1
+    local routeEditable = hasRoutes and not self.viewRun and not run.ended and (run.mode == "unranked" or not run.finished)
+    frame.routeGroup:SetShown(hasRoutes)
+    local anchor = frame.stats
+    if hasRoutes then
+        frame.routeGroup:ClearAllPoints()
+        frame.routeGroup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -c.gap)
+        frame.routeGroup:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -c.gap)
+        self:LayoutRouteButtons(frame, routeCfg, route, routeEditable, innerWidth)
+        anchor = frame.routeGroup
+    end
     local unranked = run.mode == "unranked"
     local controls = not self.viewRun and self:IsCurrentInstance(run) and not run.ended and (unranked or not run.finished)
     frame.controls:SetShown(controls)
-    local anchor = controls and frame.controls or frame.stats
     if controls then
+        frame.controls:ClearAllPoints()
+        frame.controls:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -c.gap)
+        frame.controls:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -c.gap)
+        anchor = frame.controls
         for index, button in ipairs(frame.controls) do
             button:SetWidth(columnWidth - 2)
             button:SetPoint("TOPLEFT", frame.controls, "TOPLEFT", (index - 1) * columnWidth + 1, 0)
@@ -2757,7 +3012,7 @@ function Tracker:Layout()
     frame.loot:SetPoint("TOPLEFT", lootAnchor, "BOTTOMLEFT", 0, -lootOffset - c.gap - c.label - 4)
     frame.loot:SetPoint("BOTTOMRIGHT", frame.content, "BOTTOMRIGHT", 0, 0)
     frame.loot:SetShown(not lootCollapsed)
-    local fixed = c.top + c.stats + (controls and frame.controls:GetHeight() + c.gap or 0) + bossBlock + c.gap + c.label + 4 + c.bottom
+    local fixed = c.top + c.stats + (hasRoutes and frame.routeGroup:GetHeight() + c.gap or 0) + (controls and frame.controls:GetHeight() + c.gap or 0) + bossBlock + c.gap + c.label + 4 + c.bottom
     local minHeight = lootCollapsed and fixed or fixed + c.lootMin
     if frame.SetResizeBounds then
         frame:SetResizeBounds(c.minWidth, minHeight, 0, 0)

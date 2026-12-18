@@ -3546,6 +3546,15 @@ function MapPins.Create(view)
     pin.realIcon:SetPoint("TOPLEFT", pin.realBadge, "TOPLEFT", 2, -2)
     pin.realIcon:SetPoint("BOTTOMRIGHT", pin.realBadge, "BOTTOMRIGHT", -2, 2)
     pcall(pin.realIcon.SetTexCoord, pin.realIcon, 0.08, 0.92, 0.08, 0.92)
+    pin.realCount = pin.realBadge:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    pcall(pin.realCount.SetDrawLayer, pin.realCount, "ARTWORK", 3)
+    pin.realCount:SetAllPoints(pin.realBadge)
+    pin.realCount:SetJustifyH("CENTER")
+    pin.realCount:SetJustifyV("MIDDLE")
+    pin.realCount:SetWordWrap(false)
+    if fontFile then pin.realCount:SetFont(fontFile, 11, "THICKOUTLINE") end
+    pin.realCount:SetTextColor(1, 0.96, 0.72)
+    pin.realCount:Hide()
     pin.realCheck = pin.realBadge:CreateTexture(nil, "OVERLAY", nil, 2)
     pin.realCheck:SetSize(badgeSize - 2, badgeSize - 2)
     pin.realCheck:SetPoint("CENTER", pin.realBadge, "CENTER", 0, 0)
@@ -3597,6 +3606,8 @@ function MapPins.Style(pin)
     pin.portrait:SetDesaturated(false)
     pin.portrait:SetVertexColor(1, 1, 1)
     pin.icon:SetShown(not isBoss and not isItem)
+    pin.icon:SetDesaturated(false)
+    pin.icon:SetAlpha(1)
     pcall(pin.portrait.SetTexCoord, pin.portrait, 0, 1, 0, 1)
     pin.ring:SetSize((size - 4) * 1.55, (size - 4) * 1.55)
     pin.rankBorder:SetSize(size - 1, size - 1)
@@ -3606,6 +3617,7 @@ function MapPins.Style(pin)
     pin.owned:Hide()
     pin.levelBadge:Hide()
     pin.realBadge:Hide()
+    pin.realCount:Hide()
     pin.realCheck:Hide()
     pin.ring:Hide()
     pin.label:Hide()
@@ -3648,6 +3660,14 @@ function MapPins.Style(pin)
             pin.realIcon:SetTexture(realInfo.icon or "Interface\\Icons\\INV_Misc_Coin_16")
             pin.realIcon:SetDesaturated(collected)
             pin.realIcon:SetAlpha(collected and 0.55 or 1)
+            local worth = tonumber(realInfo.worth) or 1
+            if worth > 1 then
+                pin.realCount:SetText(tostring(worth))
+                pin.realCount:SetAlpha(collected and 0.65 or 1)
+                pin.realCount:Show()
+            else
+                pin.realCount:Hide()
+            end
             pin.realCheck:SetShown(collected)
             pin.realBadge:Show()
         end
@@ -3679,7 +3699,7 @@ function MapPins.Style(pin)
 
     ApplyIcon(pin.icon, icon)
     ApplyIcon(pin.highlight, icon)
-    local pairLabel = pin.kind == "level" and pin.entry ~= nil and AzerothCompendium.GetInstanceLevelPairLabel ~= nil and AzerothCompendium:GetInstanceLevelPairLabel(pin.entry[2], pin.entry[3]) or nil
+    local pairLabel = pin.kind == "level" and pin.entry ~= nil and AzerothCompendium.GetInstanceLevelPairLabel ~= nil and AzerothCompendium:GetInstanceLevelPairLabel(pin.entry[2], pin.entry[3], pin.entry.pair) or nil
     if pairLabel == nil then return end
     pin.levelRing:SetColorTexture(0.95, 0.78, 0.3, 1)
     pin.levelSkull:Hide()
@@ -3693,8 +3713,8 @@ function MapPins.Style(pin)
     pin.levelBadge:Show()
 end
 
-MapPins.extraKinds = {queststart = true, questend = true, marker = true, objective = true}
-MapPins.tier = {boss = 2, item = 3, marker = 3, objective = 3, queststart = 4, questend = 4}
+MapPins.extraKinds = {queststart = true, questend = true, npc = true, marker = true, objective = true}
+MapPins.tier = {boss = 2, item = 3, marker = 3, objective = 3, queststart = 4, questend = 4, npc = 4}
 MapPins.questIcons = {
     queststart = {{"QuestNormal", "Quest-Available"}, "Interface\\GossipFrame\\AvailableQuestIcon"},
     questend = {{"QuestTurnin", "Quest-Complete"}, "Interface\\GossipFrame\\ActiveQuestIcon"},
@@ -3856,12 +3876,21 @@ function MapPins.ApplyExtraIcon(pin)
         pin.rankBorder:Show()
         pin.highlight:SetTexture(nil)
     else
+        local desat = false
         if not isCustom then
-            local def = MapPins.questIcons[pin.kind]
+            local iconKind = pin.kind
+            if pin.kind == "npc" then
+                local _, resolvedKind, resolvedDesat = AzerothCompendium:EvaluateQuestNpcPin(pin.entry[4], MapPins.debug)
+                iconKind = resolvedKind or "queststart"
+                desat = resolvedDesat == true
+            end
+            local def = MapPins.questIcons[iconKind] or MapPins.questIcons.queststart
             icon = ResolveIcon(def[1], def[2])[1]
         end
         pin.portrait:Hide()
         pin.icon:Show()
+        pin.icon:SetDesaturated(desat)
+        pin.icon:SetAlpha(desat and 0.85 or 1)
         pin.icon:ClearAllPoints()
         pin.icon:SetAllPoints(pin)
         pin.highlight:ClearAllPoints()
@@ -3877,18 +3906,14 @@ end
 
 function MapPins.IsQuestPinVisible(entry)
     if MapPins.debug then return true end
+    if entry ~= nil and entry[1] == "npc" then
+        local visible = AzerothCompendium:EvaluateQuestNpcPin(entry[4], false)
+        return visible
+    end
     local questID = entry[4]
     if type(questID) ~= "number" then return false end
-    local data = AzerothCompendium:GetQuestDataByID(questID)
-    if data ~= nil and not AzerothCompendium:IsQuestSideVisible(data[3]) then return false end
-    if AzerothCompendium:IsQuestCompleted(questID) then return false end
-    local active = AzerothCompendium:IsQuestActive(questID)
-    if entry[1] == "questend" then return active end
-    if active or type(ACOTABPC) == "table" and ACOTABPC.SPOILERFREE == true then return false end
-    for _, prerequisiteID in ipairs(AzerothCompendium.QUESTPREREQUISITES and AzerothCompendium.QUESTPREREQUISITES[questID] or {}) do
-        if not AzerothCompendium:IsQuestCompleted(prerequisiteID) then return false end
-    end
-    return true
+    if entry[1] == "questend" then return AzerothCompendium:IsQuestEndReady(questID) end
+    return AzerothCompendium:IsQuestStartAcceptable(questID)
 end
 
 function MapPins.IsItemPinVisible(entry)
@@ -3927,6 +3952,10 @@ end
 
 function MapPins.ShowExtraTooltip(pin)
     local entry = pin.entry
+    if entry[1] == "npc" then
+        AzerothCompendium:AddQuestNpcTooltip(GameTooltip, entry[4], nil, MapPins.debug, entry.hint)
+        return
+    end
     if entry[1] == "marker" or entry[1] == "objective" then
         local qid = MapPins.GetPrimaryQuestID(entry.quest)
         local qName = qid ~= nil and AzerothCompendium:GetQuestNameByID(qid) or nil
@@ -4085,7 +4114,8 @@ function MapPins.Layout(view)
         if pin:IsShown() then
             local entry = pin.entry
             local isBoss = pin.kind == "boss" and entry ~= nil
-            local hasPath = isBoss and type(entry.path) == "table" and #entry.path >= 2
+            local canPatrol = entry ~= nil and (pin.kind == "boss" or pin.kind == "npc")
+            local hasPath = canPatrol and type(entry.path) == "table" and #entry.path >= 2
             local isSel = MapPins.debug and MapPins.selected ~= nil and MapPins.selected == entry
             local killed = isBoss and AzerothCompendium.DungeonTracker ~= nil and AzerothCompendium.DungeonTracker:IsBossKilled(entry[4]) == true
             local animate = hasPath and not killed and ((isSel and MapPins.patrolPreview) or (not isSel and patrolEnabled)) and AzerothCompendium.EvalInstancePatrol ~= nil
@@ -4111,6 +4141,7 @@ function MapPins.Layout(view)
                     ["loop"] = entry.loop == true,
                     ["selected"] = isSel,
                     ["selectedPoint"] = isSel and MapPins.patrolPoint or nil,
+                    ["drawing"] = isSel and MapPins.patrolMode == true,
                     ["entry"] = entry,
                 })
             elseif isSel and type(entry.path) == "table" and #entry.path == 1 then
@@ -4119,6 +4150,7 @@ function MapPins.Layout(view)
                     ["loop"] = false,
                     ["selected"] = true,
                     ["selectedPoint"] = MapPins.patrolPoint,
+                    ["drawing"] = MapPins.patrolMode == true,
                     ["entry"] = entry,
                 })
             end
@@ -4130,6 +4162,28 @@ function MapPins.Layout(view)
         MapPins.patrolLayer:Update(MapPins.patrolItems, view.art, nil, view.viewport:GetFrameLevel(), MapPins.OnPatrolPointClick)
     elseif MapPins.patrolLayer ~= nil then
         MapPins.patrolLayer:Hide()
+    end
+
+    local routeInst = selectedInstance ~= nil and selectedInstance.id or nil
+    local routeArt = view.info ~= nil and view.info.id or nil
+    local routeDebug = AzerothCompendium.InstanceRouteDebug
+    local editingRoute = routeDebug ~= nil and routeDebug:IsEditingInstance(routeInst)
+    local allRoutes = routeInst ~= nil and AzerothCompendium.InstanceRoute ~= nil and AzerothCompendium.InstanceRoute:GetRoutes(routeInst) or {}
+    MapPins.hasRoutes = #allRoutes > 0 or editingRoute
+    local activeRoute = nil
+    if editingRoute then
+        activeRoute = routeDebug.selectedRoute
+    elseif MapPins.hasRoutes and AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTE") and AzerothCompendium.InstanceRoute ~= nil then
+        activeRoute = AzerothCompendium.InstanceRoute:GetActiveRoute(routeInst)
+    end
+    if activeRoute ~= nil and routeArt ~= nil and AzerothCompendium.CreateInstanceRouteLayer ~= nil then
+        if MapPins.routeLayer == nil then MapPins.routeLayer = AzerothCompendium:CreateInstanceRouteLayer(view.viewport) end
+        local showFull = editingRoute or AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTEFULL")
+        local isKilled = AzerothCompendium.DungeonTracker ~= nil and function(npcID) return AzerothCompendium.DungeonTracker:IsBossKilled(npcID) == true end or nil
+        local state = AzerothCompendium.InstanceRoute:BuildViewState(activeRoute, routeArt, isKilled, showFull, editingRoute)
+        MapPins.routeLayer:Update(state, view.art, nil, view.viewport:GetFrameLevel(), editingRoute and routeDebug:GetDotClickHandler() or nil, MapPins.GetNpcName)
+    elseif MapPins.routeLayer ~= nil then
+        MapPins.routeLayer:Hide()
     end
 
     if #MapPins.patrolPins > 0 then
@@ -4327,6 +4381,65 @@ function MapPins.UpdateToggle(view)
         patrolToggle:SetShown(showPatrol)
         if showPatrol then last = patrolToggle end
     end
+    if last and AzerothCompendium.CreateInstanceRouteToggle ~= nil then
+        local routeToggle = view.routeToggle
+        if routeToggle == nil then
+            local function ShowRouteTooltip(sel)
+                local enabled = AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTE")
+                GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+                GameTooltip:SetText(AzerothCompendium:Trans(enabled and "LID_HIDEINSTANCEROUTE" or "LID_SHOWINSTANCEROUTE"))
+                GameTooltip:AddLine(AzerothCompendium:Trans("LID_RIGHTCLICK") .. ": " .. AzerothCompendium:Trans("LID_SELECTINSTANCEROUTE"), 0.75, 0.75, 0.75)
+                GameTooltip:Show()
+            end
+
+            routeToggle = AzerothCompendium:CreateInstanceRouteToggle(view, {
+                ["size"] = 20,
+                ["onEnter"] = ShowRouteTooltip,
+                ["onLeave"] = function() AzerothCompendium:HideGameTooltip() end,
+                ["onClick"] = function(sel)
+                    AzerothCompendium:SetSharedOption("INSTANCEPINS_ROUTE", not AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTE"))
+                    if GameTooltip:IsOwned(sel) then ShowRouteTooltip(sel) end
+                end,
+                ["onRightClick"] = function(sel)
+                    local instID = selectedInstance ~= nil and selectedInstance.id or nil
+                    if instID == nil or AzerothCompendium.InstanceRoute == nil then return end
+                    local routes = AzerothCompendium.InstanceRoute:GetRoutes(instID)
+                    local active = AzerothCompendium.InstanceRoute:GetActiveRoute(instID)
+                    local entries = {}
+                    for _, r in ipairs(routes) do
+                        tinsert(entries, {
+                            text = AzerothCompendium.InstanceRoute:GetDisplayName(r, instID),
+                            checked = function() return active ~= nil and active.key == r.key end,
+                            func = function()
+                                AzerothCompendium.InstanceRoute:SetSelectedKey(instID, r.key)
+                                AzerothCompendium:RefreshMapPins()
+                            end,
+                        })
+                    end
+                    tinsert(entries, {
+                        text = AzerothCompendium:Trans("LID_ROUTENEXTBOSS"),
+                        checked = function() return not AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTEFULL") end,
+                        func = function() AzerothCompendium:SetSharedOption("INSTANCEPINS_ROUTEFULL", false) end,
+                    })
+                    tinsert(entries, {
+                        text = AzerothCompendium:Trans("LID_ROUTESHOWFULL"),
+                        checked = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTEFULL") end,
+                        func = function() AzerothCompendium:SetSharedOption("INSTANCEPINS_ROUTEFULL", true) end,
+                    })
+                    AzerothCompendium:ShowContextMenu(sel, entries)
+                end,
+            })
+            view.routeToggle = routeToggle
+        end
+
+        local showRoute = view.info ~= nil and MapPins.hasRoutes == true
+        routeToggle:ClearAllPoints()
+        routeToggle:SetPoint("RIGHT", last, "LEFT", -8, 0)
+        routeToggle:SetFrameLevel((view.pinTopLevel or view:GetFrameLevel()) + 1)
+        routeToggle:SetRingState(AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTE") and "on" or "off")
+        routeToggle:SetShown(showRoute)
+        if showRoute then last = routeToggle end
+    end
     if last and view.spoilerToggle == nil then
         view.spoilerToggle = CreateFrame("CheckButton", nil, view, "UICheckButtonTemplate")
         view.spoilerToggle:SetSize(24, 24)
@@ -4396,9 +4509,9 @@ function MapPins.Update(view)
             level = MapPins.FindLevel(maps, entry[4])
         end
 
-        local extra = (kind == "marker" or kind == "objective") and MapPins.IsMarkerPinVisible(entry) or (kind == "queststart" or kind == "questend") and MapPins.IsQuestPinVisible(entry)
+        local extra = (kind == "marker" or kind == "objective") and MapPins.IsMarkerPinVisible(entry) or (kind == "queststart" or kind == "questend" or kind == "npc") and MapPins.IsQuestPinVisible(entry)
         local itemVisible = kind == "item" and type(entry[4]) == "number" and MapPins.IsItemPinVisible(entry)
-        local toggleKind = (kind == "objective" or kind == "marker" and entry.quest ~= nil) and "quest" or kind
+        local toggleKind = (kind == "npc" or kind == "objective" or kind == "marker" and entry.quest ~= nil) and "quest" or kind
         if MapPins.IsEnabled(toggleKind) and not MapPins.IsHidden(entry) and (kind == "entrance" or extra or itemVisible or boss ~= nil or level ~= nil) then
             count = count + 1
             local pin = MapPins.pool[count]
@@ -4485,7 +4598,7 @@ function MapPins.OnEnter(pin)
         if pin.entry.hint ~= nil and pin.entry.hint ~= "" then GameTooltip:AddLine(pin.entry.hint, 0.6, 0.9, 1, true) end
     elseif pin.kind == "level" then
         local levelLabel = GetMapLevelLabel(GetInstanceMaps() or {}, pin.level) or ""
-        local pairLabel = pin.entry ~= nil and AzerothCompendium.GetInstanceLevelPairLabel ~= nil and AzerothCompendium:GetInstanceLevelPairLabel(pin.entry[2], pin.entry[3]) or nil
+        local pairLabel = pin.entry ~= nil and AzerothCompendium.GetInstanceLevelPairLabel ~= nil and AzerothCompendium:GetInstanceLevelPairLabel(pin.entry[2], pin.entry[3], pin.entry.pair) or nil
         GameTooltip:SetText(pairLabel ~= nil and pairLabel .. ": " .. levelLabel or levelLabel)
         GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPPINLEVELHINT"), 0.6, 0.6, 0.6)
     else
@@ -5177,6 +5290,25 @@ function MapPins.OnClick(pin, mouse)
         return
     end
 
+    if mouse == "LeftButton" and MapPins.debug and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsDrawing() and compendium ~= nil and compendium.mapView ~= nil and compendium.mapView.info ~= nil then
+        AzerothCompendium:HideGameTooltip()
+        local cu, cv = MapPins.GetCursorArtPos(compendium.mapView.art)
+        if AzerothCompendium.InstanceRouteDebug:HandlePinClick(pin.kind, compendium.mapView.info.id, pin.entry[2], pin.entry[3], pin.entry[4], mouse, cu, cv, pin.kind == "level" and pin.entry.pair or pin.entry.label) then return end
+    end
+
+    if mouse == "LeftButton" and MapPins.debug and MapPins.patrolMode and MapPins.SupportsPatrol(MapPins.selected) and compendium ~= nil and compendium.mapView ~= nil and compendium.mapView.info ~= nil and MapPins.selected.art == compendium.mapView.info.id then
+        AzerothCompendium:HideGameTooltip()
+        if pin.entry == MapPins.selected then
+            if type(MapPins.selected.path) == "table" and #MapPins.selected.path >= 3 then
+                MapPins.ClosePatrolLoop()
+            end
+            return
+        end
+        local u, v = MapPins.GetCursorArtPos(compendium.mapView.art)
+        if u ~= nil then MapPins.AddPatrolPoint(u, v) end
+        return
+    end
+
     if pin.kind == "marker" then return end
     if pin.kind == "objective" then
         local qid = MapPins.GetPrimaryQuestID(pin.entry.quest)
@@ -5187,6 +5319,19 @@ function MapPins.OnClick(pin, mouse)
             SaveNavigationState()
             RefreshBosses()
             compendium.questTree:FocusQuest(qid)
+        end
+        return
+    end
+    if pin.kind == "npc" then
+        local _, _, _, entries = AzerothCompendium:EvaluateQuestNpcPin(pin.entry[4], MapPins.debug)
+        local first = entries and entries[1]
+        if first ~= nil then
+            AzerothCompendium:HideGameTooltip()
+            middleKind = "quests"
+            if searchText ~= "" then compendium.search:SetText("") end
+            SaveNavigationState()
+            RefreshBosses()
+            compendium.questTree:FocusQuest(first.id)
         end
         return
     end
@@ -9523,30 +9668,36 @@ local function CreateJournal()
     mapView.viewport:SetScript("OnMouseDown", function(_, button)
         if button ~= "LeftButton" or mapView.info == nil or (mapView.zoom or 1) <= 1 then return end
         mapView.dragX, mapView.dragY = GetCursorPosition()
+        mapView.dragStartX, mapView.dragStartY = mapView.dragX, mapView.dragY
+        mapView.dragMoved = false
         mapView.viewport:SetScript("OnUpdate", mapView.viewport.OnDragUpdate)
     end)
 
     function mapView.viewport.StopDrag()
         mapView.dragX, mapView.dragY = nil, nil
+        mapView.dragStartX, mapView.dragStartY = nil, nil
+        mapView.dragMoved = false
         mapView.viewport:SetScript("OnUpdate", nil)
     end
 
     mapView.viewport:SetScript("OnMouseUp", function(_, button)
+        local dragged = mapView.dragMoved == true
         mapView.viewport.StopDrag()
-        if button == "LeftButton" and MapPins.debug and IsShiftKeyDown() and MapPins.selected ~= nil and mapView.info ~= nil and MapPins.selected.art == mapView.info.id then
-            local left, top = mapView.art:GetLeft(), mapView.art:GetTop()
-            local w, h = mapView.art:GetWidth(), mapView.art:GetHeight()
-            local scale = mapView:GetEffectiveScale()
-            if left ~= nil and top ~= nil and w ~= nil and w > 0 and h ~= nil and h > 0 and scale ~= nil and scale > 0 then
-                local cx, cy = GetCursorPosition()
-                local u = (cx / scale - left) / w
-                local v = (top - cy / scale) / h
-                if u >= 0 and u <= 1 and v >= 0 and v <= 1 then
-                    if MapPins.selected[1] == "boss" and MapPins.patrolMode then
-                        MapPins.AddPatrolPoint(u, v)
-                    else
-                        MapPins.SetActivePos(MapPins.selected, u, v)
-                    end
+        if button == "LeftButton" and MapPins.debug and not dragged and mapView.info ~= nil and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsDrawing() then
+            local u, v = MapPins.GetCursorArtPos(mapView.art)
+            if u ~= nil and AzerothCompendium.InstanceRouteDebug:HandleCanvasClick(mapView.info.id, u, v, button) then return end
+        end
+        if button == "LeftButton" and MapPins.debug and MapPins.selected ~= nil and mapView.info ~= nil and MapPins.selected.art == mapView.info.id then
+            if MapPins.SupportsPatrol(MapPins.selected) and MapPins.patrolMode then
+                if not dragged then
+                    local u, v = MapPins.GetCursorArtPos(mapView.art)
+                    if u ~= nil then MapPins.AddPatrolPoint(u, v) end
+                end
+                return
+            elseif IsShiftKeyDown() then
+                local u, v = MapPins.GetCursorArtPos(mapView.art)
+                if u ~= nil then
+                    MapPins.SetActivePos(MapPins.selected, u, v)
                     return
                 end
             end
@@ -9564,6 +9715,9 @@ local function CreateJournal()
         end
 
         local x, y = GetCursorPosition()
+        if mapView.dragStartX ~= nil and (abs(x - mapView.dragStartX) > 4 or abs(y - mapView.dragStartY) > 4) then
+            mapView.dragMoved = true
+        end
         local scale = mapView:GetEffectiveScale()
         mapView.offsetX = (mapView.offsetX or 0) + (x - mapView.dragX) / scale
         mapView.offsetY = (mapView.offsetY or 0) + (y - mapView.dragY) / scale
@@ -10820,7 +10974,7 @@ function AzerothCompendium:RefreshCompendium()
     RefreshCurrentView()
 end
 
-MapPins.textKeys = {"hint", "label", "tip"}
+MapPins.textKeys = {"hint", "label", "tip", "pair"}
 function MapPins.Round3(value)
     return max(0, min(1, floor(value * 1000 + 0.5) / 1000))
 end
@@ -10860,8 +11014,12 @@ function MapPins.FormatPatrol(path, loop, speed)
     return out
 end
 
+function MapPins.SupportsPatrol(entry)
+    return entry ~= nil and (entry[1] == "boss" or entry[1] == "npc")
+end
+
 function MapPins.GetActivePos(entry)
-    if entry[1] == "boss" and MapPins.patrolPoint ~= nil and type(entry.path) == "table" and entry.path[MapPins.patrolPoint] ~= nil then
+    if MapPins.SupportsPatrol(entry) and MapPins.patrolPoint ~= nil and type(entry.path) == "table" and entry.path[MapPins.patrolPoint] ~= nil then
         return entry.path[MapPins.patrolPoint][1], entry.path[MapPins.patrolPoint][2]
     end
     return entry[2], entry[3]
@@ -10869,7 +11027,7 @@ end
 
 function MapPins.SetActivePos(entry, x, y)
     local rx, ry = MapPins.Round3(x), MapPins.Round3(y)
-    if entry[1] == "boss" and MapPins.patrolPoint ~= nil and type(entry.path) == "table" and entry.path[MapPins.patrolPoint] ~= nil then
+    if MapPins.SupportsPatrol(entry) and MapPins.patrolPoint ~= nil and type(entry.path) == "table" and entry.path[MapPins.patrolPoint] ~= nil then
         entry.path[MapPins.patrolPoint][1] = rx
         entry.path[MapPins.patrolPoint][2] = ry
         if MapPins.patrolPoint == 1 then
@@ -10879,7 +11037,7 @@ function MapPins.SetActivePos(entry, x, y)
         end
         return
     end
-    if entry[1] == "boss" and type(entry.path) == "table" and entry.path[1] ~= nil then
+    if MapPins.SupportsPatrol(entry) and type(entry.path) == "table" and entry.path[1] ~= nil then
         entry.path[1][1] = rx
         entry.path[1][2] = ry
     end
@@ -10888,7 +11046,7 @@ end
 
 function MapPins.AddPatrolPoint(u, v)
     local entry = MapPins.selected
-    if entry == nil or entry[1] ~= "boss" then return end
+    if not MapPins.SupportsPatrol(entry) then return end
     if type(entry.path) ~= "table" or #entry.path == 0 then
         entry.path = {{MapPins.Round3(entry[2]), MapPins.Round3(entry[3])}}
     end
@@ -10902,7 +11060,7 @@ end
 
 function MapPins.RemovePatrolPoint(index)
     local entry = MapPins.selected
-    if entry == nil or entry[1] ~= "boss" or type(entry.path) ~= "table" or #entry.path == 0 then return end
+    if not MapPins.SupportsPatrol(entry) or type(entry.path) ~= "table" or #entry.path == 0 then return end
     local idx = index or MapPins.patrolPoint or #entry.path
     if idx < 1 or idx > #entry.path then return end
     tremove(entry.path, idx)
@@ -10922,7 +11080,7 @@ end
 
 function MapPins.ClearPatrol()
     local entry = MapPins.selected
-    if entry == nil or entry[1] ~= "boss" then return end
+    if not MapPins.SupportsPatrol(entry) then return end
     entry.path = nil
     entry.loop = nil
     entry.speed = nil
@@ -10932,6 +11090,29 @@ function MapPins.ClearPatrol()
     MapPins.Edit(entry, entry.art, entry[2], entry[3])
 end
 
+function MapPins.GetCursorArtPos(art)
+    if art == nil then return nil, nil end
+    local left, top = art:GetLeft(), art:GetTop()
+    local w, h = art:GetWidth(), art:GetHeight()
+    local scale = art:GetEffectiveScale()
+    if left == nil or top == nil or w == nil or w <= 0 or h == nil or h <= 0 or scale == nil or scale <= 0 then return nil, nil end
+    local cx, cy = GetCursorPosition()
+    local u = (cx / scale - left) / w
+    local v = (top - cy / scale) / h
+    if u < 0 or u > 1 or v < 0 or v > 1 then return nil, nil end
+    return u, v
+end
+
+function MapPins.ClosePatrolLoop()
+    local entry = MapPins.selected
+    if not MapPins.SupportsPatrol(entry) or type(entry.path) ~= "table" or #entry.path < 3 then return false end
+    entry.loop = true
+    MapPins.patrolMode = false
+    MapPins.patrolPoint = nil
+    MapPins.Edit(entry, entry.art, entry[2], entry[3])
+    return true
+end
+
 function MapPins.OnPatrolPointClick(index, button, entry)
     if not MapPins.debug or entry == nil then return end
     if MapPins.selected ~= entry then MapPins.selected = entry end
@@ -10939,8 +11120,17 @@ function MapPins.OnPatrolPointClick(index, button, entry)
         MapPins.RemovePatrolPoint(index)
         return
     end
+    if MapPins.patrolMode and index == 1 and type(entry.path) == "table" and #entry.path >= 3 then
+        MapPins.ClosePatrolLoop()
+        return
+    end
     MapPins.patrolPoint = MapPins.patrolPoint == index and nil or index
-    MapPins.Update(compendium.mapView)
+    if compendium ~= nil and compendium.mapView ~= nil then
+        MapPins.Update(compendium.mapView)
+    else
+        MapPins.DebugRefresh()
+    end
+    if AzerothCompendiumAPI ~= nil and AzerothCompendiumAPI.RefreshInstanceMap ~= nil then AzerothCompendiumAPI.RefreshInstanceMap() end
 end
 
 function MapPins.MakeReadOnly(box)
@@ -11249,6 +11439,7 @@ function MapPins.Edit(entry, art, x, y)
     x = max(0, min(1, floor(x * 1000 + 0.5) / 1000))
     y = max(0, min(1, floor(y * 1000 + 0.5) / 1000))
     MapPins.Place(entry, art, x, y)
+    if entry[1] == "level" and AzerothCompendium.InvalidateInstanceLevelPairs ~= nil then AzerothCompendium:InvalidateInstanceLevelPairs() end
     if AzerothCompendium.InvalidateInstancePatrol ~= nil and entry.path ~= nil then AzerothCompendium:InvalidateInstancePatrol(entry.path) end
     if entry.added then
         entry.save.art = art
@@ -11320,14 +11511,14 @@ function MapPins.SetArg(entry, value)
     local targetMaps = target and target.levels or GetInstanceMaps()
     local valid = entry[1] == "boss" and MapPins.FindBoss(value, targetInst) ~= nil or entry[1] == "level" and MapPins.FindLevel(targetMaps, value) ~= nil
     if entry[1] == "marker" or entry[1] == "objective" then valid = value ~= nil and value ~= "" end
-    if entry[1] == "queststart" or entry[1] == "questend" then valid = type(value) == "number" and value > 0 end
+    if entry[1] == "queststart" or entry[1] == "questend" or entry[1] == "npc" then valid = type(value) == "number" and value > 0 end
     if entry[1] == "item" then
         value = MapPins.ParseItemArg(value)
         valid = value ~= nil
     end
 
     if not valid then
-        if entry[1] ~= "entrance" then AzerothCompendium:INFO(format("%s is not a valid %s for this map", tostring(value), entry[1] == "boss" and "NPC ID" or entry[1] == "item" and "item ID" or (entry[1] == "marker" or entry[1] == "objective") and "icon" or (entry[1] == "queststart" or entry[1] == "questend") and "quest ID" or "map ID")) end
+        if entry[1] ~= "entrance" then AzerothCompendium:INFO(format("%s is not a valid %s for this map", tostring(value), (entry[1] == "boss" or entry[1] == "npc") and "NPC ID" or entry[1] == "item" and "item ID" or (entry[1] == "marker" or entry[1] == "objective") and "icon" or (entry[1] == "queststart" or entry[1] == "questend") and "quest ID" or "map ID")) end
         MapPins.DebugRefresh()
         return
     end
@@ -11367,12 +11558,14 @@ function MapPins.HidePickers()
     if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
     if MapPins.questPicker ~= nil then MapPins.questPicker:Hide() end
     if MapPins.itemPicker ~= nil then MapPins.itemPicker:Hide() end
+    if MapPins.npcPicker ~= nil then MapPins.npcPicker:Hide() end
 end
 
 function MapPins.ShowIconPicker(owner, entry)
     if entry == nil then return end
     if MapPins.questPicker ~= nil then MapPins.questPicker:Hide() end
     if MapPins.itemPicker ~= nil then MapPins.itemPicker:Hide() end
+    if MapPins.npcPicker ~= nil then MapPins.npcPicker:Hide() end
     if MapPins.iconPicker == nil then
         local picker = CreateFrame("Frame", "AzerothCompendiumIconPicker", UIParent)
         local cols = 6
@@ -11707,6 +11900,7 @@ function MapPins.ShowQuestPicker(owner, entry, current, onSelect)
     if entry == nil then return end
     if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
     if MapPins.itemPicker ~= nil then MapPins.itemPicker:Hide() end
+    if MapPins.npcPicker ~= nil then MapPins.npcPicker:Hide() end
     if MapPins.questPicker == nil then
         local picker = CreateFrame("Frame", "AzerothCompendiumQuestPicker", UIParent)
         picker:SetSize(360, 380)
@@ -12155,6 +12349,7 @@ function MapPins.ShowItemPicker(owner, entry)
     if entry == nil then return end
     if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
     if MapPins.questPicker ~= nil then MapPins.questPicker:Hide() end
+    if MapPins.npcPicker ~= nil then MapPins.npcPicker:Hide() end
     if MapPins.itemPicker == nil then
         local picker = CreateFrame("Frame", "AzerothCompendiumItemPicker", UIParent)
         picker:SetSize(390, 380)
@@ -12309,6 +12504,362 @@ function MapPins.ShowItemPicker(owner, entry)
     if not AzerothCompendium:IsPlayerMovingSafe() then picker.search:SetFocus() end
 end
 
+function MapPins.GetQuestNpcOptions()
+    local target = MapPins.GetDebugTarget and MapPins.GetDebugTarget() or nil
+    local targetInst = target and target.inst or selectedInstance
+    local targetInstID = targetInst and targetInst.id or nil
+    local targetParentID = targetInst and targetInst.parentID or nil
+    local index = AzerothCompendium:GetQuestNpcIndex()
+    local questOptions = MapPins.GetQuestOptions()
+    local scopeQuests = {}
+    for _, opt in ipairs(questOptions) do
+        scopeQuests[opt[2]] = true
+    end
+    local bossNpcs = {}
+    if targetInst ~= nil then
+        for _, boss in ipairs(targetInst.bosses or {}) do
+            for _, id in ipairs(boss.npcs or {}) do
+                bossNpcs[id] = true
+            end
+        end
+    end
+
+    local options = {}
+    local seen = {}
+    local function AddNpc(rec, inInstance)
+        if rec == nil or seen[rec.id] then return end
+        seen[rec.id] = true
+        local qParts = {}
+        local qSeen = {}
+        for _, qid in ipairs(rec.starts or {}) do
+            if not qSeen[qid] then
+                qSeen[qid] = true
+                tinsert(qParts, AzerothCompendium:GetQuestNameByID(qid) or tostring(qid))
+            end
+        end
+        for _, qid in ipairs(rec.ends or {}) do
+            if not qSeen[qid] then
+                qSeen[qid] = true
+                tinsert(qParts, AzerothCompendium:GetQuestNameByID(qid) or tostring(qid))
+            end
+        end
+        local questCount = #qParts
+        tinsert(options, {
+            format("%s (%d)", rec.name, rec.id),
+            rec.id,
+            name = rec.name,
+            lower = Lower(rec.name .. " " .. table.concat(qParts, " ")),
+            nameLower = Lower(rec.name),
+            idText = tostring(rec.id),
+            questCount = questCount,
+            inInstance = inInstance == true,
+            isBoss = bossNpcs[rec.id] == true,
+        })
+    end
+
+    for _, rec in pairs(index) do
+        local inInst = (targetInstID ~= nil and rec.instances[targetInstID] == true) or (targetParentID ~= nil and rec.instances[targetParentID] == true)
+        if inInst then
+            AddNpc(rec, true)
+        else
+            local matchesScope = false
+            for _, qid in ipairs(rec.starts or {}) do
+                if scopeQuests[qid] then
+                    matchesScope = true
+                    break
+                end
+            end
+            if not matchesScope then
+                for _, qid in ipairs(rec.ends or {}) do
+                    if scopeQuests[qid] then
+                        matchesScope = true
+                        break
+                    end
+                end
+            end
+            if matchesScope then AddNpc(rec, false) end
+        end
+    end
+
+    table.sort(options, function(a, b)
+        if a.inInstance ~= b.inInstance then return a.inInstance end
+        if a.isBoss ~= b.isBoss then return not a.isBoss end
+        if a.nameLower ~= b.nameLower then return a.nameLower < b.nameLower end
+        return a[2] < b[2]
+    end)
+    return options
+end
+
+function MapPins.RefreshNpcPicker(scrollToCurrent)
+    local picker = MapPins.npcPicker
+    if picker == nil then return end
+    local query = picker.search ~= nil and (picker.search:GetText() or "") or ""
+    local cleanQuery = Lower(strtrim(query))
+    local total = #(picker.options or {})
+    local rows = {}
+    if cleanQuery ~= "" then
+        local tokens = {}
+        for token in string.gmatch(cleanQuery, "%S+") do
+            tinsert(tokens, token)
+        end
+        local exactID = tonumber(cleanQuery)
+        local hasExactID = false
+        for _, opt in ipairs(picker.options or {}) do
+            local matched = true
+            for _, token in ipairs(tokens) do
+                if string.find(opt.lower or "", token, 1, true) == nil and string.find(opt.idText or "", token, 1, true) == nil then
+                    matched = false
+                    break
+                end
+            end
+            if matched then
+                if exactID ~= nil and opt[2] == exactID then hasExactID = true end
+                tinsert(rows, {opt = opt})
+            end
+        end
+        if exactID ~= nil and exactID > 0 and exactID == floor(exactID) and not hasExactID then
+            local info = AzerothCompendium:GetQuestNpcInfo(exactID)
+            local customRow = {
+                isCustomID = true,
+                opt = {
+                    format("Use NPC ID %d", exactID),
+                    exactID,
+                    name = info and info.name or format("NPC %d", exactID),
+                    questCount = info and (#info.starts + #info.ends) or 0,
+                },
+            }
+            if #rows == 0 then tinsert(rows, 1, customRow) else tinsert(rows, customRow) end
+        end
+        picker.title:SetText(format("Select Quest NPC (%d / %d)", #rows, total))
+    else
+        for _, opt in ipairs(picker.options or {}) do
+            tinsert(rows, {opt = opt})
+        end
+        picker.title:SetText(format("Select Quest NPC (%d)", total))
+    end
+
+    picker.filteredRows = rows
+    if picker.placeholder ~= nil then picker.placeholder:SetShown(query == "") end
+    if picker.clearBtn ~= nil then picker.clearBtn:SetShown(query ~= "") end
+
+    local rowH = 24
+    local rowW = picker.child:GetWidth()
+    if rowW == nil or rowW < 100 then rowW = 336 end
+    local currentRowIndex = nil
+    for index, data in ipairs(rows) do
+        local btn = picker.rows[index]
+        if btn == nil then
+            btn = CreateFrame("Button", nil, picker.child)
+            btn:SetSize(rowW, rowH)
+            btn.bg = btn:CreateTexture(nil, "BACKGROUND")
+            btn.bg:SetAllPoints(btn)
+            btn.accent = btn:CreateTexture(nil, "BORDER")
+            btn.accent:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+            btn.accent:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+            btn.accent:SetWidth(2)
+            btn.accent:SetColorTexture(1, 0.82, 0.2, 1)
+            btn.accent:Hide()
+            btn.hl = btn:CreateTexture(nil, "HIGHLIGHT")
+            btn.hl:SetAllPoints(btn)
+            btn.hl:SetColorTexture(1, 1, 1, 0.14)
+            btn.leftText = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            btn.leftText:SetPoint("LEFT", btn, "LEFT", 6, 0)
+            btn.leftText:SetJustifyH("LEFT")
+            btn.leftText:SetWordWrap(false)
+            btn.rightText = btn:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            btn.rightText:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+            btn.rightText:SetJustifyH("RIGHT")
+            btn.rightText:SetWordWrap(false)
+            btn.leftText:SetPoint("RIGHT", btn.rightText, "LEFT", -6, 0)
+            btn:SetScript("OnEnter", function(sel)
+                local d = sel.rowData
+                if d == nil or d.opt == nil then return end
+                GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+                AzerothCompendium:AddQuestNpcTooltip(GameTooltip, d.opt[2], d.opt.name, true, nil, nil, nil, true)
+                GameTooltip:AddLine(format("NPC ID: %d", d.opt[2]), 0.65, 0.65, 0.65)
+                GameTooltip:Show()
+            end)
+            btn:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+            btn:SetScript("OnClick", function(sel)
+                local d = sel.rowData
+                if d == nil or d.opt == nil then return end
+                local cb = picker.onSelect
+                local id = d.opt[2]
+                picker:Hide()
+                if cb ~= nil then cb(id) end
+            end)
+            picker.rows[index] = btn
+        end
+        btn.rowData = data
+        btn:SetWidth(rowW)
+        btn:ClearAllPoints()
+        btn:SetPoint("TOPLEFT", picker.child, "TOPLEFT", 0, -((index - 1) * rowH))
+        local opt = data.opt
+        local selected = picker.current ~= nil and opt[2] == picker.current
+        if selected then currentRowIndex = index end
+        if selected then
+            btn.bg:SetColorTexture(0.24, 0.20, 0.08, 0.92)
+        elseif index % 2 == 0 then
+            btn.bg:SetColorTexture(0.10, 0.10, 0.13, 0.7)
+        else
+            btn.bg:SetColorTexture(0.08, 0.08, 0.10, 0.7)
+        end
+        btn.accent:SetShown(selected)
+        local tag = opt.inInstance and "|cff66e0ff[Inst]|r " or ""
+        local countSuffix = (opt.questCount or 0) > 0 and format(" |cff999999(%dq)|r", opt.questCount) or ""
+        if data.isCustomID then
+            btn.leftText:SetTextColor(0.45, 1, 0.55)
+            btn.leftText:SetText(format("Use NPC ID %d: %s", opt[2], opt.name or ""))
+        elseif selected then
+            btn.leftText:SetTextColor(1, 0.9, 0.35)
+            btn.leftText:SetText(tag .. (opt.name or tostring(opt[2])) .. countSuffix)
+        else
+            btn.leftText:SetTextColor(0.95, 0.95, 0.95)
+            btn.leftText:SetText(tag .. (opt.name or tostring(opt[2])) .. countSuffix)
+        end
+        btn.rightText:SetTextColor(0.65, 0.65, 0.7)
+        btn.rightText:SetText(tostring(opt[2]))
+        btn:Show()
+    end
+
+    for index = #rows + 1, #picker.rows do
+        picker.rows[index]:Hide()
+    end
+
+    if picker.emptyText ~= nil then picker.emptyText:SetShown(#rows == 0) end
+    local contentH = max(10, #rows * rowH)
+    picker.child:SetHeight(contentH)
+    if picker.scroll.UpdateScrollChildRect ~= nil then picker.scroll:UpdateScrollChildRect() end
+    local viewH = picker.scroll:GetHeight() or 310
+    local maxScroll = max(0, contentH - viewH)
+    if scrollToCurrent and currentRowIndex ~= nil then
+        picker.scroll:SetVerticalScroll(max(0, min(maxScroll, (currentRowIndex - 3) * rowH)))
+    else
+        local curScroll = picker.scroll:GetVerticalScroll() or 0
+        if curScroll > maxScroll then picker.scroll:SetVerticalScroll(maxScroll) end
+    end
+end
+
+function MapPins.ShowNpcPicker(owner, entry)
+    if entry == nil then return end
+    if MapPins.iconPicker ~= nil then MapPins.iconPicker:Hide() end
+    if MapPins.questPicker ~= nil then MapPins.questPicker:Hide() end
+    if MapPins.itemPicker ~= nil then MapPins.itemPicker:Hide() end
+    if MapPins.npcPicker == nil then
+        local picker = CreateFrame("Frame", "AzerothCompendiumNpcPicker", UIParent)
+        picker:SetSize(380, 380)
+        picker:SetFrameStrata("FULLSCREEN_DIALOG")
+        picker:SetClampedToScreen(true)
+        picker:EnableMouse(true)
+        picker:SetMovable(true)
+        picker:RegisterForDrag("LeftButton")
+        picker:SetScript("OnDragStart", picker.StartMoving)
+        picker:SetScript("OnDragStop", picker.StopMovingOrSizing)
+        MapPins.ApplyPanelStyle(picker)
+
+        picker.title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        picker.title:SetPoint("TOPLEFT", picker, "TOPLEFT", 10, -7)
+        picker.title:SetTextColor(1, 0.86, 0.4)
+        picker.title:SetText("Select Quest NPC")
+
+        picker.close = MapPins.CreateButton(picker, "x", 20, function() picker:Hide() end)
+        picker.close:SetSize(20, 18)
+        picker.close:SetPoint("TOPRIGHT", picker, "TOPRIGHT", -4, -3)
+
+        picker.search = CreateTemplated("EditBox", nil, picker, {"InputBoxTemplate"})
+        picker.search:SetSize(330, 20)
+        picker.search:SetPoint("TOPLEFT", picker, "TOPLEFT", 14, -32)
+        picker.search:SetAutoFocus(false)
+        if picker.search:GetFontObject() == nil then picker.search:SetFontObject(ChatFontNormal) end
+
+        picker.placeholder = picker.search:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        picker.placeholder:SetPoint("LEFT", picker.search, "LEFT", 4, 0)
+        picker.placeholder:SetText("Search NPC name, quest or NPC ID...")
+
+        picker.clearBtn = MapPins.CreateButton(picker, "x", 20, function()
+            picker.search:SetText("")
+            picker.search:SetFocus()
+            picker.scroll:SetVerticalScroll(0)
+            MapPins.RefreshNpcPicker(false)
+        end)
+        picker.clearBtn:SetSize(20, 18)
+        picker.clearBtn:SetPoint("LEFT", picker.search, "RIGHT", 4, 0)
+        picker.clearBtn:Hide()
+
+        picker.search:SetScript("OnTextChanged", function(sel, userInput)
+            if AzerothCompendium:HandleSearchMovementGuard(sel, userInput) then return end
+            if picker.scroll ~= nil then picker.scroll:SetVerticalScroll(0) end
+            MapPins.RefreshNpcPicker(false)
+        end)
+        picker.search:SetScript("OnEnterPressed", function(sel)
+            sel:ClearFocus()
+            local first = picker.filteredRows and picker.filteredRows[1]
+            if first ~= nil and first.opt ~= nil then
+                local cb = picker.onSelect
+                local id = first.opt[2]
+                picker:Hide()
+                if cb ~= nil then cb(id) end
+            end
+        end)
+        picker.search:SetScript("OnEscapePressed", function(sel)
+            if (sel:GetText() or "") ~= "" then
+                sel:SetText("")
+                MapPins.RefreshNpcPicker(false)
+            else
+                sel:ClearFocus()
+                picker:Hide()
+            end
+        end)
+
+        picker.scroll = CreateTemplated("ScrollFrame", nil, picker, {"UIPanelScrollFrameTemplate"})
+        picker.scroll:SetPoint("TOPLEFT", picker, "TOPLEFT", 10, -58)
+        picker.scroll:SetPoint("BOTTOMRIGHT", picker, "BOTTOMRIGHT", -30, 8)
+        picker.scroll:EnableMouseWheel(true)
+        picker.scroll:SetScript("OnMouseWheel", function(sel, delta)
+            local step = 72
+            local cur = sel:GetVerticalScroll() or 0
+            local maxScroll = max(0, (picker.child:GetHeight() or 0) - (sel:GetHeight() or 310))
+            sel:SetVerticalScroll(max(0, min(maxScroll, cur - delta * step)))
+        end)
+
+        picker.child = CreateFrame("Frame", nil, picker.scroll)
+        picker.child:SetSize(336, 10)
+        picker.scroll:SetScrollChild(picker.child)
+
+        picker.emptyText = picker:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        picker.emptyText:SetPoint("CENTER", picker.scroll, "CENTER", 0, 0)
+        picker.emptyText:SetText("No matching NPCs (type an NPC ID and press Enter)")
+        picker.emptyText:Hide()
+
+        picker.rows = {}
+        picker:Hide()
+        MapPins.npcPicker = picker
+    end
+
+    local picker = MapPins.npcPicker
+    if picker:IsShown() and picker.entry == entry and picker.owner == owner then
+        picker:Hide()
+        return
+    end
+
+    picker.entry = entry
+    picker.owner = owner
+    picker.current = type(entry[4]) == "number" and entry[4] > 0 and entry[4] or nil
+    picker.options = MapPins.GetQuestNpcOptions()
+    picker.onSelect = function(value) MapPins.SetArg(entry, value) end
+    picker.search:SetText("")
+    picker:ClearAllPoints()
+    if owner ~= nil then
+        picker:SetPoint("TOPLEFT", owner, "TOPRIGHT", 6, 20)
+    else
+        picker:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    picker:Show()
+    picker:Raise()
+    MapPins.RefreshNpcPicker(true)
+    if not AzerothCompendium:IsPlayerMovingSafe() then picker.search:SetFocus() end
+end
+
 function MapPins.ShowArgMenu(owner, entry)
     if entry[1] == "marker" or entry[1] == "objective" then
         MapPins.ShowIconPicker(owner, entry)
@@ -12320,6 +12871,10 @@ function MapPins.ShowArgMenu(owner, entry)
     end
     if entry[1] == "item" then
         MapPins.ShowItemPicker(owner, entry)
+        return
+    end
+    if entry[1] == "npc" then
+        MapPins.ShowNpcPicker(owner, entry)
         return
     end
     local target = MapPins.GetDebugTarget()
@@ -12342,6 +12897,17 @@ function MapPins.ShowArgMenu(owner, entry)
     end
 
     MapPins.ShowMenu(owner, options, entry[4], function(value) MapPins.SetArg(entry, value) end)
+end
+
+function MapPins.ShowPairMenu(owner, entry)
+    local options = {{"Auto", ""}}
+    for _, letter in ipairs({"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"}) do
+        tinsert(options, {letter, letter})
+    end
+    MapPins.ShowMenu(owner, options, entry.pair or "", function(value)
+        entry.pair = value ~= "" and value or nil
+        MapPins.Edit(entry, entry.art, entry[2], entry[3])
+    end)
 end
 
 function MapPins.ShowMapMenu(owner, entry)
@@ -12435,6 +13001,9 @@ function MapPins.Add(kind, up)
         end
 
         arg = quests[1][2]
+    elseif kind == "npc" then
+        local npcs = MapPins.GetQuestNpcOptions()
+        arg = #npcs > 0 and npcs[1][2] or 0
     elseif kind == "objective" then
         arg = MapPins.markerIcons[1][2]
         local quests = MapPins.GetQuestOptions()
@@ -12473,8 +13042,13 @@ function MapPins.Add(kind, up)
     if AzerothCompendiumAPI ~= nil and AzerothCompendiumAPI.RefreshInstanceMap ~= nil then AzerothCompendiumAPI.RefreshInstanceMap() end
     if kind == "item" then
         MapPins.ShowItemPicker(MapPins.editor.arg, MapPins.selected)
+    elseif kind == "npc" then
+        MapPins.ShowNpcPicker(MapPins.editor.arg, MapPins.selected)
     elseif kind == "queststart" or kind == "questend" then
         MapPins.ShowArgMenu(MapPins.editor.arg, MapPins.selected)
+    elseif kind == "npc" then
+        local npcs = MapPins.GetQuestNpcOptions()
+        arg = #npcs > 0 and npcs[1][2] or 0
     elseif kind == "objective" then
         MapPins.ShowIconPicker(MapPins.editor.arg, MapPins.selected)
     end
@@ -12491,7 +13065,9 @@ function MapPins.GetNpcName(npcID)
             end
         end
     end
-    return MapPins.names[npcID]
+    if MapPins.names[npcID] ~= nil then return MapPins.names[npcID] end
+    local qnpc = AzerothCompendium:GetQuestNpcInfo(npcID)
+    return qnpc and qnpc.name or nil
 end
 
 function MapPins.FormatEntry(entry)
@@ -12518,7 +13094,7 @@ function MapPins.FormatEntry(entry)
     if patrolStr ~= nil then text = text .. ", " .. patrolStr end
     text = text .. "},"
     local primaryQuest = MapPins.GetPrimaryQuestID(questVal)
-    local name = entry[1] == "boss" and MapPins.GetNpcName(src[4]) or entry[1] == "item" and MapPins.GetItemName(src[4]) or (entry[1] == "queststart" or entry[1] == "questend") and type(src[4]) == "number" and AzerothCompendium:GetQuestNameByID(src[4]) or (entry[1] == "marker" or entry[1] == "objective") and (entry.tip or primaryQuest ~= nil and AzerothCompendium:GetQuestNameByID(primaryQuest)) or nil
+    local name = (entry[1] == "boss" or entry[1] == "npc") and MapPins.GetNpcName(src[4]) or entry[1] == "item" and MapPins.GetItemName(src[4]) or (entry[1] == "queststart" or entry[1] == "questend") and type(src[4]) == "number" and AzerothCompendium:GetQuestNameByID(src[4]) or (entry[1] == "marker" or entry[1] == "objective") and (entry.tip or primaryQuest ~= nil and AzerothCompendium:GetQuestNameByID(primaryQuest)) or nil
     local mapInfo = C_Map ~= nil and C_Map.GetMapInfo ~= nil and C_Map.GetMapInfo(src[1]) or nil
     local zonePrefix = mapInfo ~= nil and mapInfo.name ~= nil and mapInfo.mapType ~= nil and mapInfo.mapType <= 3 and mapInfo.name or nil
     if zonePrefix and name then
@@ -12539,6 +13115,7 @@ end
 function MapPins.GetEntryTitle(entry)
     local suffix = entry.deleted and " (deleted)" or entry.added and " (added)" or ""
     if entry[1] == "boss" then return format("boss: %s (%d)%s", MapPins.GetNpcName(entry[4]) or "?", entry[4], suffix) end
+    if entry[1] == "npc" then return format("npc: %s (%d)%s", MapPins.GetNpcName(entry[4]) or "?", entry[4], suffix) end
     if entry[1] == "level" then return format("level change -> %d%s", entry[4], suffix) end
     if entry[1] == "item" then return format("item: %s (%d)%s", MapPins.GetItemName(entry[4]), entry[4], suffix) end
     if entry[1] == "queststart" or entry[1] == "questend" then return format("%s: %s (%d)%s", entry[1] == "queststart" and "quest start" or "quest end", AzerothCompendium:GetQuestNameByID(entry[4]), entry[4], suffix) end
@@ -12623,6 +13200,7 @@ function MapPins.RegisterWorldMapDebugHook()
             if MapPins.iconPicker ~= nil and MapPins.iconPicker:IsShown() and MapPins.iconPicker:IsMouseOver() then return true end
             if MapPins.questPicker ~= nil and MapPins.questPicker:IsShown() and MapPins.questPicker:IsMouseOver() then return true end
             if MapPins.itemPicker ~= nil and MapPins.itemPicker:IsShown() and MapPins.itemPicker:IsMouseOver() then return true end
+            if MapPins.npcPicker ~= nil and MapPins.npcPicker:IsShown() and MapPins.npcPicker:IsMouseOver() then return true end
             return false
         end,
         onWorldMapChanged = function()
@@ -12650,6 +13228,7 @@ function MapPins.RegisterWorldMapDebugHook()
                     end
                 elseif kind == "level" then
                     local row = {"level", entry[2], entry[3], entry[4], entry[5] == true}
+                    if type(entry.pair) == "string" and entry.pair ~= "" then row.pair = entry.pair end
                     row.debugEntry = entry
                     tinsert(rows, row)
                 elseif kind == "item" and type(entry[4]) == "number" then
@@ -12660,6 +13239,16 @@ function MapPins.RegisterWorldMapDebugHook()
                 elseif (kind == "queststart" or kind == "questend") and type(entry[4]) == "number" then
                     local row = {kind, entry[2], entry[3], entry[4], AzerothCompendium:GetQuestNameByID(entry[4])}
                     if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
+                    row.debugEntry = entry
+                    tinsert(rows, row)
+                elseif kind == "npc" and type(entry[4]) == "number" then
+                    local row = {"npc", entry[2], entry[3], entry[4], MapPins.GetNpcName(entry[4]) or format("NPC %d", entry[4])}
+                    if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
+                    if type(entry.path) == "table" and #entry.path >= 2 then
+                        row.path = entry.path
+                        row.loop = entry.loop == true
+                        row.speed = entry.speed
+                    end
                     row.debugEntry = entry
                     tinsert(rows, row)
                 elseif (kind == "marker" or kind == "objective") and entry[4] ~= nil and entry[4] ~= "" then
@@ -12682,6 +13271,29 @@ function MapPins.RegisterWorldMapDebugHook()
         end,
         onPinClick = function(pin, button)
             local entry = pin ~= nil and pin.row ~= nil and pin.row.debugEntry or nil
+            if button == "LeftButton" and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsDrawing() and pin ~= nil and pin.row ~= nil then
+                AzerothCompendium:HideGameTooltip()
+                local target = MapPins.GetDebugTarget()
+                if target ~= nil and target.art ~= nil then
+                    local cu, cv = MapPins.GetCursorArtPos(target.frame)
+                    if AzerothCompendium.InstanceRouteDebug:HandlePinClick(pin.row[1], target.art, pin.row[2], pin.row[3], pin.row[4], button, cu, cv, pin.row[1] == "level" and pin.row.pair or pin.row.label) then return true end
+                end
+            end
+            if button == "LeftButton" and MapPins.patrolMode and MapPins.SupportsPatrol(MapPins.selected) then
+                AzerothCompendium:HideGameTooltip()
+                if entry == MapPins.selected then
+                    if type(MapPins.selected.path) == "table" and #MapPins.selected.path >= 3 then
+                        MapPins.ClosePatrolLoop()
+                    end
+                    return true
+                end
+                local target = MapPins.GetDebugTarget()
+                if target ~= nil and target.art == MapPins.selected.art then
+                    local u, v = MapPins.GetCursorArtPos(target.frame)
+                    if u ~= nil then MapPins.AddPatrolPoint(u, v) end
+                end
+                return true
+            end
             if button ~= "RightButton" or entry == nil then return false end
             AzerothCompendium:HideGameTooltip()
             if MapPins.selected ~= entry then
@@ -12695,12 +13307,15 @@ function MapPins.RegisterWorldMapDebugHook()
             return true
         end,
         onCanvasClick = function(info, u, v, button)
-            if button ~= "LeftButton" or not IsShiftKeyDown() or MapPins.selected == nil or info == nil then return false end
+            if button == "LeftButton" and info ~= nil and AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsDrawing() and AzerothCompendium.InstanceRouteDebug:HandleCanvasClick(info.key or info.id, u, v, button) then return true end
+            if button ~= "LeftButton" or MapPins.selected == nil or info == nil then return false end
             local entry = MapPins.selected
-            if entry[1] == "boss" and MapPins.patrolMode then
+            if MapPins.SupportsPatrol(entry) and MapPins.patrolMode then
+                if info.key ~= nil and entry.art ~= info.key then return false end
                 MapPins.AddPatrolPoint(u, v)
                 return true
             end
+            if not IsShiftKeyDown() then return false end
             MapPins.SetActivePos(entry, u, v)
             return true
         end,
@@ -12729,11 +13344,7 @@ function MapPins.RegisterWorldMapDebugHook()
             return 1
         end,
         getPatrolDebug = function()
-            return {
-                selected = MapPins.selected,
-                point = MapPins.patrolPoint,
-                preview = MapPins.patrolPreview == true,
-            }
+            return MapPins.selected, MapPins.patrolPoint, not MapPins.patrolPreview, MapPins.patrolMode == true
         end,
         onPatrolPointClick = function(index, button, entry)
             MapPins.OnPatrolPointClick(index, button, entry)
@@ -12766,7 +13377,7 @@ function MapPins.CreateDebugUI()
     local font, size = cursor.text:GetFont()
     if font ~= nil then cursor.text:SetFont(font, size, "OUTLINE") end
     cursor:SetScript("OnUpdate", AzerothCompendium.Profile("compendium MapPinCursor OnUpdate", function()
-        if (MapPins.editor ~= nil and MapPins.editor:IsShown() and MapPins.editor:IsMouseOver()) or (MapPins.output ~= nil and MapPins.output:IsShown() and MapPins.output:IsMouseOver()) or (MapPins.iconPicker ~= nil and MapPins.iconPicker:IsShown() and MapPins.iconPicker:IsMouseOver()) or (MapPins.questPicker ~= nil and MapPins.questPicker:IsShown() and MapPins.questPicker:IsMouseOver()) or (MapPins.itemPicker ~= nil and MapPins.itemPicker:IsShown() and MapPins.itemPicker:IsMouseOver()) then
+        if (MapPins.editor ~= nil and MapPins.editor:IsShown() and MapPins.editor:IsMouseOver()) or (MapPins.output ~= nil and MapPins.output:IsShown() and MapPins.output:IsMouseOver()) or (MapPins.iconPicker ~= nil and MapPins.iconPicker:IsShown() and MapPins.iconPicker:IsMouseOver()) or (MapPins.questPicker ~= nil and MapPins.questPicker:IsShown() and MapPins.questPicker:IsMouseOver()) or (MapPins.itemPicker ~= nil and MapPins.itemPicker:IsShown() and MapPins.itemPicker:IsMouseOver()) or (MapPins.npcPicker ~= nil and MapPins.npcPicker:IsShown() and MapPins.npcPicker:IsMouseOver()) or (AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsMouseOver()) then
             cursor.text:Hide()
             return
         end
@@ -12797,7 +13408,14 @@ function MapPins.CreateDebugUI()
         local ux, uy = cx / uiScale, cy / uiScale
         local header = target.name ~= nil and target.name ~= "" and format("Map ID: %d (%s)", target.art, target.name) or format("Map ID: %d", target.art)
         if target.stitched then header = header .. " [disable One Map stitch]" end
-        cursor.text:SetText(format("%s\n%.3f, %.3f", header, x, y))
+        local drawLine = ""
+        if AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:IsDrawing() then
+            drawLine = AzerothCompendium.InstanceRouteDebug:GetCursorHint(target.art) or ""
+        elseif MapPins.patrolMode and MapPins.SupportsPatrol(MapPins.selected) and target.art == MapPins.selected.art then
+            local canClose = type(MapPins.selected.path) == "table" and #MapPins.selected.path >= 3 and MapPins.selected.loop ~= true
+            drawLine = canClose and "\n|cff40ff70[DRAW PATH]|r Click: add pt | Pt 1: loop" or "\n|cff40ff70[DRAW PATH]|r Left-click: add point"
+        end
+        cursor.text:SetText(format("%s\n%.3f, %.3f%s", header, x, y, drawLine))
         cursor.text:ClearAllPoints()
         cursor.text:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", ux + 18, uy - 8)
         cursor.text:Show()
@@ -12889,6 +13507,11 @@ function MapPins.CreateDebugUI()
     end)
 
     editor.up:SetPoint("LEFT", editor.delete, "RIGHT", 6, 0)
+    editor.pair = MapPins.CreateButton(editor, "Pair: Auto", 82, function(sel)
+        local entry = MapPins.selected
+        if entry ~= nil and entry[1] == "level" then MapPins.ShowPairMenu(sel, entry) end
+    end)
+    editor.pair:SetPoint("LEFT", editor.up, "RIGHT", 6, 0)
     editor.arg = MapPins.CreateButton(editor, "", 292, function(sel) if MapPins.selected ~= nil then MapPins.ShowArgMenu(sel, MapPins.selected) end end)
     editor.arg:SetPoint("TOPLEFT", editor, "TOPLEFT", 10, -198)
     editor.texts = {
@@ -12927,8 +13550,9 @@ function MapPins.CreateDebugUI()
     patrol.status:SetWidth(292)
     patrol.status:SetJustifyH("LEFT")
     patrol.status:SetWordWrap(false)
-    patrol.editBtn = MapPins.CreateButton(patrol, "Edit Path", 84, function()
+    patrol.editBtn = MapPins.CreateButton(patrol, "Draw Path", 84, function()
         MapPins.patrolMode = not MapPins.patrolMode
+        if MapPins.patrolMode then MapPins.patrolPreview = false end
         if compendium ~= nil and compendium.mapView ~= nil then MapPins.Update(compendium.mapView) else MapPins.DebugRefresh() end
         if AzerothCompendiumAPI ~= nil and AzerothCompendiumAPI.RefreshInstanceMap ~= nil then AzerothCompendiumAPI.RefreshInstanceMap() end
     end)
@@ -12947,7 +13571,7 @@ function MapPins.CreateDebugUI()
     patrol.pinBtn:SetPoint("LEFT", patrol.clearBtn, "RIGHT", 4, 0)
     patrol.loopBtn = MapPins.CreateButton(patrol, "Ping-Pong", 84, function()
         local entry = MapPins.selected
-        if entry == nil or entry[1] ~= "boss" then return end
+        if not MapPins.SupportsPatrol(entry) then return end
         entry.loop = entry.loop ~= true or nil
         MapPins.Edit(entry, entry.art, entry[2], entry[3])
     end)
@@ -12964,7 +13588,7 @@ function MapPins.CreateDebugUI()
         local val = tonumber(sel:GetText():gsub(",", "."))
         sel:ClearFocus()
         local entry = MapPins.selected
-        if entry ~= nil and entry[1] == "boss" and val ~= nil and val >= 0.002 and val <= 0.5 then
+        if MapPins.SupportsPatrol(entry) and val ~= nil and val >= 0.002 and val <= 0.5 then
             entry.speed = floor(val * 1000 + 0.5) / 1000
             MapPins.Edit(entry, entry.art, entry[2], entry[3])
         else
@@ -12986,7 +13610,7 @@ function MapPins.CreateDebugUI()
     patrol.hint:SetWidth(292)
     patrol.hint:SetJustifyH("LEFT")
     patrol.hint:SetWordWrap(false)
-    patrol.hint:SetText("Shift+Click map: add point / move | R-Click dot: remove")
+    patrol.hint:SetText("Draw Path: click pts | Shift+Click: move | R-Click: del")
     patrol:Hide()
     editor.patrol = patrol
     MapPins.editor = editor
@@ -13049,7 +13673,7 @@ function MapPins.CreateDebugUI()
 
     output.addButtons = {}
     local lastAdd = nil
-    for _, def in ipairs({{"+ Entrance", 82, "entrance", nil, true}, {"+ Boss", 60, "boss", nil, true}, {"+ Quest item", 92, "item", nil, false}, {"+ Objective", 86, "objective", nil, false}, {"+ Marker", 68, "marker", nil, false}, {"+ Quest start", 92, "queststart", nil, false}, {"+ Quest end", 82, "questend", nil, false}, {"+ Level up", 80, "level", true, true}, {"+ Level down", 92, "level", nil, true}}) do
+    for _, def in ipairs({{"+ Entrance", 82, "entrance", nil, true}, {"+ Boss", 60, "boss", nil, true}, {"+ NPC", 56, "npc", nil, false}, {"+ Quest item", 92, "item", nil, false}, {"+ Objective", 86, "objective", nil, false}, {"+ Marker", 68, "marker", nil, false}, {"+ Quest start", 92, "queststart", nil, false}, {"+ Quest end", 82, "questend", nil, false}, {"+ Level up", 80, "level", true, true}, {"+ Level down", 92, "level", nil, true}}) do
         local button = MapPins.CreateButton(output, def[1], def[2], function() MapPins.Add(def[3], def[4]) end)
         button.instanceOnly = def[5] == true
         if lastAdd == nil then
@@ -13087,6 +13711,8 @@ function MapPins.CreateDebugUI()
 
         ACOTAB["MAPPINEDITS"] = {}
         ACOTAB["MAPPINADDS"] = {}
+        if AzerothCompendium.InvalidateInstanceLevelPairs ~= nil then AzerothCompendium:InvalidateInstanceLevelPairs() end
+        if AzerothCompendium.InstanceRouteDebug ~= nil then AzerothCompendium.InstanceRouteDebug:ResetAll(MapPins.GetRouteHost()) end
         MapPins.selected = nil
         MapPins.patrolPoint = nil
         MapPins.patrolMode = false
@@ -13102,9 +13728,64 @@ function MapPins.CreateDebugUI()
     output.reset:SetPoint("LEFT", output.select, "RIGHT", 6, 0)
     output.help = MapPins.CreateButton(output, "Help", 60, function() AzerothCompendium:PrintMapPinDebugHelp() end)
     output.help:SetPoint("LEFT", output.reset, "RIGHT", 6, 0)
+    output.addRoute = MapPins.CreateButton(output, "Add Route", 86, function()
+        if AzerothCompendium.InstanceRouteDebug == nil then return end
+        MapPins.patrolMode = false
+        AzerothCompendium.InstanceRouteDebug:Open(MapPins.GetRouteHost(), true)
+    end)
+    output.addRoute:SetPoint("LEFT", output.help, "RIGHT", 6, 0)
     output.close = MapPins.CreateButton(output, "Close", 72, function() AzerothCompendium:ToggleMapPinDebug() end)
     output.close:SetPoint("BOTTOMRIGHT", output, "BOTTOMRIGHT", -10, 8)
     MapPins.output = output
+end
+
+function MapPins.GetRouteHost()
+    if MapPins.routeHost == nil then
+        MapPins.routeHost = {
+            getTarget = function()
+                local target = MapPins.GetDebugTarget()
+                if target == nil or target.inst == nil then return nil end
+                return {
+                    instanceID = target.inst.id,
+                    instanceName = AzerothCompendium:GetInstanceName(target.inst),
+                    art = target.art,
+                    frame = target.frame,
+                    levels = target.levels,
+                }
+            end,
+            switchFloor = function(destArt)
+                local target = MapPins.GetDebugTarget()
+                if target ~= nil and target.kind == "worldmap_instance" then
+                    if AzerothCompendiumAPI ~= nil and AzerothCompendiumAPI.SelectWorldMapInstanceLevel ~= nil then
+                        AzerothCompendiumAPI.SelectWorldMapInstanceLevel(destArt)
+                    end
+                    return
+                end
+                local level = MapPins.FindLevel(GetInstanceMaps(), destArt)
+                if level ~= nil then SelectMapLevel(level) end
+            end,
+            getBossName = function(npcID) return MapPins.GetNpcName(npcID) or tostring(npcID) end,
+            getLevelName = function(artID)
+                local maps = GetInstanceMaps()
+                local idx = MapPins.FindLevel(maps, artID)
+                if idx ~= nil then return GetMapLevelLabel(maps, idx) end
+                return tostring(artID)
+            end,
+            getSavedStore = function()
+                ACOTAB = ACOTAB or {}
+                return ACOTAB
+            end,
+            onChanged = function()
+                if compendium ~= nil and compendium.mapView ~= nil then
+                    MapPins.Update(compendium.mapView)
+                else
+                    MapPins.DebugRefresh()
+                end
+                if AzerothCompendiumAPI ~= nil and AzerothCompendiumAPI.RefreshInstanceMap ~= nil then AzerothCompendiumAPI.RefreshInstanceMap() end
+            end,
+        }
+    end
+    return MapPins.routeHost
 end
 
 function MapPins.GetVersionHeader()
@@ -13181,12 +13862,21 @@ function MapPins.DebugRefresh()
     end
 
     table.sort(lines)
+    local routeLines = AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug:FormatExportLines(MapPins.GetNpcName) or {}
+    if #routeLines > 0 then
+        if #lines > 0 then tinsert(lines, "") end
+        tinsert(lines, "-- INSTANCEROUTES")
+        for _, rline in ipairs(routeLines) do tinsert(lines, rline) end
+    end
     local targetTag = target ~= nil and target.art ~= nil and format(" | Map %d%s", target.art, target.name and (" (" .. target.name .. ")") or "") or ""
     MapPins.output.title:SetText(format("Map pin corrections (%d)%s", #lines, targetTag))
     local outputText = #lines > 0 and (MapPins.GetVersionHeader() .. "\n" .. table.concat(lines, "\n")) or ""
     if not MapPins.output.edit:HasFocus() then MapPins.SetReadOnlyText(MapPins.output.edit, outputText) end
     for _, btn in ipairs(MapPins.output.addButtons or {}) do
         btn:SetEnabled(target ~= nil and (not isZoneTarget or not btn.instanceOnly))
+    end
+    if MapPins.output.addRoute ~= nil then
+        MapPins.output.addRoute:SetEnabled(target ~= nil and not isZoneTarget and target.inst ~= nil)
     end
     MapPins.output:Show()
     local entry = MapPins.selected
@@ -13201,10 +13891,15 @@ function MapPins.DebugRefresh()
     if MapPins.itemPicker ~= nil and MapPins.itemPicker:IsShown() and MapPins.itemPicker.entry ~= entry then
         MapPins.itemPicker:Hide()
     end
+    if MapPins.npcPicker ~= nil and MapPins.npcPicker:IsShown() and MapPins.npcPicker.entry ~= entry then
+        MapPins.npcPicker:Hide()
+    end
 
     local isBoss = entry[1] == "boss"
+    local isNpc = entry[1] == "npc"
+    local canPatrol = isBoss or isNpc
     local isCustom = entry[1] == "marker" or entry[1] == "objective"
-    if not isBoss then
+    if not canPatrol then
         MapPins.patrolPoint = nil
         MapPins.patrolMode = false
     elseif MapPins.patrolPoint ~= nil and (type(entry.path) ~= "table" or entry.path[MapPins.patrolPoint] == nil) then
@@ -13212,7 +13907,7 @@ function MapPins.DebugRefresh()
     end
 
     local maps = target and target.levels or GetInstanceMaps() or {}
-    local ptTag = (isBoss and MapPins.patrolPoint ~= nil) and format(" [Pt %d]", MapPins.patrolPoint) or ""
+    local ptTag = (canPatrol and MapPins.patrolPoint ~= nil) and format(" [Pt %d]", MapPins.patrolPoint) or ""
     MapPins.editor.title:SetText(MapPins.GetEntryTitle(entry) .. ptTag)
     local ax, ay = MapPins.GetActivePos(entry)
     if not MapPins.editor.x:HasFocus() then MapPins.editor.x:SetText(format("%.3f", ax)) end
@@ -13224,6 +13919,12 @@ function MapPins.DebugRefresh()
     MapPins.editor.arg:SetShown(entry[1] ~= "entrance")
     if isBoss then
         MapPins.editor.arg:SetText(format("Boss: %s (%d)", MapPins.GetNpcName(entry[4]) or "?", entry[4]))
+    elseif isNpc then
+        if type(entry[4]) == "number" and entry[4] > 0 then
+            MapPins.editor.arg:SetText(format("NPC: %s (%d)", MapPins.GetNpcName(entry[4]) or "?", entry[4]))
+        else
+            MapPins.editor.arg:SetText("NPC: pick from list or enter ID")
+        end
     elseif entry[1] == "item" then
         if type(entry[4]) == "number" and entry[4] > 0 then
             local icon = MapPins.GetItemIcon(entry[4])
@@ -13246,7 +13947,7 @@ function MapPins.DebugRefresh()
     hintBox:ClearAllPoints()
     hintBox:SetPoint("TOPLEFT", MapPins.editor, "TOPLEFT", 66, isCustom and -320 or isItem and -248 or -224)
     for key, box in pairs(MapPins.editor.texts) do
-        local shown = key == "hint" and (isQuest or isItem or isCustom) or key == "itemId" and isItem or (key ~= "hint" and key ~= "itemId") and isCustom
+        local shown = key == "hint" and (isQuest or isNpc or isItem or isCustom) or key == "itemId" and isItem or (key ~= "hint" and key ~= "itemId") and isCustom
         box:SetShown(shown)
         box.label:SetShown(shown)
         if shown and not box:HasFocus() then
@@ -13264,15 +13965,18 @@ function MapPins.DebugRefresh()
     end
 
     local patrol = MapPins.editor.patrol
-    patrol:SetShown(isBoss)
-    if isBoss then
+    patrol:ClearAllPoints()
+    patrol:SetPoint("TOPLEFT", MapPins.editor, "TOPLEFT", 10, isNpc and -248 or -224)
+    patrol:SetShown(canPatrol)
+    if canPatrol then
         local pts = type(entry.path) == "table" and #entry.path or 0
         local modeLabel = entry.loop == true and "Loop" or "Ping-Pong"
         local spd = tonumber(entry.speed) or 0.015
         local statusText = pts > 0 and format("Patrol: %d pts | %s | %.3f%s", pts, modeLabel, spd, MapPins.patrolPoint ~= nil and format(" | Pt %d", MapPins.patrolPoint) or "") or "Patrol: none"
-        if MapPins.patrolMode then statusText = "|cff40ff70[ADD PT]|r " .. statusText end
+        if MapPins.patrolMode then statusText = "|cff40ff70[DRAW]|r " .. statusText end
         patrol.status:SetText(statusText)
-        patrol.editBtn:SetText(MapPins.patrolMode and "|cff40ff70Edit Path|r" or "Edit Path")
+        patrol.editBtn:SetText(MapPins.patrolMode and "|cff40ff70Finish Path|r" or "Draw Path")
+        patrol.hint:SetText(MapPins.patrolMode and "Click map: add pt | Click Pt 1: Loop | R-Click dot: del" or "Draw Path: click pts | Shift+Click: move | R-Click: del")
         patrol.delBtn:SetEnabled(pts > 0)
         patrol.clearBtn:SetEnabled(pts > 0)
         patrol.pinBtn:SetEnabled(MapPins.patrolPoint ~= nil)
@@ -13282,9 +13986,20 @@ function MapPins.DebugRefresh()
         patrol.previewBtn:SetEnabled(pts >= 2)
     end
 
-    MapPins.editor:SetHeight((isBoss and 322) or (isCustom and 348) or (isItem and 276) or (isQuest and 252) or (entry[1] == "entrance" and 202) or 226)
+    MapPins.editor:SetHeight((isNpc and 346) or (isBoss and 322) or (isCustom and 348) or (isItem and 276) or (isQuest and 252) or (entry[1] == "entrance" and 202) or 226)
     MapPins.editor.up:SetShown(entry[1] == "level")
     MapPins.editor.up:SetText(entry[5] == true and "Up" or "Down")
+    MapPins.editor.pair:SetShown(entry[1] == "level")
+    if entry[1] == "level" then
+        local autoLabel = AzerothCompendium.GetInstanceLevelPairLabel ~= nil and AzerothCompendium:GetInstanceLevelPairLabel(entry[2], entry[3]) or nil
+        if type(entry.pair) == "string" and entry.pair ~= "" then
+            MapPins.editor.pair:SetText("Pair: " .. entry.pair)
+        elseif autoLabel ~= nil then
+            MapPins.editor.pair:SetText(format("Pair: Auto (%s)", autoLabel))
+        else
+            MapPins.editor.pair:SetText("Pair: Auto")
+        end
+    end
     MapPins.editor.delete:SetEnabled(not entry.deleted)
     MapPins.editor:Show()
 end
@@ -13296,6 +14011,13 @@ function AzerothCompendium:ToggleMapPinDebug()
     MapPins.patrolMode = false
     MapPins.patrolPreview = false
     MapPins.HidePickers()
+    if AzerothCompendium.InstanceRouteDebug ~= nil then
+        if MapPins.debug then
+            AzerothCompendium.InstanceRouteDebug:LoadSaved(MapPins.GetRouteHost())
+        else
+            AzerothCompendium.InstanceRouteDebug:Close()
+        end
+    end
     AzerothCompendium:INFO(MapPins.debug and "Map pin debug enabled (/ac debug help)" or "Map pin debug disabled")
     if MapPins.debug then
         if WorldMapFrame ~= nil and WorldMapFrame:IsShown() then
@@ -13315,7 +14037,7 @@ function AzerothCompendium:ToggleMapPinDebug()
 end
 
 function AzerothCompendium:PrintMapPinDebugHelp()
-    for _, line in ipairs({"Map pin debug help:", "/ac debug - toggle the map pin editor (works on Compendium Map tab AND World Map — both instance overlays and normal outdoor zones), /ac debug help - show this help", "While enabled every pin is shown, including unplaced and deleted ones (deleted are faded)", "Cursor on the map: map ID, zone name and coordinates", "Right-click a pin: select it and open the editor (movable); Shift+Left-click map moves it", "Boss patrol path: select a boss -> click 'Edit Path' -> Shift+Left-click map adds waypoints; click a numbered dot to nudge it, Right-click a dot to remove it; toggle Loop/Ping-Pong, Speed and Preview", "Editor X / Y: type a coordinate (0-1) and press Enter, Escape discards", "Editor Map button: move the pin to another map level (or current World Map zone)", "Editor arrows: move the pin (or selected patrol waypoint) by 0.1, 0.01 or 0.001", "Editor Reset: restore the shipped pin, Delete: remove the pin", "Toolbar: + Entrance / + Boss / + Quest item / + Objective / + Marker / + Quest start / + Quest end / + Level up / + Level down (on outdoor World Map zones: Quest item, Objective, Marker, Quest start, Quest end)", "Objective & Marker pins: click 'Pick Icon' for the visual icon grid (or enter atlas, texture path or file ID), use Quest 'Pick' or enter one/multiple Quest IDs (e.g. 7029, 7041), plus Text, Tooltip and Hint", "Window below: changed pins as data rows, Select all then Ctrl+C to copy; Reset all discards saved edits, Close leaves debug mode",}) do
+    for _, line in ipairs({"Map pin debug help:", "/ac debug - toggle the map pin editor (works on Compendium Map tab AND World Map — both instance overlays and normal outdoor zones), /ac debug help - show this help", "While enabled every pin is shown, including unplaced and deleted ones (deleted are faded)", "Cursor on the map: map ID, zone name and coordinates", "Right-click a pin: select it and open the editor (movable); Shift+Left-click map moves it", "Boss & NPC patrol path: select a boss or NPC -> click 'Draw Path' -> Left-click map to add waypoints; click point 1 to close as a Loop, or click 'Finish Path' when done; Right-click any dot to remove it; toggle Loop/Ping-Pong, Speed and Preview", "Dungeon routes: click 'Add Route' -> pick Run type (default 'Full Run') -> Left-click an Entrance pin to start, then Left-click map, Bosses, and Floor transitions (automatically switches floor); Right-click a dot or Undo to remove; click 'Finish Route' when done", "Editor X / Y: type a coordinate (0-1) and press Enter, Escape discards", "Editor Map button: move the pin to another map level (or current World Map zone)", "Editor arrows: move the pin (or selected patrol waypoint) by 0.1, 0.01 or 0.001", "Editor Reset: restore the shipped pin, Delete: remove the pin", "Toolbar: + Entrance / + Boss / + NPC / + Quest item / + Objective / + Marker / + Quest start / + Quest end / + Level up / + Level down (on outdoor World Map zones: NPC, Quest item, Objective, Marker, Quest start, Quest end)", "Objective & Marker pins: click 'Pick Icon' for the visual icon grid (or enter atlas, texture path or file ID), use Quest 'Pick' or enter one/multiple Quest IDs (e.g. 7029, 7041), plus Text, Tooltip and Hint", "Window below: changed pins as data rows, Select all then Ctrl+C to copy; Reset all discards saved edits, Close leaves debug mode",}) do
         AzerothCompendium:INFO(line)
     end
 end

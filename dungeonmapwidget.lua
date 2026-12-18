@@ -442,6 +442,8 @@ function MapWidget:OnPinEnter(pin)
             GameTooltip:SetHyperlink("item:" .. row[4])
         end
         if row.hint ~= nil and row.hint ~= "" then GameTooltip:AddLine(row.hint, 0.6, 0.9, 1, true) end
+    elseif row[1] == "npc" then
+        AzerothCompendium:AddQuestNpcTooltip(GameTooltip, row[4], row[5], row.debugEntry ~= nil, row.hint)
     elseif row[1] == "queststart" or row[1] == "questend" then
         GameTooltip:SetText(row[5] or "")
         GameTooltip:AddLine(AzerothCompendium:Trans(row[1] == "queststart" and "LID_MAPPINQUESTSTART" or "LID_MAPPINQUESTEND"), 1, 0.82, 0)
@@ -527,6 +529,12 @@ function MapWidget:RefreshPins()
             ["getLevel"] = function(row) return self:FindLevelIndex(row[4]) end,
             ["isEnabled"] = function(kind) return AzerothCompendium.MapPins ~= nil and AzerothCompendium.MapPins.IsEnabled(kind) end,
             ["isPatrolEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL") end,
+            ["isRouteEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTE") end,
+            ["isRouteFullEnabled"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTEFULL") end,
+            ["getRouteBossName"] = function(npcID)
+                if AzerothCompendium.MapPins ~= nil and AzerothCompendium.MapPins.GetNpcName ~= nil then return AzerothCompendium.MapPins.GetNpcName(npcID) end
+                return tostring(npcID)
+            end,
             ["isQuestVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsQuestPinVisible(row) end,
             ["isItemVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsItemPinVisible(row) end,
             ["isMarkerVisible"] = function(row) return AzerothCompendium.MapPins == nil or AzerothCompendium.MapPins.IsMarkerPinVisible(row) end,
@@ -537,7 +545,9 @@ function MapWidget:RefreshPins()
     end
 
     local artScale = AzerothCompendium.GetInstancePinArtScale ~= nil and AzerothCompendium:GetInstancePinArtScale(self.view.baseWidth, self.view.baseHeight) or 1
-    self.pinSet:Update(rows, frame.art, 1, nil, artScale)
+    local routeInst = info.inst ~= nil and info.inst.id or (self.instance ~= nil and self.instance.id) or nil
+    local routeArt = info.key or info.id or nil
+    self.pinSet:Update(rows, frame.art, 1, nil, artScale, routeInst ~= nil and routeArt ~= nil and {instanceID = routeInst, artID = routeArt} or nil)
 end
 
 function MapWidget:GetTitleRegion(frame)
@@ -1125,6 +1135,13 @@ function MapWidget:ToggleSettingsPopover()
                     ["tooltip"] = "LID_ANIMATEPATROLBOSSESDESC",
                     ["get"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_PATROL") end,
                     ["set"] = function(value) AzerothCompendium:SetSharedOption("INSTANCEPINS_PATROL", value) end,
+                },
+                {
+                    ["type"] = "checkbox",
+                    ["label"] = "LID_SHOWINSTANCEROUTE",
+                    ["tooltip"] = "LID_SHOWINSTANCEROUTEDESC",
+                    ["get"] = function() return AzerothCompendium:GetSharedOption("INSTANCEPINS_ROUTE") end,
+                    ["set"] = function(value) AzerothCompendium:SetSharedOption("INSTANCEPINS_ROUTE", value) end,
                 },
                 {
                     ["type"] = "checkbox",

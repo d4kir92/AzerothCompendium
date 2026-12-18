@@ -5548,6 +5548,275 @@ function AzerothCompendium:AddBossDailyRealTooltipLine(tooltip, realInfo)
     tooltip:AddLine(iconStr .. realName .. " - " .. status, collected and 0.25 or 1, collected and 1 or 0.82, collected and 0.25 or 0)
 end
 
+function AzerothCompendium:InvalidateQuestNpcIndex()
+    AzerothCompendium.questNpcIndex = nil
+end
+
+function AzerothCompendium:GetQuestNpcIndex()
+    local flavor = AzerothCompendium:GetFlavor()
+    local cache = AzerothCompendium.questNpcIndex
+    if cache ~= nil and cache.flavor == flavor then return cache.npcs end
+    local npcs = {}
+    local function EnsureNpc(npcID, name, instID)
+        if type(npcID) ~= "number" or npcID <= 0 then return nil end
+        local rec = npcs[npcID]
+        if rec == nil then
+            rec = {
+                id = npcID,
+                name = name ~= nil and name ~= "" and tostring(name) or tostring(npcID),
+                starts = {},
+                ends = {},
+                startSet = {},
+                endSet = {},
+                instances = {},
+            }
+            npcs[npcID] = rec
+        elseif (rec.name == tostring(npcID) or rec.name == "") and name ~= nil and name ~= "" then
+            rec.name = tostring(name)
+        end
+        if type(instID) == "number" and instID > 0 then rec.instances[instID] = true end
+        return rec
+    end
+
+    local function AddQuestToNpc(rec, qid, isEnd)
+        if rec == nil or type(qid) ~= "number" or qid <= 0 then return end
+        if not AzerothCompendium:IsQuestForFlavor(qid) or AzerothCompendium:IsQuestUnavailable(qid) then return end
+        if isEnd then
+            if not rec.endSet[qid] then
+                rec.endSet[qid] = true
+                tinsert(rec.ends, qid)
+            end
+        else
+            if not rec.startSet[qid] then
+                rec.startSet[qid] = true
+                tinsert(rec.starts, qid)
+            end
+        end
+    end
+
+    for qid, info in pairs(AzerothCompendium.QUESTGIVERS or {}) do
+        if type(info) == "table" and type(info[4]) == "number" and info[4] > 0 then
+            local rec = EnsureNpc(info[4], info[5], info[7])
+            AddQuestToNpc(rec, qid, false)
+        end
+    end
+
+    for qid, info in pairs(AzerothCompendium.QUESTENDERS or {}) do
+        if type(info) == "table" and type(info[4]) == "number" and info[4] > 0 then
+            local rec = EnsureNpc(info[4], info[5], info[7])
+            AddQuestToNpc(rec, qid, true)
+        end
+    end
+
+    local pinNpcs = AzerothCompendium.INSTANCEPININFO and AzerothCompendium.INSTANCEPININFO.npcs
+    for npcID, info in pairs(pinNpcs or {}) do
+        if type(npcID) == "number" and type(info) == "table" then
+            local rec = EnsureNpc(npcID, info[1], nil)
+            for _, qid in ipairs(type(info[2]) == "table" and info[2] or {}) do
+                AddQuestToNpc(rec, qid, false)
+            end
+            for _, qid in ipairs(type(info[3]) == "table" and info[3] or {}) do
+                AddQuestToNpc(rec, qid, true)
+            end
+        end
+    end
+
+    for _, rec in pairs(npcs) do
+        table.sort(rec.starts)
+        table.sort(rec.ends)
+    end
+
+    AzerothCompendium.questNpcIndex = {
+        flavor = flavor,
+        npcs = npcs,
+    }
+    return npcs
+end
+
+function AzerothCompendium:GetQuestNpcInfo(npcID)
+    if type(npcID) ~= "number" or npcID <= 0 then return nil end
+    return AzerothCompendium:GetQuestNpcIndex()[npcID]
+end
+
+function AzerothCompendium:IsQuestStartAcceptable(qid)
+    if type(qid) ~= "number" or qid <= 0 then return false end
+    if not AzerothCompendium:IsQuestForFlavor(qid) or AzerothCompendium:IsQuestUnavailable(qid) then return false end
+    if AzerothCompendium.IsQuestEventActive ~= nil and not AzerothCompendium:IsQuestEventActive(qid) then return false end
+    local data = AzerothCompendium:GetQuestDataByID(qid)
+    local side = data ~= nil and data[3] or (AzerothCompendium.QUESTSIDES and AzerothCompendium.QUESTSIDES[qid])
+    if side ~= nil and not AzerothCompendium:IsQuestSideVisible(side) then return false end
+    if AzerothCompendium:IsQuestCompleted(qid) or AzerothCompendium:IsQuestActive(qid) then return false end
+    if not AzerothCompendium:IsQuestForPlayerClass(qid) then return false end
+    if not AzerothCompendium:IsQuestForPlayerProfession(qid) then return false end
+    local reqLevel = AzerothCompendium:GetQuestRequiredLevel(qid)
+    local playerLevel = UnitLevel and UnitLevel("player") or 0
+    if type(reqLevel) == "number" and reqLevel > 0 and type(playerLevel) == "number" and playerLevel > 0 and playerLevel < reqLevel then return false end
+    for _, otherID in ipairs(AzerothCompendium.QUESTEXCLUSIVE and AzerothCompendium.QUESTEXCLUSIVE[qid] or {}) do
+        if otherID ~= qid and (AzerothCompendium:IsQuestCompleted(otherID) or AzerothCompendium:IsQuestActive(otherID)) then return false end
+    end
+    local anySet = nil
+    local hasAny = false
+    for _, variantID in ipairs(AzerothCompendium:GetQuestVariants(qid)) do
+        local anyList = AzerothCompendium.QUESTPREANY and AzerothCompendium.QUESTPREANY[variantID]
+        if type(anyList) == "table" and #anyList > 0 then
+            anySet = anySet or {}
+            hasAny = true
+            for _, anyID in ipairs(anyList) do
+                anySet[anyID] = true
+            end
+        end
+    end
+    for _, prereqID in ipairs(AzerothCompendium.QUESTPREREQUISITES and AzerothCompendium.QUESTPREREQUISITES[qid] or {}) do
+        if (anySet == nil or not anySet[prereqID]) and not AzerothCompendium:IsQuestCompleted(prereqID) then return false end
+    end
+    if hasAny then
+        local anyDone = false
+        for anyID in pairs(anySet) do
+            if AzerothCompendium:IsQuestCompleted(anyID) then
+                anyDone = true
+                break
+            end
+        end
+        if not anyDone then return false end
+    end
+    return true
+end
+
+function AzerothCompendium:IsQuestEndReady(qid)
+    if type(qid) ~= "number" or qid <= 0 then return false end
+    if not AzerothCompendium:IsQuestForFlavor(qid) or AzerothCompendium:IsQuestUnavailable(qid) then return false end
+    local data = AzerothCompendium:GetQuestDataByID(qid)
+    local side = data ~= nil and data[3] or (AzerothCompendium.QUESTSIDES and AzerothCompendium.QUESTSIDES[qid])
+    if side ~= nil and not AzerothCompendium:IsQuestSideVisible(side) then return false end
+    if AzerothCompendium:IsQuestCompleted(qid) then return false end
+    return AzerothCompendium:IsQuestActive(qid) and AzerothCompendium:IsQuestReadyForTurnIn(qid)
+end
+
+function AzerothCompendium:EvaluateQuestNpcPin(npcID, debugMode, manualStarts, manualEnds, showAll)
+    local info = AzerothCompendium:GetQuestNpcInfo(npcID)
+    local starts = type(manualStarts) == "table" and manualStarts or (info and info.starts) or {}
+    local ends = type(manualEnds) == "table" and manualEnds or (info and info.ends) or {}
+    local byQuest = {}
+    local order = {}
+    local seenStartCanon = {}
+    local function GetLevel(qid)
+        local level = AzerothCompendium:GetQuestRecommendedLevel(qid)
+        if type(level) == "number" and level > 0 then return level end
+        level = AzerothCompendium:GetQuestRequiredLevel(qid)
+        return type(level) == "number" and level > 0 and level or 0
+    end
+
+    local function EnsureEntry(qid)
+        local item = byQuest[qid]
+        if item == nil then
+            item = {
+                id = qid,
+                name = AzerothCompendium:GetQuestNameByID(qid),
+                level = GetLevel(qid),
+                hasStart = false,
+                hasEnd = false,
+                ready = false,
+                priority = 9,
+            }
+            byQuest[qid] = item
+            tinsert(order, item)
+        end
+        return item
+    end
+
+    local hasReadyEnd = false
+    local hasAvailableStart = false
+
+    for _, qid in ipairs(ends) do
+        if showAll then
+            if type(qid) == "number" and qid > 0 then
+                local item = EnsureEntry(qid)
+                item.hasEnd = true
+                if item.priority > 1 then item.priority = 1 end
+            end
+        elseif AzerothCompendium:IsQuestEndReady(qid) then
+            local item = EnsureEntry(qid)
+            item.hasEnd = true
+            item.ready = true
+            hasReadyEnd = true
+            item.priority = 1
+        end
+    end
+
+    for _, qid in ipairs(starts) do
+        if showAll then
+            if type(qid) == "number" and qid > 0 then
+                local item = EnsureEntry(qid)
+                item.hasStart = true
+                if item.priority > 2 then item.priority = 2 end
+            end
+        elseif AzerothCompendium:IsQuestStartAcceptable(qid) then
+            local canonID = AzerothCompendium:GetQuestCanonicalID(qid, true)
+            if not seenStartCanon[canonID] then
+                seenStartCanon[canonID] = true
+                hasAvailableStart = true
+                local item = EnsureEntry(qid)
+                item.hasStart = true
+                if item.priority > 2 then item.priority = 2 end
+            end
+        end
+    end
+
+    table.sort(order, function(a, b)
+        if a.priority ~= b.priority then return a.priority < b.priority end
+        if a.level ~= b.level then return a.level < b.level end
+        return a.id < b.id
+    end)
+
+    if showAll then
+        local iconKind = (#starts > 0 and #ends == 0) and "queststart" or "questend"
+        return true, iconKind, false, order
+    end
+
+    if hasReadyEnd then return true, "questend", false, order end
+    if hasAvailableStart then return true, "queststart", false, order end
+    if debugMode then
+        local iconKind = (#starts > 0 and #ends == 0) and "queststart" or "questend"
+        return true, iconKind, true, order
+    end
+    return false, "queststart", false, order
+end
+
+function AzerothCompendium:AddQuestNpcTooltip(tooltip, npcID, nameOverride, debugMode, hint, manualStarts, manualEnds, showAll)
+    if tooltip == nil then return end
+    local info = AzerothCompendium:GetQuestNpcInfo(npcID)
+    local npcName = nameOverride ~= nil and nameOverride ~= "" and nameOverride or (info and info.name) or format("NPC %s", tostring(npcID or "?"))
+    tooltip:SetText(npcName, 1, 0.82, 0)
+    local _, _, _, entries = AzerothCompendium:EvaluateQuestNpcPin(npcID, debugMode, manualStarts, manualEnds, showAll)
+    local turnInLabel = AzerothCompendium:Trans("LID_QUESTENDER")
+    local shown = 0
+    for _, item in ipairs(entries or {}) do
+        local name = item.name or tostring(item.id)
+        local level = type(item.level) == "number" and item.level or 0
+        local titleText = level > 0 and format("[%d] %s", level, name) or name
+        if item.hasEnd then
+            if shown > 0 then tooltip:AddLine(" ") end
+            tooltip:AddLine(format("  %s: %s", turnInLabel, titleText), 0.25, 1, 0.25, true)
+            shown = shown + 1
+        end
+        if item.hasStart then
+            if shown > 0 then tooltip:AddLine(" ") end
+            local r, g, b = 1, 0.82, 0
+            if level > 0 and GetQuestDifficultyColor then
+                local color = GetQuestDifficultyColor(level)
+                if color then r, g, b = color.r, color.g, color.b end
+            end
+            tooltip:AddLine("  " .. titleText, r, g, b, true)
+            shown = shown + 1
+        end
+        if C_QuestLog and C_QuestLog.RequestLoadQuestByID then pcall(C_QuestLog.RequestLoadQuestByID, item.id) end
+    end
+    if hint ~= nil and hint ~= "" then
+        if shown > 0 then tooltip:AddLine(" ") end
+        tooltip:AddLine(hint, 0.6, 0.9, 1, true)
+    end
+end
+
 function AzerothCompendium:NotifyDailyRealCandidate(npcID, instID)
     if not AzerothCompendium:IsDailyRealsActive() or npcID == nil then return end
     local resolvedInst, bossKey = AzerothCompendium:ResolveDailyRealNpc(npcID, instID)
