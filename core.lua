@@ -3854,6 +3854,65 @@ function AzerothCompendium:ShareQuest(questID)
     return true
 end
 
+function AzerothCompendium:GetQuestHyperlink(questID)
+    if type(questID) ~= "number" or GetQuestLink == nil then return nil end
+    local ok, link = pcall(GetQuestLink, questID)
+    if ok and type(link) == "string" and link ~= "" then return link end
+    local logIndex = GetQuestLogIndex(questID)
+    if logIndex ~= nil then
+        local okIdx, idxLink = pcall(GetQuestLink, logIndex)
+        if okIdx and type(idxLink) == "string" and idxLink ~= "" and string.find(idxLink, "|Hquest:" .. questID .. ":", 1, true) then return idxLink end
+    end
+
+    return nil
+end
+
+function AzerothCompendium:GetQuestChatText(questID, level, name)
+    if type(questID) == "number" then
+        local link = AzerothCompendium:GetQuestHyperlink(questID)
+        if link then return link end
+        local excl = AzerothCompendium.QUESTEXCLUSIVE
+        if excl ~= nil and excl[questID] ~= nil then
+            for _, variantID in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
+                if variantID ~= questID then
+                    link = AzerothCompendium:GetQuestHyperlink(variantID)
+                    if link then return link end
+                end
+            end
+        end
+    end
+
+    local questName = name
+    if (type(questName) ~= "string" or questName == "") and type(questID) == "number" then questName = AzerothCompendium:GetQuestNameByID(questID) end
+    if type(questName) ~= "string" or questName == "" then return nil end
+    local questLevel = tonumber(level)
+    if (questLevel == nil or questLevel <= 0) and type(questID) == "number" then questLevel = AzerothCompendium:GetQuestRecommendedLevel(questID) end
+    if type(questLevel) == "number" and questLevel > 0 then return format("[%d] %s", questLevel, questName) end
+
+    return questName
+end
+
+function AzerothCompendium:InsertChatTextIfOpen(text)
+    if type(text) ~= "string" or text == "" then return false end
+    local editBox = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() or nil
+    if editBox == nil then return false end
+    if ChatEdit_InsertLink and ChatEdit_InsertLink(text) then return true end
+    if editBox.Insert then
+        editBox:Insert(text)
+
+        return true
+    end
+
+    return false
+end
+
+function AzerothCompendium:TryInsertQuestChatLink(questID, level, name)
+    if IsShiftKeyDown == nil or not IsShiftKeyDown() then return false end
+    if ChatEdit_GetActiveWindow == nil or ChatEdit_GetActiveWindow() == nil then return false end
+
+    return AzerothCompendium:InsertChatTextIfOpen(AzerothCompendium:GetQuestChatText(questID, level, name))
+end
+
 local function EnsureQuestWatched(questID, logIndex)
     if C_QuestLog and C_QuestLog.AddQuestWatch then
         local watched = false

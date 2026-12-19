@@ -410,13 +410,15 @@ local function AddQuestStatusToTooltip(questID, quest, node)
     if #variants > 1 then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTVARIANTS", nil, #variants)), 0.75, 0.75, 0.75, true) end
 end
 
-local function ShowQuestWowheadLink(questID, force, node)
-    if not force and (IsShiftKeyDown == nil or not IsShiftKeyDown()) then return false end
+function AzerothCompendium:ShowQuestWowheadLink(questID, force, node)
+    if not force and (IsAltKeyDown == nil or not IsAltKeyDown()) then return false end
+    if not force and node and Spoiler.IsMasked(node) then return false end
     local urlType, urlID = "quest", questID
     if node and node.step then
         if node.step.item == nil then return false end
         urlType, urlID = "item", node.step.item
     end
+    if urlID == nil then return false end
     local popup = AzerothCompendium.questWowheadPopup or _G.AzerothCompendiumQuestWowhead
     if popup == nil then popup = AzerothCompendium:CreateCompendiumDialog("AzerothCompendiumQuestWowhead", "Wowhead") end
     AzerothCompendium.questWowheadPopup = popup
@@ -445,6 +447,23 @@ local function ShowQuestWowheadLink(questID, force, node)
     popup.link:HighlightText()
 
     return true
+end
+
+local function LinkNodeInChat(node)
+    if node == nil or Spoiler.IsMasked(node) then return false end
+    if IsShiftKeyDown == nil or not IsShiftKeyDown() then return false end
+    if ChatEdit_GetActiveWindow == nil or ChatEdit_GetActiveWindow() == nil then return false end
+    if node.step then
+        if node.step.item then
+            local itemName, itemLink = AzerothCompendium:GetItemDisplay(node.step.item)
+
+            return AzerothCompendium:InsertChatTextIfOpen(itemLink or itemName or node.name)
+        end
+
+        return AzerothCompendium:InsertChatTextIfOpen(node.name)
+    end
+
+    return AzerothCompendium:TryInsertQuestChatLink(node.id, node.level, node.name)
 end
 
 local COIN_ICON = "%d|TInterface\\MoneyFrame\\UI-%sIcon:0:0:2:0|t"
@@ -570,7 +589,8 @@ local function ShowNodeTooltip(button)
         end
 
         if step.mapID then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_SHOWONMAP"), 0.9, 0.9, 0.9, 1, 0.82, 0) end
-        if step.item then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), "Wowhead", 0.9, 0.9, 0.9, 1, 0.82, 0) end
+        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_CHANNEL_EDITBOX"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+        if step.item then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.ALT_KEY_TEXT or "Alt") .. " + " .. AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), "Wowhead", 0.9, 0.9, 0.9, 1, 0.82, 0) end
         GameTooltip:Show()
 
         return
@@ -626,7 +646,8 @@ local function ShowNodeTooltip(button)
     end
 
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), AzerothCompendium:Trans("LID_SHAREQUEST"), 0.9, 0.9, 0.9, 1, 0.82, 0)
-    GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), "Wowhead", 0.9, 0.9, 0.9, 1, 0.82, 0)
+    GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_CHANNEL_EDITBOX"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.ALT_KEY_TEXT or "Alt") .. " + " .. AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), "Wowhead", 0.9, 0.9, 0.9, 1, 0.82, 0)
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), AzerothCompendium:Trans(AzerothCompendium:IsQuestIgnored(node.id) and "LID_UNIGNOREQUEST" or "LID_IGNOREQUEST"), 0.9, 0.9, 0.9, 1, 0.82, 0)
 
     GameTooltip:Show()
@@ -727,7 +748,8 @@ local function OnNodeClick(button, mouseButton)
         return ShareNodeQuest(node)
     end
 
-    if ShowQuestWowheadLink(node.id, nil, node) then return end
+    if LinkNodeInChat(node) then return end
+    if AzerothCompendium:ShowQuestWowheadLink(node.id, nil, node) then return end
     ShowNodeOnMap(node, button.tree and button.tree.instance)
 end
 
@@ -2563,7 +2585,7 @@ function ListBox.CreateCard(row)
             if sel.node and sel.node.step then return end
             if ToggleNodeIgnore(sel.node, sel) then return end
             ShareNodeQuest(sel.node)
-        elseif not ShowQuestWowheadLink(sel.node.id, nil, sel.node) then
+        elseif not LinkNodeInChat(sel.node) and not AzerothCompendium:ShowQuestWowheadLink(sel.node.id, nil, sel.node) then
             tree:SelectListKey(sel.entryKey)
         end
     end)
@@ -2874,7 +2896,7 @@ local function CreateListRow(parent, tree)
                 if sel.node and sel.node.step then return end
                 if ToggleNodeIgnore(sel.node, sel) then return end
                 ShareNodeQuest(sel.node)
-            elseif not ShowQuestWowheadLink(sel.node.id, nil, sel.node) then
+            elseif not LinkNodeInChat(sel.node) and not AzerothCompendium:ShowQuestWowheadLink(sel.node.id, nil, sel.node) then
                 tree:SelectListKey(sel.key)
             end
         elseif sel.kind == "key" then
@@ -3263,7 +3285,7 @@ local function CreateQuestDetail(tree)
         end},
         {"LID_SHOWONMAP", function(node) ShowNodeOnMap(node, tree.instance) end},
         {"LID_SHAREQUEST", ShareNodeQuest},
-        {"Wowhead", function(node) ShowQuestWowheadLink(node.id, true, node) end}
+        {"Wowhead", function(node) AzerothCompendium:ShowQuestWowheadLink(node.id, true, node) end}
     }
 
     for index, action in ipairs(actions) do

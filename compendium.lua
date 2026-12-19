@@ -5731,6 +5731,8 @@ function MapPins.OnClick(pin, mouse)
     if pin.kind == "objective" then
         local qid = MapPins.GetPrimaryQuestID(pin.entry.quest)
         if qid ~= nil then
+            if AzerothCompendium:TryInsertQuestChatLink(qid) then return end
+            if AzerothCompendium.ShowQuestWowheadLink and AzerothCompendium:ShowQuestWowheadLink(qid) then return end
             AzerothCompendium:HideGameTooltip()
             middleKind = "quests"
             if searchText ~= "" then compendium.search:SetText("") end
@@ -5744,6 +5746,8 @@ function MapPins.OnClick(pin, mouse)
         local _, _, _, entries = AzerothCompendium:EvaluateQuestNpcPin(pin.entry[4], MapPins.debug)
         local first = entries and entries[1]
         if first ~= nil then
+            if AzerothCompendium:TryInsertQuestChatLink(first.id) then return end
+            if AzerothCompendium.ShowQuestWowheadLink and AzerothCompendium:ShowQuestWowheadLink(first.id) then return end
             AzerothCompendium:HideGameTooltip()
             middleKind = "quests"
             if searchText ~= "" then compendium.search:SetText("") end
@@ -5754,6 +5758,8 @@ function MapPins.OnClick(pin, mouse)
         return
     end
     if pin.kind == "queststart" or pin.kind == "questend" then
+        if AzerothCompendium:TryInsertQuestChatLink(pin.entry[4]) then return end
+        if AzerothCompendium.ShowQuestWowheadLink and AzerothCompendium:ShowQuestWowheadLink(pin.entry[4]) then return end
         AzerothCompendium:HideGameTooltip()
         middleKind = "quests"
         if searchText ~= "" then compendium.search:SetText("") end

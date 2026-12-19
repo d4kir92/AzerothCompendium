@@ -347,6 +347,22 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
     ["onPinClick"] = function(pin, button)
         local hook = WorldMap.debugHook
         if hook ~= nil and hook.isDebug ~= nil and hook.isDebug() and hook.onPinClick ~= nil then return hook.onPinClick(pin, button) end
+        local row = pin ~= nil and pin.row or nil
+        if button == "LeftButton" and row ~= nil then
+            local qid
+            if row[1] == "queststart" or row[1] == "questend" then
+                qid = row[4]
+            elseif row[1] == "objective" then
+                qid = type(row.quest) == "table" and row.quest[1] or row.quest
+            elseif row[1] == "npc" then
+                local _, _, _, entries = AzerothCompendium:EvaluateQuestNpcPin(row[4], false)
+                qid = entries and entries[1] and entries[1].id or nil
+            end
+            if qid ~= nil then
+                if AzerothCompendium:TryInsertQuestChatLink(qid) then return true end
+                if AzerothCompendium.ShowQuestWowheadLink and AzerothCompendium:ShowQuestWowheadLink(qid) then return true end
+            end
+        end
         return false
     end,
     ["onCanvasClick"] = function(info, u, v, button)

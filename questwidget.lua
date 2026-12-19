@@ -1116,6 +1116,8 @@ function Widget:ShowQuestTooltip(row, anchor, isMapPin)
     end
 
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), AzerothCompendium:Trans("LID_QW_OPENINCOMPENDIUM"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), AzerothCompendium:Trans("LID_CHANNEL_EDITBOX"), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.ALT_KEY_TEXT or "Alt") .. " + " .. AzerothCompendium:Trans("LID_LEFTCLICK") .. ":"), "Wowhead", 0.9, 0.9, 0.9, 1, 0.82, 0)
     if not isMapPin then
         GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel((_G.SHIFT_KEY_TEXT or "Shift") .. " + " .. AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), AzerothCompendium:Trans(AzerothCompendium:IsQuestIgnored(id) and "LID_UNIGNOREQUEST" or "LID_IGNOREQUEST"), 0.9, 0.9, 0.9, 1, 0.82, 0)
     end
@@ -1215,14 +1217,8 @@ function Widget:OnQuestClick(row, mouseButton)
         return
     end
 
-    if IsShiftKeyDown() and ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then
-        local link = GetQuestLink and GetQuestLink(entry.id)
-        if link and ChatEdit_InsertLink then
-            ChatEdit_InsertLink(link)
-
-            return
-        end
-    end
+    if AzerothCompendium:TryInsertQuestChatLink(entry.activeID or entry.id, entry.level, entry.name) then return end
+    if AzerothCompendium.ShowQuestWowheadLink and AzerothCompendium:ShowQuestWowheadLink(entry.id) then return end
 
     local target = entry.target
     if entry.status == "active" or entry.status == "ready" then
@@ -3036,14 +3032,8 @@ function Widget:OnMapPinClick(pin, mouseButton)
         return
     end
 
-    if IsShiftKeyDown() and ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then
-        local link = GetQuestLink and GetQuestLink(entry.id)
-        if link and ChatEdit_InsertLink then
-            ChatEdit_InsertLink(link)
-
-            return
-        end
-    end
+    if AzerothCompendium:TryInsertQuestChatLink(entry.activeID or entry.id, entry.level, entry.name) then return end
+    if AzerothCompendium.ShowQuestWowheadLink and AzerothCompendium:ShowQuestWowheadLink(entry.id) then return end
 
     if pin.mapID and pin.x and pin.y then
         if InCombat() then
