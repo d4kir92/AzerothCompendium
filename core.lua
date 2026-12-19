@@ -4520,7 +4520,10 @@ function AzerothCompendium:GetInstanceClearedInfo(inst)
 end
 
 function AzerothCompendium:InvalidateTransmogCache()
-    if AzerothCompendium.InstanceCleared ~= nil then AzerothCompendium.InstanceCleared.transmogCache = nil end
+    if AzerothCompendium.InstanceCleared ~= nil then
+        AzerothCompendium.InstanceCleared.transmogCache = nil
+        AzerothCompendium.InstanceCleared.transmogItemCache = nil
+    end
 end
 
 function AzerothCompendium:HasTransmogCollectionAPI()
@@ -4597,6 +4600,62 @@ function AzerothCompendium:IsItemBoE(itemID)
     if bindType == nil then return nil end
     local boe = Enum and Enum.ItemBind and Enum.ItemBind.OnEquip or LE_ITEM_BIND_ON_EQUIP or 2
     return bindType == boe
+end
+
+function AzerothCompendium:IsItemTransmogCollected(itemID)
+    if itemID == nil or not AzerothCompendium:HasTransmogCollectionAPI() then return false, false end
+    local ic = AzerothCompendium.InstanceCleared
+    if ic ~= nil and ic.transmogItemCache ~= nil then
+        local cached = ic.transmogItemCache[itemID]
+        if cached ~= nil then return cached, false end
+    end
+
+    local hasSecret = type(issecretvalue) == "function"
+    local _, _, _, invType, _, classID = AzerothCompendium:GetItemInfoInstant(itemID)
+    if classID ~= nil and classID ~= 2 and classID ~= 4 then
+        if ic ~= nil then
+            ic.transmogItemCache = ic.transmogItemCache or {}
+            ic.transmogItemCache[itemID] = false
+        end
+        return false, false
+    end
+
+    if invType ~= nil and AzerothCompendium.NON_TRANSMOG_INVTYPES[invType] then
+        if ic ~= nil then
+            ic.transmogItemCache = ic.transmogItemCache or {}
+            ic.transmogItemCache[itemID] = false
+        end
+        return false, false
+    end
+
+    local ok, appearanceID, sourceID = pcall(C_TransmogCollection.GetItemInfo, itemID)
+    if hasSecret and issecretvalue(sourceID) then sourceID = nil end
+    if not ok or appearanceID == nil or appearanceID == 0 or (hasSecret and issecretvalue(appearanceID)) then
+        local isCached = C_Item and C_Item.IsItemDataCachedByID
+        local existsByID = C_Item and C_Item.DoesItemExistByID
+        if isCached ~= nil and not isCached(itemID) and (existsByID == nil or existsByID(itemID)) and not AzerothCompendium.ItemTransmogFailed[itemID] then
+            AzerothCompendium.ItemTransmogPending[itemID] = true
+            local request = C_Item and C_Item.RequestLoadItemDataByID
+            if request ~= nil and not AzerothCompendium.ItemTransmogRequested[itemID] then
+                AzerothCompendium.ItemTransmogRequested[itemID] = true
+                request(itemID)
+            end
+            return false, true
+        end
+
+        if ic ~= nil then
+            ic.transmogItemCache = ic.transmogItemCache or {}
+            ic.transmogItemCache[itemID] = false
+        end
+        return false, false
+    end
+
+    local collected = AzerothCompendium:IsAppearanceCollected(itemID, appearanceID, sourceID) == true
+    if ic ~= nil then
+        ic.transmogItemCache = ic.transmogItemCache or {}
+        ic.transmogItemCache[itemID] = collected
+    end
+    return collected, false
 end
 
 function AzerothCompendium:GetInstanceTransmogProgress(inst)
@@ -5393,6 +5452,15 @@ end
 
 function AzerothCompendium:SetHideLowChance(value, boss)
     AzerothCompendium:SetConfig(AzerothCompendium:GetLowChanceKey(boss), value == true)
+end
+
+function AzerothCompendium:IsHideCollectedTransmog()
+    if not AzerothCompendium:HasTransmogCollectionAPI() then return false end
+    return AzerothCompendium:GetConfig("HIDECOLLECTEDTRANSMOG", false) == true
+end
+
+function AzerothCompendium:SetHideCollectedTransmog(value)
+    AzerothCompendium:SetConfig("HIDECOLLECTEDTRANSMOG", value == true)
 end
 
 function AzerothCompendium:IsLootQualityShown(quality, boss)

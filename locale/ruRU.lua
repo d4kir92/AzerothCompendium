@@ -175,6 +175,8 @@ AzerothCompendium:AddTrans("ruRU", "LID_GOTOSOURCE", "Перейти к исто
 AzerothCompendium:AddTrans("ruRU", "LID_HEROIC", "Героический")
 AzerothCompendium:AddTrans("ruRU", "LID_HIDDENCOUNT", "Скрыто: %d")
 AzerothCompendium:AddTrans("ruRU", "LID_HIDEBOSSPINS", "Скрыть метки боссов")
+AzerothCompendium:AddTrans("ruRU", "LID_HIDECOLLECTEDTRANSMOG", "Скрыть собранные облики")
+AzerothCompendium:AddTrans("ruRU", "LID_HIDECOLLECTEDTRANSMOGHINT", "Скрывает предметы, облик которых вы уже собрали.")
 AzerothCompendium:AddTrans("ruRU", "LID_HIDECOMPLETED", "Скрыть завершённые")
 AzerothCompendium:AddTrans("ruRU", "LID_HIDECOMPLETEDHINT", "Скрывает подземелья, где этот персонаж выполнил все показанные задания, например 6/6. В WoW Forever подземелье также должно быть пройдено в достижениях Spelunker, тогда скрываются и подземелья без заданий. Снимите флажок, чтобы снова показать завершённые подземелья. Сохраняется для этого персонажа.")
 AzerothCompendium:AddTrans("ruRU", "LID_HIDECOMPLETEDQUESTS", "Скрыть выполненные")

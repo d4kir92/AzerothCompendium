@@ -2612,6 +2612,8 @@ local function GetLootList()
     compendium.loot.professionHidden = 0
     local lowChanceFilter = (listKind == "dungeon" or listKind == "raid") and selectedInstance ~= nil and not selectedInstance.vendor and AzerothCompendium:IsHideLowChance(selectedBoss)
     compendium.loot.lowChanceHidden = 0
+    local hideCollectedTransmog = AzerothCompendium:IsHideCollectedTransmog()
+    compendium.loot.collectedTransmogHidden = 0
     for _, entry in ipairs(loot) do
         local itemID = entry[1]
         filterItems[itemID] = true
@@ -2680,6 +2682,32 @@ local function GetLootList()
             ok = false
             hidden = hidden + 1
         end
+        if ok and hideCollectedTransmog then
+            if children and #children > 0 then
+                local uncollected = {}
+                for _, child in ipairs(children) do
+                    local collected, childPending = AzerothCompendium:IsItemTransmogCollected(child[1])
+                    if childPending then pending = true end
+                    if not collected then tinsert(uncollected, child) end
+                end
+
+                if #uncollected > 0 then
+                    children = uncollected
+                else
+                    ok = false
+                    hidden = hidden + 1
+                    compendium.loot.collectedTransmogHidden = compendium.loot.collectedTransmogHidden + 1
+                end
+            elseif not isToken then
+                local collected, itemPending = AzerothCompendium:IsItemTransmogCollected(itemID)
+                if itemPending then pending = true end
+                if collected then
+                    ok = false
+                    hidden = hidden + 1
+                    compendium.loot.collectedTransmogHidden = compendium.loot.collectedTransmogHidden + 1
+                end
+            end
+        end
         if ok then
             qualities[entry] = quality
             if children then tokenChildren[entry] = children end
@@ -2705,7 +2733,7 @@ local function GetLootList()
     ACOTABPC = ACOTABPC or {}
     ACOTABPC.LOOTGROUPS = ACOTABPC.LOOTGROUPS or {}
     ACOTABPC.LOOTTOKENS = ACOTABPC.LOOTTOKENS or {}
-    if selectedInstance == nil or selectedInstance.vendor then return list, hidden end
+    if selectedInstance == nil or selectedInstance.vendor then return list, hidden, pending end
     local own, shared = {}, {}
     for _, entry in ipairs(list) do
         local quality = qualities[entry]
@@ -5113,6 +5141,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.lootQuality:Hide()
         compendium.professionFilter:Hide()
         compendium.lowChanceFilter:Hide()
+        compendium.transmogFilter:Hide()
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         compendium.detailCount:SetText("")
@@ -5134,6 +5163,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.lootQuality:Hide()
         compendium.professionFilter:Hide()
         compendium.lowChanceFilter:Hide()
+        compendium.transmogFilter:Hide()
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         compendium.detailCount:ClearAllPoints()
@@ -5176,6 +5206,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.lootQuality:Hide()
         compendium.professionFilter:Hide()
         compendium.lowChanceFilter:Hide()
+        compendium.transmogFilter:Hide()
         compendium.empty:Hide()
         compendium.detailTitle:SetText("")
         local hideCompleted = type(ACOTABPC) == "table" and ACOTABPC.HIDECOMPLETEDQUESTS == true
@@ -5220,6 +5251,7 @@ local function RefreshDetail(keepLootScroll)
         if #qualityNames > 0 then tinsert(lootFilters, AzerothCompendium:Trans("LID_QUALITYHIDDEN", nil, table.concat(qualityNames, ", "))) end
         if (compendium.loot.professionHidden or 0) > 0 then tinsert(lootFilters, AzerothCompendium:Trans("LID_ONLYMYPROFESSIONS")) end
         if (compendium.loot.lowChanceHidden or 0) > 0 then tinsert(lootFilters, AzerothCompendium:Trans("LID_HIDELOWCHANCE")) end
+        if AzerothCompendium:IsHideCollectedTransmog() then tinsert(lootFilters, AzerothCompendium:Trans("LID_HIDECOLLECTEDTRANSMOG")) end
         if #lootFilters > 0 then
             compendium.loot:SetBanner(AzerothCompendium:Trans("LID_FILTEREDRESULT") .. ": " .. table.concat(lootFilters, ", "), AzerothCompendium:Trans("LID_HIDDENCOUNT", nil, hidden), function()
                 ACOTABPC = ACOTABPC or {}
@@ -5230,6 +5262,7 @@ local function RefreshDetail(keepLootScroll)
 
                 AzerothCompendium:SetScopedProfessionFilter(false)
                 AzerothCompendium:SetHideLowChance(false, selectedBoss)
+                AzerothCompendium:SetHideCollectedTransmog(false)
 
                 AzerothCompendium:SetScopedClassFilter(false)
             end)
@@ -5276,6 +5309,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.lootQuality:Hide()
         compendium.professionFilter:Hide()
         compendium.lowChanceFilter:Hide()
+        compendium.transmogFilter:Hide()
         empty = count == 0
     else
         compendium.loot:Hide()
@@ -5286,6 +5320,7 @@ local function RefreshDetail(keepLootScroll)
         compendium.lootQuality:Hide()
         compendium.professionFilter:Hide()
         compendium.lowChanceFilter:Hide()
+        compendium.transmogFilter:Hide()
         empty = not UpdateModel()
     end
 
@@ -5306,7 +5341,13 @@ local function RefreshDetail(keepLootScroll)
     lowChanceFilter:SetPoint("RIGHT", professionShown and professionFilter or compendium.classFilter, "LEFT", -6, 0)
     lowChanceFilter:SetChecked(AzerothCompendium:IsHideLowChance(selectedBoss))
     lowChanceFilter:SetShown(lowChanceShown)
-    compendium.lootQuality:SetPoint("RIGHT", lowChanceShown and lowChanceFilter or professionShown and professionFilter or compendium.classFilter, "LEFT", -8, 0)
+    local transmogShown = compendium.classFilter:IsShown() and detailKind == "loot" and selectedBoss ~= nil and AzerothCompendium:HasTransmogCollectionAPI()
+    local transmogFilter = compendium.transmogFilter
+    transmogFilter:ClearAllPoints()
+    transmogFilter:SetPoint("RIGHT", lowChanceShown and lowChanceFilter or professionShown and professionFilter or compendium.classFilter, "LEFT", -6, 0)
+    transmogFilter:SetChecked(AzerothCompendium:IsHideCollectedTransmog())
+    transmogFilter:SetShown(transmogShown)
+    compendium.lootQuality:SetPoint("RIGHT", transmogShown and transmogFilter or lowChanceShown and lowChanceFilter or professionShown and professionFilter or compendium.classFilter, "LEFT", -8, 0)
     professionFilter:SetChecked(AzerothCompendium:IsOnlyMyProfessions())
     professionFilter:SetShown(professionShown)
     if compendium.classFilter:IsShown() then
@@ -5317,9 +5358,13 @@ local function RefreshDetail(keepLootScroll)
         spoiler:Hide()
         spoiler:SetChecked(AzerothCompendium:IsSpoilerFree())
         spoiler.label:SetFontObject(AzerothCompendium:IsSpoilerFree() and GameFontNormalSmall or GameFontDisableSmall)
-        compendium.detailTitle:ClearAllPoints()
         local sided = listKind == "pvp" or listKind == "sets"
-        compendium.detailTitle:SetPoint("RIGHT", sided and compendium.factionToggle.factionSeparator or qualityShown and compendium.lootQuality or lowChanceShown and lowChanceFilter or professionShown and professionFilter or compendium.classFilterLabel, "LEFT", -12, 0)
+        if sided and not compendium.overviewActive then
+            compendium.factionToggle:ClearAllPoints()
+            compendium.factionToggle:SetPoint("RIGHT", transmogShown and transmogFilter or compendium.classFilterLabel, "LEFT", -12, 0)
+        end
+        compendium.detailTitle:ClearAllPoints()
+        compendium.detailTitle:SetPoint("RIGHT", sided and compendium.factionToggle.factionSeparator or qualityShown and compendium.lootQuality or transmogShown and transmogFilter or lowChanceShown and lowChanceFilter or professionShown and professionFilter or compendium.classFilterLabel, "LEFT", -12, 0)
         compendium.detailTitle:SetJustifyH("RIGHT")
     elseif AzerothCompendium.LayoutEntries[compendium.detailTitle] then
         AzerothCompendium.LayoutEntries[compendium.detailTitle](AzerothCompendium.Theme:IsModern())
@@ -5351,7 +5396,7 @@ local function RefreshBosses()
     local lootToggle = (listKind == "pvp" or listKind == "sets") and not compendium.overviewActive
     compendium.factionToggle:ClearAllPoints()
     if lootToggle then
-        compendium.factionToggle:SetPoint("RIGHT", compendium.classFilterLabel, "LEFT", -12, 0)
+        compendium.factionToggle:SetPoint("RIGHT", AzerothCompendium:HasTransmogCollectionAPI() and compendium.transmogFilter or compendium.classFilterLabel, "LEFT", -12, 0)
     else
         compendium.factionToggle:SetPoint("BOTTOMRIGHT", compendium.overviewActive and compendium.overview or compendium.questTree, "TOPRIGHT", -2, 4)
     end
@@ -5377,7 +5422,7 @@ local function RefreshBosses()
         button.icon:SetAlpha(enabled and 1 or 0.45)
     end
     if compendium.overviewActive and AzerothCompendium:IsGroupedKind(listKind) then
-        for _, frame in ipairs({compendium.bosses, compendium.bossTitle, compendium.questTree, compendium.detailQuestTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.empty}) do frame:Hide() end
+        for _, frame in ipairs({compendium.bosses, compendium.bossTitle, compendium.questTree, compendium.detailQuestTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.transmogFilter, compendium.empty}) do frame:Hide() end
         if compendium.model then compendium.model:Hide() end
         for _, tab in pairs(compendium.middleTabs) do tab:Hide() end
         if compendium.repTab then compendium.repTab:Hide() end
@@ -7614,7 +7659,7 @@ local function SetSpecialMode(mode)
     if compendium.overview then compendium.overview:Hide() end
     if enabled then compendium.overviewActive = false end
     if compendium.instancePopup then compendium.instancePopup:Hide() end
-    local regular = {compendium.instanceControl, compendium.factionToggle, compendium.bossTitle, compendium.bosses, compendium.questTree, compendium.detailQuestTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.empty}
+    local regular = {compendium.instanceControl, compendium.factionToggle, compendium.bossTitle, compendium.bosses, compendium.questTree, compendium.detailQuestTree, compendium.mapView, compendium.mapLevel, compendium.loot, compendium.spells, compendium.detailCount, compendium.detailTitle, compendium.classFilter, compendium.classFilterLabel, compendium.lootQuality, compendium.professionFilter, compendium.lowChanceFilter, compendium.transmogFilter, compendium.empty}
     if compendium.model then tinsert(regular, compendium.model) end
     for _, tab in pairs(compendium.detailTabs or {}) do
         tinsert(regular, tab)
@@ -11240,6 +11285,25 @@ local function CreateJournal()
     lowChanceFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
     lowChanceFilter:Hide()
     compendium.lowChanceFilter = lowChanceFilter
+    local transmogFilter = CreateTemplated("CheckButton", "AzerothCompendiumTransmogFilter", compendium, {"UICheckButtonTemplate", "ChatConfigCheckButtonTemplate"})
+    transmogFilter:SetSize(24, 24)
+    transmogFilter:SetChecked(AzerothCompendium:IsHideCollectedTransmog())
+    AzerothCompendium:MakeIconToggle(transmogFilter, "Interface\\Icons\\INV_Chest_Cloth_17")
+    transmogFilter:SetScript("OnClick", function(sel)
+        AzerothCompendium:SetHideCollectedTransmog(sel:GetChecked() == true)
+        RefreshDetail()
+    end)
+
+    transmogFilter:SetScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+        GameTooltip:SetText(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_HIDECOLLECTEDTRANSMOG")))
+        GameTooltip:AddLine(AzerothCompendium:Trans("LID_HIDECOLLECTEDTRANSMOGHINT"), 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+
+    transmogFilter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    transmogFilter:Hide()
+    compendium.transmogFilter = transmogFilter
     compendium.spoilerLootFilter = CreateTemplated("CheckButton", "AzerothCompendiumSpoilerLootFilter", classFilter, {"UICheckButtonTemplate", "ChatConfigCheckButtonTemplate"})
     compendium.spoilerLootFilter:SetSize(24, 24)
     compendium.spoilerLootFilter:SetPoint("RIGHT", classFilterLabel, "LEFT", -12, 0)
@@ -14741,7 +14805,7 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         local loot = compendium.loot
         if success and loot and loot:IsShown() and loot.filterItems and loot.filterItems[itemID] then
             sel.lootItemDirty = true
-            if classChanged and AzerothCompendium:IsClassFilterOn() or junkPending and AzerothCompendium:IsJunkItem(itemID) then sel.lootFilterRefreshPending = true end
+            if classChanged and AzerothCompendium:IsClassFilterOn() or junkPending and AzerothCompendium:IsJunkItem(itemID) or transmogPending and AzerothCompendium:IsHideCollectedTransmog() then sel.lootFilterRefreshPending = true end
         elseif listKind == "dashboard" or listKind == "allitems" or listKind == "wishlist" or listKind == "worldquestitems" then
             sel.viewItemDirty = true
         elseif (compendium.questTree and compendium.questTree:IsShown()) or (compendium.detailQuestTree and compendium.detailQuestTree:IsShown()) then
@@ -14889,6 +14953,9 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
             if listKind == "dungeon" or listKind == "raid" then
                 RefreshInstances()
                 if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
+            end
+            if compendium.loot and compendium.loot:IsShown() and AzerothCompendium:IsHideCollectedTransmog() then
+                RefreshDetail(true)
             end
         end, "AzerothCompendium:LegacyAchievements")
         return
