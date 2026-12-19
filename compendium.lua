@@ -436,6 +436,23 @@ local function InstanceMatches(inst)
     for _, quest in ipairs(AzerothCompendium:GetInstanceQuests(inst)) do
         if QuestMatches(quest) then return true end
     end
+
+    local attunement = AzerothCompendium:GetAttunement(inst)
+    if attunement ~= nil then
+        local function MatchesItem(itemID, fallback)
+            if itemID == nil or not IsItemVisible(itemID) then return false end
+            local name = AzerothCompendium:GetCachedItemNameLower(itemID)
+            if name ~= nil and strfind(name, searchText, 1, true) then return true end
+            return fallback ~= nil and Matches(fallback)
+        end
+
+        if MatchesItem(attunement.key) then return true end
+        for _, step in ipairs(attunement.steps or {}) do
+            if MatchesItem(step.item, step.fallbackName) then return true end
+            if step.provides ~= nil and step.provides ~= step.item and MatchesItem(step.provides) then return true end
+            if step.descKey and Matches(AzerothCompendium:Trans(step.descKey)) then return true end
+        end
+    end
     return false
 end
 
@@ -2560,7 +2577,13 @@ local function GetQuestGraph()
         filter = function(node)
             if AzerothCompendium:IsQuestNodeMasked(node) then return false end
             if node.step then
-                return Matches(AzerothCompendium:GetAttunementStepName(node.step)) or node.step.descKey and Matches(AzerothCompendium:Trans(node.step.descKey)) or false
+                if Matches(AzerothCompendium:GetAttunementStepName(node.step)) then return true end
+                if node.step.fallbackName and Matches(node.step.fallbackName) then return true end
+                if node.step.provides ~= nil and node.step.provides ~= node.step.item then
+                    local providedName = AzerothCompendium:GetCachedItemNameLower(node.step.provides)
+                    if providedName ~= nil and strfind(providedName, searchText, 1, true) then return true end
+                end
+                return node.step.descKey and Matches(AzerothCompendium:Trans(node.step.descKey)) or false
             end
 
             return Matches(node.quest and AzerothCompendium:GetQuestName(node.quest) or AzerothCompendium:GetQuestNameByID(node.id))
@@ -8278,6 +8301,26 @@ function SearchSuggest.Build()
                 end
             end
         end
+
+        local attunement = AzerothCompendium:GetAttunement(info[2])
+        if attunement ~= nil then
+            local labelKey = attunement.optional == true and (attunement.summonsBoss ~= nil or attunement.unlocksBosses ~= nil) and "LID_QUESTTREEEXTRABOSS" or "LID_QUESTTREEATTUNE"
+            local lastStep = attunement.steps and attunement.steps[#attunement.steps] or nil
+            for _, step in ipairs(attunement.steps or {}) do
+                if step.item ~= nil then
+                    local fallback = type(step.fallbackName) == "string" and step.fallbackName or nil
+                    AddItem(step.item, {kind = info[1], inst = info[2], attuneStepID = step.id, attuneLabelKey = labelKey, name = fallback, alt = fallback and Lower(fallback) or nil})
+                end
+
+                if step.provides ~= nil and step.provides ~= step.item then
+                    AddItem(step.provides, {kind = info[1], inst = info[2], attuneStepID = step.id, attuneLabelKey = labelKey})
+                end
+            end
+
+            if attunement.key ~= nil and attunement.source == nil then
+                AddItem(attunement.key, {kind = info[1], inst = info[2], attune = true, attuneStepID = lastStep and lastStep.id or nil, attuneLabelKey = labelKey})
+            end
+        end
     end
 
     SearchSuggest.key, SearchSuggest.instances, SearchSuggest.bosses, SearchSuggest.quests, SearchSuggest.items, SearchSuggest.byID = key, instances, bosses, quests, items, byID
@@ -8351,7 +8394,7 @@ function SearchSuggest.RequestScope()
 
         if entry.lower == nil and inScope and not requested[itemID] then
             requested[itemID] = true
-            tinsert((entry.questID or entry.worldItem) and first or rest, itemID)
+            tinsert((entry.questID or entry.attuneStepID or entry.attune or entry.worldItem) and first or rest, itemID)
         end
     end
 
@@ -8540,7 +8583,7 @@ function SearchSuggest.Show()
             if entry.worldItem then
                 row.sub:SetText(type(entry.worldItem.source) == "string" and entry.worldItem.source or AzerothCompendium:Trans("LID_WORLDQUESTITEMS"))
             else
-                local source = entry.questID and AzerothCompendium:GetQuestNameByID(entry.questID) or AzerothCompendium:GetBossName(entry.boss)
+                local source = entry.questID and AzerothCompendium:GetQuestNameByID(entry.questID) or entry.attuneLabelKey and AzerothCompendium:Trans(entry.attuneLabelKey) or AzerothCompendium:GetBossName(entry.boss)
                 row.sub:SetText(AzerothCompendium:GetInstanceName(entry.inst) .. " - " .. source)
             end
         elseif entry.quest or entry.boss then
@@ -8587,8 +8630,9 @@ function SearchSuggest.ScrollTo(entry)
     end
 
     if selectedInstance ~= entry.inst then return end
-    if entry.questID then
-        if middleKind == "quests" and compendium.questTree and compendium.questTree.FocusQuest then compendium.questTree:FocusQuest(entry.questID) end
+    if entry.questID or entry.attuneStepID or entry.attune then
+        local focusID = entry.questID or entry.attuneStepID
+        if focusID and middleKind == "quests" and compendium.questTree and compendium.questTree.FocusQuest then compendium.questTree:FocusQuest(focusID) end
         return
     end
 
@@ -8611,7 +8655,7 @@ function SearchSuggest.OpenInstance(entry)
     AzerothCompendium:HideGameTooltip()
     compendium.overviewActive = false
     listKind, selectedInstance, selectedBoss, mapLevel = kind, inst, boss, 1
-    middleKind = entry.questID and "quests" or (boss or not journal) and "bosses" or "map"
+    middleKind = (entry.questID or entry.attuneStepID or entry.attune) and "quests" or (boss or not journal) and "bosses" or "map"
     if boss then
         detailKind, mapInstance = "loot", inst
         if journal then mapLevel = MapPins.GetBossLevel(boss) or 1 end
