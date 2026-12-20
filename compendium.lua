@@ -11739,6 +11739,23 @@ function MapPins.IsHidden(entry)
     return entry.deleted == true or (entry.unplaced == true or entry.parked == true) and not MapPins.IsChanged(entry)
 end
 
+function MapPins.GetRouteIssue(instID)
+    if instID == nil then return nil end
+    local routeApi = AzerothCompendium.InstanceRoute
+    local routes = routeApi ~= nil and routeApi:GetRoutes(instID) or (AzerothCompendium.INSTANCEROUTES and AzerothCompendium.INSTANCEROUTES[instID]) or nil
+    if type(routes) ~= "table" or #routes == 0 then return "no route" end
+    local emptyCount = 0
+    for _, route in ipairs(routes) do
+        if type(route) ~= "table" or type(route.points) ~= "table" or #route.points == 0 then
+            emptyCount = emptyCount + 1
+        end
+    end
+    if emptyCount > 0 then
+        return emptyCount == 1 and "empty route" or format("%d empty routes", emptyCount)
+    end
+    return nil
+end
+
 function MapPins.GetOpen()
     local counts = {}
     for _, entry in ipairs(MapPins.entries) do
@@ -11747,13 +11764,29 @@ function MapPins.GetOpen()
 
     local lines = {}
     local seen = {}
+    local seenRoute = {}
     for _, inst in ipairs(AzerothCompendium.INSTANCES or {}) do
-        for _, info in ipairs(AzerothCompendium.INSTANCEMAPS and AzerothCompendium.INSTANCEMAPS[inst.id] or {}) do
-            if counts[info.id] and not seen[info.id] then
-                local name = AzerothCompendium:GetInstanceName(inst)
-                if info.name then name = name .. " - " .. info.name end
-                seen[info.id] = true
-                tinsert(lines, format("%s (%d): %d", name, info.id, counts[info.id]))
+        local maps = IsInstanceVisible(inst) and AzerothCompendium.INSTANCEMAPS and AzerothCompendium.INSTANCEMAPS[inst.id] or nil
+        if maps ~= nil and maps[1] ~= nil then
+            local instName = AzerothCompendium:GetInstanceName(inst)
+            local routeIssue = MapPins.GetRouteIssue(inst.id)
+            local routeReported = false
+            for _, info in ipairs(maps) do
+                if counts[info.id] and not seen[info.id] then
+                    local name = info.name and (instName .. " - " .. info.name) or instName
+                    seen[info.id] = true
+                    local combine = #maps == 1 and routeIssue ~= nil and not seenRoute[inst.id]
+                    if combine then
+                        seenRoute[inst.id] = true
+                        routeReported = true
+                    end
+                    tinsert(lines, combine and format("%s (%d): %d, %s", name, info.id, counts[info.id], routeIssue) or format("%s (%d): %d", name, info.id, counts[info.id]))
+                end
+            end
+
+            if routeIssue ~= nil and not routeReported and not seenRoute[inst.id] then
+                seenRoute[inst.id] = true
+                tinsert(lines, format("%s (%d): %s", instName, inst.id, routeIssue))
             end
         end
     end
@@ -11906,7 +11939,11 @@ end
 function MapPins.Edit(entry, art, x, y)
     x = max(0, min(1, floor(x * 1000 + 0.5) / 1000))
     y = max(0, min(1, floor(y * 1000 + 0.5) / 1000))
+    local oldArt, oldX, oldY = entry.art, entry[2], entry[3]
     MapPins.Place(entry, art, x, y)
+    if AzerothCompendium.InstanceRouteDebug ~= nil and AzerothCompendium.InstanceRouteDebug.SyncPinMove ~= nil then
+        AzerothCompendium.InstanceRouteDebug:SyncPinMove(entry[1], entry[4], oldArt, oldX, oldY, art, x, y, MapPins.GetRouteHost())
+    end
     if entry[1] == "level" and AzerothCompendium.InvalidateInstanceLevelPairs ~= nil then AzerothCompendium:InvalidateInstanceLevelPairs() end
     if AzerothCompendium.InvalidateInstancePatrol ~= nil and entry.path ~= nil then AzerothCompendium:InvalidateInstancePatrol(entry.path) end
     if entry.added then
