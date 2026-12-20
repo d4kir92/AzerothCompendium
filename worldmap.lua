@@ -247,6 +247,7 @@ function WorldMap.GetPins(level)
                     local npcID = boss.npcs and boss.npcs[1]
                     local rank = boss.classification or npcID and AzerothCompendium.BOSSRANKS and AzerothCompendium.BOSSRANKS[npcID] or DEFAULT_BOSS_RANK
                     local row = {"boss", entry[2], entry[3], entry[4], AzerothCompendium:GetBossName(boss), boss.level, boss.model, rank}
+                    if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
                     if type(entry.path) == "table" and #entry.path >= 2 then
                         row.path = entry.path
                         row.loop = entry.loop == true

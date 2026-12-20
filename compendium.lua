@@ -4993,6 +4993,7 @@ function MapPins.OnEnter(pin)
         local pinLevel = AzerothCompendium:FormatBossLevel(AzerothCompendium:GetBossLevel(pin.boss))
         if pinLevel ~= nil then GameTooltip:AddLine(pinLevel, 1, 1, 1) end
         AzerothCompendium:AddBossDailyRealTooltipLine(GameTooltip, AzerothCompendium:GetBossDailyRealStatus(pin.boss, selectedInstance))
+        if pin.entry ~= nil and pin.entry.hint ~= nil and pin.entry.hint ~= "" then GameTooltip:AddLine(pin.entry.hint, 0.6, 0.9, 1, true) end
         GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPPINBOSSHINT"), 0.6, 0.6, 0.6)
     elseif pin.kind == "item" then
         GameTooltip:SetItemByID(pin.entry[4])
@@ -13701,6 +13702,7 @@ function MapPins.RegisterWorldMapDebugHook()
                         local rank = boss.classification or npcID and AzerothCompendium.BOSSRANKS and AzerothCompendium.BOSSRANKS[npcID] or 1
                         local row = {"boss", entry[2], entry[3], entry[4], AzerothCompendium:GetBossName(boss), boss.level, boss.model, rank}
                         if boss.side == 1 or boss.side == 2 then row.side = boss.side end
+                        if entry.hint ~= nil and entry.hint ~= "" then row.hint = entry.hint end
                         if type(entry.path) == "table" and #entry.path >= 2 then
                             row.path = entry.path
                             row.loop = entry.loop == true
@@ -14433,7 +14435,7 @@ function MapPins.DebugRefresh()
     hintBox:ClearAllPoints()
     hintBox:SetPoint("TOPLEFT", MapPins.editor, "TOPLEFT", 66, isCustom and -320 or isItem and -248 or -224)
     for key, box in pairs(MapPins.editor.texts) do
-        local shown = key == "hint" and (isQuest or isNpc or isItem or isCustom) or key == "itemId" and isItem or (key ~= "hint" and key ~= "itemId") and isCustom
+        local shown = key == "hint" and (isBoss or isQuest or isNpc or isItem or isCustom) or key == "itemId" and isItem or (key ~= "hint" and key ~= "itemId") and isCustom
         box:SetShown(shown)
         box.label:SetShown(shown)
         if shown and not box:HasFocus() then
@@ -14452,7 +14454,7 @@ function MapPins.DebugRefresh()
 
     local patrol = MapPins.editor.patrol
     patrol:ClearAllPoints()
-    patrol:SetPoint("TOPLEFT", MapPins.editor, "TOPLEFT", 10, isNpc and -248 or -224)
+    patrol:SetPoint("TOPLEFT", MapPins.editor, "TOPLEFT", 10, (isNpc or isBoss) and -248 or -224)
     patrol:SetShown(canPatrol)
     if canPatrol then
         local pts = type(entry.path) == "table" and #entry.path or 0
@@ -14472,7 +14474,7 @@ function MapPins.DebugRefresh()
         patrol.previewBtn:SetEnabled(pts >= 2)
     end
 
-    MapPins.editor:SetHeight((isNpc and 346) or (isBoss and 322) or (isCustom and 348) or (isItem and 276) or (isQuest and 252) or (entry[1] == "entrance" and 202) or 226)
+    MapPins.editor:SetHeight(((isNpc or isBoss) and 346) or (isCustom and 348) or (isItem and 276) or (isQuest and 252) or (entry[1] == "entrance" and 202) or 226)
     MapPins.editor.up:SetShown(entry[1] == "level")
     MapPins.editor.up:SetText(entry[5] == true and "Up" or "Down")
     MapPins.editor.pair:SetShown(entry[1] == "level")

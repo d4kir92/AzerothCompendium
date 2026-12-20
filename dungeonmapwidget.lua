@@ -437,6 +437,7 @@ function MapWidget:OnPinEnter(pin)
         local levelText = AzerothCompendium:FormatBossLevel(row[6])
         if levelText ~= nil then GameTooltip:AddLine(levelText, 1, 1, 1) end
         AzerothCompendium:AddBossDailyRealTooltipLine(GameTooltip, AzerothCompendium:GetBossDailyRealStatus(row[4]))
+        if row.hint ~= nil and row.hint ~= "" then GameTooltip:AddLine(row.hint, 0.6, 0.9, 1, true) end
         GameTooltip:AddLine(AzerothCompendium:Trans("LID_MAPPINBOSSHINT"), 0.6, 0.6, 0.6)
     elseif row[1] == "item" then
         if GameTooltip.SetItemByID ~= nil then
