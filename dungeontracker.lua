@@ -111,39 +111,64 @@ Tracker.icons = {}
 Tracker.elapsed = 0
 
 local function ExtractRouteBosses(route)
-    if type(route) ~= "table" then return nil, nil end
+    if type(route) ~= "table" then return nil, nil, nil end
     local points = route.points
     if type(points) == "table" and #points > 0 then
         local faction = UnitFactionGroup and UnitFactionGroup("player")
         local playerSide = faction == "Alliance" and 1 or faction == "Horde" and 2 or nil
         local set = nil
         local opt = nil
+        local order = nil
+        local step = 0
         for _, pt in ipairs(points) do
             if type(pt) == "table" and pt.boss ~= nil and (pt.side == nil or playerSide == nil or pt.side == playerSide) then
                 set = set or {}
                 set[pt.boss] = true
+                order = order or {}
+                if order[pt.boss] == nil then
+                    step = step + 1
+                    order[pt.boss] = step
+                end
                 if type(pt.optional) == "boolean" then
                     opt = opt or {}
                     opt[pt.boss] = pt.optional
                 end
             end
         end
-        if set ~= nil then return set, opt end
+        if set ~= nil then return set, opt, order end
     end
     if type(route.bosses) == "table" and #route.bosses > 0 then
         local set = {}
+        local order = {}
+        local step = 0
         for _, npcID in ipairs(route.bosses) do
             set[npcID] = true
+            if order[npcID] == nil then
+                step = step + 1
+                order[npcID] = step
+            end
         end
-        return set, nil
+        return set, nil, order
     end
 
-    return nil, nil
+    return nil, nil, nil
+end
+
+function Tracker:GetRouteInstanceID(run)
+    if type(run) ~= "table" then return nil end
+    local instRoute = AzerothCompendium.InstanceRoute
+    local resolvedID = self:GetRunInstanceID(run)
+    if instRoute ~= nil and instRoute.GetRoutes ~= nil then
+        if resolvedID ~= nil and #instRoute:GetRoutes(resolvedID) > 0 then return resolvedID end
+        if run.instanceID ~= nil and run.instanceID ~= resolvedID and #instRoute:GetRoutes(run.instanceID) > 0 then return run.instanceID end
+    end
+
+    return resolvedID or run.instanceID
 end
 
 function Tracker:GetInstanceRoutes(run)
     if type(run) ~= "table" or run.instanceID == nil then return nil end
-    local instID = run.instanceID
+    local instID = self:GetRouteInstanceID(run)
     local list = {}
     local byKey = {}
     local instRoute = AzerothCompendium.InstanceRoute
@@ -151,13 +176,14 @@ function Tracker:GetInstanceRoutes(run)
     if type(mapRoutes) == "table" then
         for _, mr in ipairs(mapRoutes) do
             if type(mr) == "table" and mr.key ~= nil and byKey[mr.key] == nil then
-                local routeBosses, routeOptional = ExtractRouteBosses(mr)
+                local routeBosses, routeOptional, routeOrder = ExtractRouteBosses(mr)
                 local item = {
                     key = mr.key,
                     label = instRoute.GetDisplayLabel ~= nil and instRoute:GetDisplayLabel(mr) or nil,
                     name = instRoute:GetDisplayName(mr),
                     bosses = routeBosses,
                     optionalBosses = routeOptional,
+                    bossOrder = routeOrder,
                 }
                 tinsert(list, item)
                 byKey[mr.key] = item
@@ -219,6 +245,17 @@ function Tracker:BossMatchesRoute(boss, allowed)
     return false
 end
 
+function Tracker:GetBossRouteOrder(boss, routeOrder)
+    if routeOrder == nil or type(boss) ~= "table" or type(boss.npcs) ~= "table" then return nil end
+    local best = nil
+    for _, npcID in ipairs(boss.npcs) do
+        local pos = routeOrder[npcID]
+        if pos ~= nil and (best == nil or pos < best) then best = pos end
+    end
+
+    return best
+end
+
 function Tracker:IsBossOptional(boss, routeOptional)
     if type(boss) ~= "table" then return false end
     if type(boss.npcs) == "table" and routeOptional ~= nil then
@@ -257,7 +294,7 @@ function Tracker:SetRunRoute(routeKey)
     run.route = routeKey
     run.routeName = chosen.label == nil and chosen.name or nil
     if AzerothCompendium.InstanceRoute ~= nil and AzerothCompendium.InstanceRoute.SetSelectedKey ~= nil then
-        AzerothCompendium.InstanceRoute:SetSelectedKey(run.instanceID, routeKey)
+        AzerothCompendium.InstanceRoute:SetSelectedKey(self:GetRouteInstanceID(run), routeKey)
     end
     if AzerothCompendium.WorldMap ~= nil and AzerothCompendium.WorldMap.map ~= nil and AzerothCompendium.WorldMap.map.Invalidate ~= nil then
         AzerothCompendium.WorldMap.map:Invalidate()
@@ -519,6 +556,7 @@ function Tracker:GetBosses(run)
     local route = self:GetRunRoute(run)
     local allowed = route and route.bosses or nil
     local routeOptional = route and route.optionalBosses or nil
+    local routeOrder = route and route.bossOrder or nil
     for _, inst in ipairs(self:GetRunCandidates(run)) do
         if run.wing == nil or run.wing == inst.id then
             for index, boss in ipairs(inst.bosses or {}) do
@@ -534,6 +572,7 @@ function Tracker:GetBosses(run)
                         boss = boss,
                         rank = rank,
                         order = index,
+                        routeOrder = self:GetBossRouteOrder(boss, routeOrder),
                         level = AzerothCompendium:GetBossLevel(boss) or 1000,
                         optional = isOptional or nil
                     })
@@ -543,6 +582,12 @@ function Tracker:GetBosses(run)
     end
 
     local function Compare(a, b)
+        if a.routeOrder ~= b.routeOrder then
+            if a.routeOrder == nil then return false end
+            if b.routeOrder == nil then return true end
+
+            return a.routeOrder < b.routeOrder
+        end
         if a.level ~= b.level then return a.level < b.level end
 
         return a.order < b.order
