@@ -1084,8 +1084,13 @@ function WorldMap.UpdateCustomPins(force)
     if isInstShown or stitched or mapID == nil or scale == nil or scale <= 0 then return end
     local MapPins = AzerothCompendium.MapPins
     if MapPins == nil then return end
-    MapPins.Init()
     local list = AzerothCompendium.INSTANCEMAPPINS and AzerothCompendium.INSTANCEMAPPINS[mapID]
+    local hasAdded = not MapPins.ready and type(ACOTAB) == "table" and type(ACOTAB["MAPPINADDS"]) == "table" and next(ACOTAB["MAPPINADDS"]) ~= nil
+    if (list == nil or #list == 0) and not isDebug and not hasAdded then return end
+    if not MapPins.ready then
+        MapPins.Init()
+        list = AzerothCompendium.INSTANCEMAPPINS and AzerothCompendium.INSTANCEMAPPINS[mapID]
+    end
     if list == nil or #list == 0 then return end
     local w, h = child:GetWidth(), child:GetHeight()
     if w == nil or w <= 0 or h == nil or h <= 0 then return end

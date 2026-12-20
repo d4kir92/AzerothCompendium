@@ -170,7 +170,16 @@ end
 function Stars:Track(button)
     if type(button) ~= "table" or self.buttons[button] or self.ignored[button] or not AC:IsWishlistEnabled() then return end
     if self.baganatorRegistered and button.BGR then return end
-    if not self:CanAccess(button) or button.AttachTexture or not button.GetName or not button.CreateTexture then
+    if button.AttachTexture or not button.GetName or not button.CreateTexture or not button.GetObjectType then
+        self.ignored[button] = true
+        return
+    end
+    local okType, objType = pcall(button.GetObjectType, button)
+    if not okType or (objType ~= "Button" and objType ~= "CheckButton") then
+        self.ignored[button] = true
+        return
+    end
+    if not self:CanAccess(button) then
         self.ignored[button] = true
         return
     end
@@ -237,20 +246,51 @@ function Stars:UpdatePending()
     end
 end
 
+local DISCOVER_BUDGET_MS = 1.5
+local DISCOVER_MAX_FRAMES = 250
+
+function Stars:StepDiscover()
+    if not EnumerateFrames then
+        self.discover = false
+        self.enumCursor = nil
+        return false
+    end
+    local frame = self.enumCursor
+    if frame == nil then
+        frame = EnumerateFrames()
+    else
+        frame = EnumerateFrames(frame)
+    end
+    local deadline = debugprofilestop and (debugprofilestop() + DISCOVER_BUDGET_MS) or nil
+    local count = 0
+    while frame do
+        if not self.buttons[frame] and not self.ignored[frame] then
+            pcall(self.Track, self, frame)
+        end
+        count = count + 1
+        if count >= DISCOVER_MAX_FRAMES or (deadline and count % 32 == 0 and debugprofilestop() >= deadline) then
+            self.enumCursor = frame
+            return true
+        end
+        frame = EnumerateFrames(frame)
+    end
+    self.enumCursor = nil
+    self.discover = false
+    return false
+end
+
 function Stars:Refresh()
     self.full = false
     local hasItems = self:HasWishlistItems()
     if not hasItems and not self.hasVisibleStars then
+        self.discover = false
+        self.enumCursor = nil
         wipe(self.pending)
         return
     end
-    if hasItems and self.discover and EnumerateFrames then
-        self.discover = false
-        local frame = EnumerateFrames()
-        while frame do
-            pcall(self.Track, self, frame)
-            frame = EnumerateFrames(frame)
-        end
+    if hasItems and self.discover and self:StepDiscover() then
+        self:UpdatePending()
+        return
     end
     self.hasVisibleStars = false
     for button, entry in pairs(self.buttons) do
@@ -260,11 +300,18 @@ function Stars:Refresh()
     wipe(self.pending)
 end
 
+local function TrackChildList(self, ...)
+    for i = 1, select("#", ...) do
+        local child = select(i, ...)
+        if child and not self.buttons[child] and not self.ignored[child] then
+            pcall(self.Track, self, child)
+        end
+    end
+end
+
 function Stars:TrackChildren(frame)
     if not self:CanAccess(frame) or type(frame.GetChildren) ~= "function" then return end
-    for _, child in ipairs({frame:GetChildren()}) do
-        pcall(self.Track, self, child)
-    end
+    TrackChildList(self, frame:GetChildren())
 end
 
 function Stars:TrackContainers()
@@ -295,7 +342,37 @@ end
 for _, event in ipairs(Stars.itemEvents) do
     pcall(watcher.RegisterEvent, watcher, event)
 end
-watcher:SetScript("OnEvent", AC.ProfileEvent("wishlist OnEvent", function(_, event)
+Stars.ignoredAddons = {
+    Blizzard_WorldMap = true,
+    Blizzard_MapCanvas = true,
+    Blizzard_MapCanvasDetailLayer = true,
+    Blizzard_SharedMapDataProviders = true,
+    Blizzard_FlightMap = true,
+    Blizzard_Calendar = true,
+    Blizzard_Commentator = true,
+    Blizzard_DebugTools = true,
+    Blizzard_CombatLog = true,
+}
+
+local function RunScheduledDiscover()
+    Stars.discoverScheduled = false
+    if not Stars:HasWishlistItems() then return end
+    Stars.discover = true
+    Stars.enumCursor = nil
+    Stars:Wake()
+end
+
+function Stars:ScheduleDiscover(delay)
+    if self.discoverScheduled then return end
+    self.discoverScheduled = true
+    if C_Timer and C_Timer.After then
+        C_Timer.After(delay or 0.5, RunScheduledDiscover)
+    else
+        RunScheduledDiscover()
+    end
+end
+
+watcher:SetScript("OnEvent", AC.ProfileEvent("wishlist OnEvent", function(_, event, addonName)
     if Stars.containerEvents[event] then
         Stars.containers = true
         Stars.full = true
@@ -308,9 +385,10 @@ watcher:SetScript("OnEvent", AC.ProfileEvent("wishlist OnEvent", function(_, eve
         return
     end
     Stars:RegisterBaganator()
-    if event == "PLAYER_LOGIN" or IsLoggedIn and IsLoggedIn() then
-        Stars.discover = true
-        Stars:Wake()
+    if event == "PLAYER_LOGIN" then
+        Stars:ScheduleDiscover(1.0)
+    elseif IsLoggedIn and IsLoggedIn() and not Stars.ignoredAddons[addonName] then
+        Stars:ScheduleDiscover(0.5)
     end
 end))
 Stars:RegisterBaganator()
@@ -321,7 +399,7 @@ watcher:SetScript("OnUpdate", AC.Profile("wishlist OnUpdate", function(sel)
         return
     end
     if not Stars:HasWishlistItems() and not Stars.hasVisibleStars then
-        Stars.full, Stars.containers = false, false
+        Stars.full, Stars.containers, Stars.discover, Stars.enumCursor = false, false, false, nil
         wipe(Stars.pending)
         Stars.awake = false
         sel:Hide()
