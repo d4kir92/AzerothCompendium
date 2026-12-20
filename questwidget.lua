@@ -1091,6 +1091,8 @@ function Widget:ShowQuestTooltip(row, anchor, isMapPin)
 
     local reqItemText = AzerothCompendium:GetQuestRequiredItemText(id)
     if reqItemText then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTREQUIREDITEM")), reqItemText, 0.9, 0.9, 0.9, 1, 1, 1) end
+    local reqRepText, reqRepMet = AzerothCompendium:GetQuestRequiredReputationText(id)
+    if reqRepText then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTREQUIREDREP")), reqRepText, 0.9, 0.9, 0.9, reqRepMet and 0.25 or 1, reqRepMet and 1 or 0.3, reqRepMet and 0.25 or 0.3) end
     local note = AzerothCompendium:GetQuestNote(id)
     if note then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(note), 1, 0.82, 0, true) end
     AzerothCompendium:AddQuestSplitTooltipLines(id)
@@ -1384,6 +1386,10 @@ function Widget:BuildEntryLines(entry)
 
     local text, r, g, b = self:FormatRowSubtext(entry)
     tinsert(lines, {text, r, g, b})
+    local reqRepText, reqRepMet = AzerothCompendium:GetQuestRequiredReputationText(entry.id)
+    if reqRepText then
+        tinsert(lines, {AzerothCompendium:Trans("LID_REQUIRESREP", nil, reqRepText), reqRepMet and 0.25 or 1, reqRepMet and 1 or 0.35, reqRepMet and 0.25 or 0.35})
+    end
 
     return lines
 end
@@ -3264,6 +3270,7 @@ function Widget:OnEvent(event)
         return
     end
 
+    if event == "UPDATE_FACTION" then AzerothCompendium:InvalidateReputation() end
     if event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" or event == "QUEST_TURNED_IN" or event == "UNIT_QUEST_LOG_CHANGED" then
         self:InvalidateMapPins()
     end
@@ -3286,7 +3293,7 @@ function Widget:OnEvent(event)
 end
 
 local eventFrame = CreateFrame("Frame")
-for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "UNIT_QUEST_LOG_CHANGED", "PLAYER_LEVEL_UP", "SUPER_TRACKING_CHANGED", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "CALENDAR_UPDATE_EVENT_LIST"}) do
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "UNIT_QUEST_LOG_CHANGED", "PLAYER_LEVEL_UP", "UPDATE_FACTION", "SUPER_TRACKING_CHANGED", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "CALENDAR_UPDATE_EVENT_LIST"}) do
     pcall(eventFrame.RegisterEvent, eventFrame, event)
 end
 

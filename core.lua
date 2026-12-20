@@ -1768,6 +1768,7 @@ AzerothCompendium.HolidayEvents.frame:SetScript("OnEvent", AzerothCompendium.Pro
 end))
 
 AzerothCompendium.QUESTREQUIREDITEMS = AzerothCompendium.QUESTREQUIREDITEMS or {}
+AzerothCompendium.QUESTREQUIREDREP = AzerothCompendium.QUESTREQUIREDREP or {}
 
 AzerothCompendium.QUESTNOTES = {
     [959] = "LID_QUESTOUTSIDESOLO",
@@ -2279,6 +2280,49 @@ function AzerothCompendium:GetQuestRequiredItem(questID)
     return nil, nil
 end
 
+function AzerothCompendium:GetStandingIDForValue(value)
+    if type(value) ~= "number" then return 4 end
+    if value >= 42000 then return 8 end
+    if value >= 21000 then return 7 end
+    if value >= 9000 then return 6 end
+    if value >= 3000 then return 5 end
+    if value >= 0 then return 4 end
+    if value >= -3000 then return 3 end
+    if value >= -6000 then return 2 end
+
+    return 1
+end
+
+function AzerothCompendium:GetQuestRequiredReputation(questID)
+    local entry = AzerothCompendium.QUESTREQUIREDREP and AzerothCompendium.QUESTREQUIREDREP[questID]
+    if type(entry) == "table" and type(entry[1]) == "number" and entry[1] > 0 then return entry[1], entry[2] or 0 end
+
+    return nil, nil
+end
+
+function AzerothCompendium:MeetsQuestRequiredReputation(questID)
+    local factionID, minValue = AzerothCompendium:GetQuestRequiredReputation(questID)
+    if factionID == nil then return true, nil, nil end
+    local _, _, _, _, value = AzerothCompendium:ReadReputationByID(factionID)
+    if type(value) ~= "number" or (AzerothCompendium.IsSecret and AzerothCompendium:IsSecret(value)) then
+        local rep = AzerothCompendium:GetFactionReputation(factionID)
+        value = rep and rep.value or nil
+    end
+
+    if type(value) ~= "number" or (AzerothCompendium.IsSecret and AzerothCompendium:IsSecret(value)) then return false, factionID, minValue end
+
+    return value >= minValue, factionID, minValue
+end
+
+function AzerothCompendium:GetQuestRequiredReputationText(questID)
+    local met, factionID, minValue = AzerothCompendium:MeetsQuestRequiredReputation(questID)
+    if factionID == nil then return nil, true end
+    local factionName = AzerothCompendium:GetFactionName(factionID)
+    local standingLabel = AzerothCompendium:GetStandingLabel(AzerothCompendium:GetStandingIDForValue(minValue))
+
+    return format("%s - %s", factionName, standingLabel), met
+end
+
 function AzerothCompendium:GetQuestRequiredItemText(questID)
     local itemID, fallbackName = AzerothCompendium:GetQuestRequiredItem(questID)
     if itemID == nil then return nil, false end
@@ -2698,10 +2742,19 @@ function AzerothCompendium:GetVendorByFactionID(factionID)
     return nil
 end
 
+AzerothCompendium.STANDING_LABELS = {"Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted"}
+
 function AzerothCompendium:GetStandingLabel(standing)
     if type(standing) ~= "number" then return "" end
+    if UnitSex and UnitSex("player") == 3 then
+        local female = _G["FACTION_STANDING_LABEL" .. standing .. "_FEMALE"]
+        if type(female) == "string" and female ~= "" then return female end
+    end
 
-    return _G["FACTION_STANDING_LABEL" .. standing] or tostring(standing)
+    local label = _G["FACTION_STANDING_LABEL" .. standing]
+    if type(label) == "string" and label ~= "" then return label end
+
+    return AzerothCompendium.STANDING_LABELS[standing] or tostring(standing)
 end
 
 function AzerothCompendium:GetFactionName(factionID)

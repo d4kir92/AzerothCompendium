@@ -14919,6 +14919,8 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
                 if compendium.overviewActive and compendium.RefreshOverview then compendium:RefreshOverview() end
             elseif listKind == "dungeon" or listKind == "raid" then
                 RefreshBosses()
+                if middleKind == "quests" and compendium.questTree ~= nil then compendium.questTree:Refresh() end
+                if compendium.detailQuestTree ~= nil and compendium.detailQuestTree:IsShown() then compendium.detailQuestTree:Refresh() end
             end
         end, "AzerothCompendium:Reputation")
         return
