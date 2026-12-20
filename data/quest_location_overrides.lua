@@ -211,15 +211,15 @@ end
 
 AzerothCompendium.QUESTSTARTITEMS = AzerothCompendium.QUESTSTARTITEMS or {}
 local MISSING_STARTITEMS = {
-	[1649] = {6776},
-	[3374] = {10589},
-	[7490] = {18422},
-	[7495] = {18423},
-	[79945] = {215468},
-	[84555] = {18401},
-	[92070] = {249698},
-	[96265] = {277154},
-	[97267] = {275985},
+	[1649] = {6776, "Tome of Valor"},
+	[3374] = {10589, "Oathstone of Ysera's Dragonflight"},
+	[7490] = {18422, "Head of Onyxia"},
+	[7495] = {18423, "Head of Onyxia"},
+	[79945] = {215468, "Orders from the Grand Crusader"},
+	[84555] = {18401, "Nostro's Compendium of Dragon Slaying"},
+	[92070] = {249698, "Feathered Charm Necklace"},
+	[96265] = {277154, "Corrupted Gemstone"},
+	[97267] = {275985, "Unsullied Owl Statuette"},
 }
 for questID, items in pairs(MISSING_STARTITEMS) do
 	if not AzerothCompendium.QUESTSTARTITEMS[questID] then

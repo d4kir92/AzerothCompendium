@@ -627,14 +627,15 @@ local function ShowNodeTooltip(button)
     local startItem = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[node.id]
     if startItem then
         local name, link = AzerothCompendium:GetItemDisplay(startItem[1])
-        GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format("%s: %s", _G.ITEM or "Item", link or name or startItem[2])), 1, 0.82, 0)
-        if giver then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format("%s: %s", _G.SOURCE or "Source", giver[5])), 0.75, 0.75, 0.75) end
+        local itemText = link or name or startItem[2] or (startItem[1] and ("Item " .. tostring(startItem[1])))
+        if itemText then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format("%s: %s", _G.ITEM or "Item", itemText)), 1, 0.82, 0) end
+        if giver and giver[5] then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format("%s: %s", _G.SOURCE or "Source", giver[5])), 0.75, 0.75, 0.75) end
     elseif giver then
         local mapID, _, _, instanceID = AzerothCompendium:GetQuestGiverLocation(node.id)
         local mapName = AzerothCompendium:GetQuestGiverInstanceName(instanceID) or (mapID and GetMapName(mapID))
-        local text = giver[5]
-        if mapName then text = format("%s (%s)", text, mapName) end
-        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTGIVER")), text, 0.9, 0.9, 0.9, 1, 1, 1)
+        local text = giver[5] or mapName
+        if giver[5] and mapName then text = format("%s (%s)", giver[5], mapName) end
+        if text then GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTGIVER")), text, 0.9, 0.9, 0.9, 1, 1, 1) end
     end
 
     AddRewardsToTooltip(node.id)
@@ -1017,7 +1018,8 @@ local function GetPhaseText(node, phases)
         local startItem = AzerothCompendium.QUESTSTARTITEMS and AzerothCompendium.QUESTSTARTITEMS[node.id]
         if startItem then
             local name = AzerothCompendium:GetItemDisplay(startItem[1])
-            return format("%s: %s", _G.ITEM or "Item", name or startItem[2])
+            local itemName = name or startItem[2] or (startItem[1] and ("Item " .. tostring(startItem[1])))
+            if itemName then return format("%s: %s", _G.ITEM or "Item", itemName) end
         end
 
         local giver = AzerothCompendium.QUESTGIVERS and AzerothCompendium.QUESTGIVERS[node.id]
@@ -3557,7 +3559,8 @@ local function CreateQuestDetail(tree)
             elseif giver and not startItem then
                 local mapID, _, _, instanceID = AzerothCompendium:GetQuestGiverLocation(node.id)
                 local mapName = AzerothCompendium:GetQuestGiverInstanceName(instanceID) or (mapID and GetMapName(mapID))
-                AddBody(mapName and format("%s, %s", giver[5], mapName) or giver[5])
+                local text = giver[5] and mapName and format("%s, %s", giver[5], mapName) or giver[5] or mapName
+                if text then AddBody(text) end
             elseif not startItem then
                 AddBody("-", 0.6, 0.6, 0.6)
             end
