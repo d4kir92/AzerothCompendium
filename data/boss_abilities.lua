@@ -1626,12 +1626,6 @@ AzerothCompendium.BOSSABILITIES = {
 			{spellID = 29419, title = "S_29419_T", desc = "S_29419_D"},
 		},
 	},
-	[14308] = {
-		sections = {
-			{spellID = 100, title = "S_100_T", desc = "S_100_D"},
-			{spellID = 6807, title = "S_6807_T", desc = "S_6807_D"},
-		},
-	},
 	[14321] = {
 		nameKey = "B_14321_N",
 		overview = "B_14321_OV",
@@ -1692,13 +1686,6 @@ AzerothCompendium.BOSSABILITIES = {
 			{spellID = 17228, title = "S_17228_T", desc = "S_17228_D", flags = {"healer", "interrupt"}},
 			{spellID = 22709, title = "S_22709_T", desc = "S_22709_D", flags = {"deadly", "important", "interrupt"}},
 			{spellID = 22710, title = "S_22710_T", desc = "S_22710_D", flags = {"important", "interrupt", "magic"}},
-		},
-	},
-	[14349] = {
-		sections = {
-			{spellID = 133, title = "S_133_T", desc = "S_133_D", flags = {"interrupt"}},
-			{spellID = 9574, title = "S_9574_T", desc = "S_9574_D", flags = {"interrupt", "magic"}},
-			{spellID = 11113, title = "S_11113_T", desc = "S_11113_D"},
 		},
 	},
 	[14354] = {
