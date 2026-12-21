@@ -1,6 +1,6 @@
 local _, AzerothCompendium = ...
 local OVERRIDES = {
-	inside = {1445, 2418, 7028, 7067, 92456, 92457, 92458, 92489, 96984, 96986, 96987, 96988},
+	inside = {1445, 2418, 7028, 7067, 92456, 92457, 92458, 92489, 96984, 96986, 96987, 96988, 97327},
 	outside = {93604, 96376, 96377, 96379},
 	startInside = {3374, 7490, 7495, 82062, 84555, 92067, 94973, 94980, 95263, 95454, 96335, 96337, 96369, 96395, 96987, 98830},
 	startOutside = {8598, 8952, 8954, 8955, 8956, 8958, 8959, 8970, 8997, 8998, 9000, 9012, 9014, 9016, 9017, 9018, 9019, 9020, 9021, 9022, 9032},
@@ -11,7 +11,7 @@ local OVERRIDES = {
 		[79358] = 1,
 		[93606] = 3,
 	},
-	unavailable = {3911, 8869, 98338},
+	unavailable = {3911, 8869, 96246, 98338},
 	removeFromInstance = {
 		[129] = {93604},
 	},
@@ -159,7 +159,6 @@ local MISSING_QUESTGIVERS = {
 	[95263] = {0, 0, 0, 0, "Alcaz Prison", nil, 900003},
 	[95454] = {0, 0, 0, 0, "Commander Folkar", nil, 900003},
 	[95483] = {1445, 70.4, 19.1, 264663, "Dead Orc"},
-	[96246] = {1447, 42.0, 38.9, 235903, "Ekkal"},
 	[96265] = {0, 0, 0, 0, "The Barrow Deeps", nil, 3052},
 	[96335] = {0, 0, 0, 0, "Mason Connery", nil, 900003},
 	[96337] = {0, 0, 0, 0, "Mason Connery", nil, 900003},
@@ -178,9 +177,6 @@ end
 
 if not AzerothCompendium.QUESTENDERS[93314] then
 	AzerothCompendium.QUESTENDERS[93314] = {2482, 41.3, 45.3, 0, "Jereman"}
-end
-if not AzerothCompendium.QUESTENDERS[96246] then
-	AzerothCompendium.QUESTENDERS[96246] = {1447, 42.0, 38.9, 235903, "Ekkal"}
 end
 if not AzerothCompendium.QUESTENDERS[96265] then
 	AzerothCompendium.QUESTENDERS[96265] = {1452, 52.8, 40.4, 0, "Thera Duskwhisper"}
