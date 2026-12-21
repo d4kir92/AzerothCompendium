@@ -34,6 +34,8 @@ Tracker.config = {
     restartDelay = 1800,
     historyMax = 50,
     runRow = 38,
+    runGroupRow = 24,
+    runsToolbar = 22,
     runsHeight = 260,
     minQuality = 2,
     defaultQuality = 3,
@@ -108,6 +110,98 @@ Tracker.moneySymbols = {
 }
 
 Tracker.icons = {}
+Tracker.collapsedRunGroups = {}
+Tracker.runSortOptions = {
+    {
+        key = "date",
+        label = "LID_DT_SORT_DATE",
+        defaultDir = "desc"
+    },
+    {
+        key = "dungeon",
+        label = "LID_DT_SORT_DUNGEON",
+        defaultDir = "asc"
+    },
+    {
+        key = "timer",
+        label = "LID_DT_TIME",
+        defaultDir = "asc"
+    },
+    {
+        key = "gold",
+        label = "LID_DT_SORT_GOLD",
+        defaultDir = "desc"
+    },
+    {
+        key = "goldh",
+        label = "LID_DT_GOLDPERHOUR",
+        defaultDir = "desc"
+    },
+    {
+        key = "xp",
+        label = "LID_DT_XP",
+        defaultDir = "desc"
+    },
+    {
+        key = "xph",
+        label = "LID_DT_XPPERHOUR",
+        defaultDir = "desc"
+    },
+    {
+        key = "rep",
+        label = "LID_REPUTATION",
+        defaultDir = "desc"
+    },
+    {
+        key = "bosses",
+        label = "LID_BOSSES",
+        defaultDir = "desc"
+    },
+    {
+        key = "loot",
+        label = "LID_LOOT",
+        defaultDir = "desc"
+    },
+}
+
+Tracker.runGroupOptions = {
+    {
+        key = "none",
+        label = "LID_DT_GROUP_NONE"
+    },
+    {
+        key = "dungeon",
+        label = "LID_DT_SORT_DUNGEON"
+    },
+    {
+        key = "route",
+        label = "LID_DT_GROUP_ROUTE"
+    },
+    {
+        key = "date",
+        label = "LID_DT_SORT_DATE"
+    },
+    {
+        key = "timer",
+        label = "LID_DT_TIME"
+    },
+    {
+        key = "gold",
+        label = "LID_DT_SORT_GOLD"
+    },
+    {
+        key = "xp",
+        label = "LID_DT_XP"
+    },
+    {
+        key = "mode",
+        label = "LID_DT_GROUP_MODE"
+    },
+    {
+        key = "status",
+        label = "LID_DT_GROUP_STATUS"
+    },
+}
 Tracker.elapsed = 0
 
 local function ExtractRouteBosses(route)
@@ -2516,8 +2610,13 @@ function Tracker:CreateFrame()
     frame.headerOverlay:EnableMouse(false)
     frame.headerTime = frame.headerOverlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.headerTime:SetPoint("RIGHT", frame.runsButton, "LEFT", -6, 0)
+    frame.runsToolbar = self:CreateRunsToolbar(frame)
+    frame.runsToolbar:SetPoint("TOPLEFT", frame, "TOPLEFT", c.side, -c.top)
+    frame.runsToolbar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -c.side, -c.top)
+    frame.runsToolbar:SetHeight(c.runsToolbar)
+    frame.runsToolbar:Hide()
     frame.runList = ui.CreateScroller(frame, c.runRow, function(parent) return Tracker:CreateRunRow(parent) end, 0, 4)
-    frame.runList:SetPoint("TOPLEFT", frame, "TOPLEFT", c.side, -c.top)
+    frame.runList:SetPoint("TOPLEFT", frame.runsToolbar, "BOTTOMLEFT", 0, -4)
     frame.runList:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -c.side, c.bottom)
     frame.runList:Hide()
     frame.runsEmpty = frame.runList:CreateFontString(nil, "OVERLAY", "GameFontDisable")
@@ -2899,10 +2998,514 @@ function Tracker:CreateLootRow(parent)
     return row
 end
 
+function Tracker:FormatPerHour(valueText)
+    return AzerothCompendium:Trans("LID_DT_PERHOUR", nil, valueText)
+end
+
+function Tracker:FormatRunInfo(run, bosses)
+    local secondText
+    if self:ShowsXP() then
+        local xp = run.xp or 0
+        local xpPerHour = self:FormatPerHour(self:FormatNumber(self:GetPerHour(xp, run)))
+        secondText = format("%s %s (%s)   ", self:FormatNumber(xp), AzerothCompendium:Trans("LID_DT_XP"), xpPerHour)
+    else
+        secondText = format("%s %s   ", self:FormatNumber(run.rep or 0), AzerothCompendium:Trans("LID_REPUTATION"))
+    end
+
+    local totalGold = self:GetTotalGold(run)
+    local goldPerHour = self:FormatPerHour(self:FormatMoney(self:GetPerHour(totalGold, run)))
+    local goldText = format("%s (%s)", self:FormatMoney(totalGold), goldPerHour)
+
+    return format("%s   %s   %s %d/%d   %s%s", self:GetModeLabel(run), self:FormatTime(self:GetElapsed(run)), AzerothCompendium:Trans("LID_BOSSES"), self:CountKilled(run, bosses), #bosses, secondText, goldText)
+end
+
+function Tracker:GetRunSortOption(key)
+    for _, option in ipairs(self.runSortOptions) do
+        if option.key == key then return option end
+    end
+
+    return self.runSortOptions[1]
+end
+
+function Tracker:GetRunGroupOption(key)
+    for _, option in ipairs(self.runGroupOptions) do
+        if option.key == key then return option end
+    end
+
+    return self.runGroupOptions[1]
+end
+
+function Tracker:GetRunsSort()
+    return self:GetRunSortOption(AzerothCompendium:GetConfig("DUNGEONRUNS_SORT", "date")).key
+end
+
+function Tracker:GetRunsSortDir()
+    local dir = AzerothCompendium:GetConfig("DUNGEONRUNS_SORTDIR", nil)
+    if dir == "asc" or dir == "desc" then return dir end
+
+    return self:GetRunSortOption(self:GetRunsSort()).defaultDir or "desc"
+end
+
+function Tracker:SetRunsSort(key)
+    local option = self:GetRunSortOption(key)
+    if option.key == self:GetRunsSort() then
+        self:ToggleRunsSortDir()
+
+        return
+    end
+
+    AzerothCompendium:SetConfig("DUNGEONRUNS_SORT", option.key)
+    AzerothCompendium:SetConfig("DUNGEONRUNS_SORTDIR", option.defaultDir or "desc")
+    if self.listMode and self.frame ~= nil and self.frame:IsShown() then self:RefreshRuns() end
+end
+
+function Tracker:ToggleRunsSortDir()
+    local nextDir = self:GetRunsSortDir() == "asc" and "desc" or "asc"
+    AzerothCompendium:SetConfig("DUNGEONRUNS_SORTDIR", nextDir)
+    if self.listMode and self.frame ~= nil and self.frame:IsShown() then self:RefreshRuns() end
+end
+
+function Tracker:GetRunsGroup()
+    return self:GetRunGroupOption(AzerothCompendium:GetConfig("DUNGEONRUNS_GROUP", "none")).key
+end
+
+function Tracker:SetRunsGroup(key)
+    local option = self:GetRunGroupOption(key)
+    AzerothCompendium:SetConfig("DUNGEONRUNS_GROUP", option.key)
+    if self.listMode and self.frame ~= nil and self.frame:IsShown() then self:RefreshRuns() end
+end
+
+function Tracker:IsRunGroupCollapsed(groupMode, groupKey)
+    return self.collapsedRunGroups[format("%s:%s", tostring(groupMode), tostring(groupKey))] == true
+end
+
+function Tracker:ToggleRunGroup(groupMode, groupKey)
+    local key = format("%s:%s", tostring(groupMode), tostring(groupKey))
+    self.collapsedRunGroups[key] = not self.collapsedRunGroups[key]
+    if self.listMode and self.frame ~= nil and self.frame:IsShown() then self:RefreshRuns() end
+end
+
+function Tracker:BuildRunMeta(run, index)
+    local bosses = self:GetBosses(run)
+    local killed = self:CountKilled(run, bosses)
+    local totalBosses = #bosses
+    local xp = run.xp or 0
+    local totalGold = self:GetTotalGold(run)
+    local dungeon = self:GetRunTitle(run, false, false)
+    local fullTitle = self:GetRunTitle(run, true, true)
+
+    return {
+        run = run,
+        index = index,
+        current = run == self:GetRun(),
+        start = run.start or 0,
+        elapsed = self:GetElapsed(run),
+        xp = xp,
+        xph = self:GetPerHour(xp, run),
+        rep = run.rep or 0,
+        gold = totalGold,
+        goldh = self:GetPerHour(totalGold, run),
+        bosses = bosses,
+        killed = killed,
+        totalBosses = totalBosses,
+        bossRatio = totalBosses > 0 and (killed / totalBosses) or 0,
+        lootCount = type(run.loot) == "table" and #run.loot or 0,
+        dungeon = dungeon,
+        dungeonLower = strlower(dungeon),
+        fullTitle = fullTitle,
+        fullTitleLower = strlower(fullTitle)
+    }
+end
+
+function Tracker:GetRunSortValue(meta, sortKey)
+    if sortKey == "dungeon" then return meta.dungeonLower end
+    if sortKey == "timer" then return meta.elapsed end
+    if sortKey == "gold" then return meta.gold end
+    if sortKey == "goldh" then return meta.goldh end
+    if sortKey == "xp" then return meta.xp end
+    if sortKey == "xph" then return meta.xph end
+    if sortKey == "rep" then return meta.rep end
+    if sortKey == "bosses" then return meta.killed end
+    if sortKey == "loot" then return meta.lootCount end
+
+    return meta.start
+end
+
+function Tracker:CompareRunMeta(a, b, sortKey, descending)
+    local av = self:GetRunSortValue(a, sortKey)
+    local bv = self:GetRunSortValue(b, sortKey)
+    if av ~= bv then
+        if descending then return av > bv end
+
+        return av < bv
+    end
+
+    if sortKey == "dungeon" and a.fullTitleLower ~= b.fullTitleLower then
+        if descending then return a.fullTitleLower > b.fullTitleLower end
+
+        return a.fullTitleLower < b.fullTitleLower
+    end
+
+    if sortKey == "bosses" and a.bossRatio ~= b.bossRatio then
+        if descending then return a.bossRatio > b.bossRatio end
+
+        return a.bossRatio < b.bossRatio
+    end
+
+    if a.start ~= b.start then return a.start > b.start end
+    if a.fullTitleLower ~= b.fullTitleLower then return a.fullTitleLower < b.fullTitleLower end
+
+    return a.index < b.index
+end
+
+function Tracker:GetRunGroupInfo(meta, groupMode, todayKey, yesterdayKey)
+    if groupMode == "dungeon" then return meta.dungeonLower, meta.dungeon, meta.dungeonLower, false end
+    if groupMode == "route" then return meta.fullTitleLower, meta.fullTitle, meta.fullTitleLower, false end
+    if groupMode == "date" then
+        local dayKey = meta.start > 0 and date("%Y-%m-%d", meta.start) or "0000-00-00"
+        local label = "?"
+        if dayKey == todayKey then
+            label = AzerothCompendium:Trans("LID_DT_TODAY")
+        elseif dayKey == yesterdayKey then
+            label = AzerothCompendium:Trans("LID_DT_YESTERDAY")
+        elseif meta.start > 0 then
+            label = date("%d.%m.%y", meta.start)
+        end
+
+        return dayKey, label, dayKey, true
+    end
+
+    if groupMode == "timer" then
+        local minLabel = AzerothCompendium:Trans("LID_DT_MIN")
+        if meta.elapsed < 900 then return "1", format("< 15 %s", minLabel), 1, false end
+        if meta.elapsed < 1800 then return "2", format("15-30 %s", minLabel), 2, false end
+        if meta.elapsed < 3600 then return "3", format("30-60 %s", minLabel), 3, false end
+
+        return "4", format("60+ %s", minLabel), 4, false
+    end
+
+    if groupMode == "gold" then
+        if meta.gold >= 200000 then return "1", format("%s+", self:FormatMoney(200000)), 1, false end
+        if meta.gold >= 50000 then return "2", format("%s - %s", self:FormatMoney(50000), self:FormatMoney(200000)), 2, false end
+        if meta.gold >= 10000 then return "3", format("%s - %s", self:FormatMoney(10000), self:FormatMoney(50000)), 3, false end
+        if meta.gold > 0 then return "4", format("< %s", self:FormatMoney(10000)), 4, false end
+
+        return "5", self:FormatMoney(0), 5, false
+    end
+
+    if groupMode == "xp" then
+        local xpLabel = AzerothCompendium:Trans("LID_DT_XP")
+        if meta.xp >= 30000 then return "1", format("%s+ %s", self:FormatNumber(30000), xpLabel), 1, false end
+        if meta.xp >= 15000 then return "2", format("%s - %s %s", self:FormatNumber(15000), self:FormatNumber(30000), xpLabel), 2, false end
+        if meta.xp >= 5000 then return "3", format("%s - %s %s", self:FormatNumber(5000), self:FormatNumber(15000), xpLabel), 3, false end
+        if meta.xp > 0 then return "4", format("< %s %s", self:FormatNumber(5000), xpLabel), 4, false end
+
+        return "5", format("0 %s", xpLabel), 5, false
+    end
+
+    if groupMode == "mode" then
+        local run = meta.run
+        if run.mode == "unranked" or (not run.mode and self:IsRankedLocked(run)) then return "unranked", AzerothCompendium:Trans("LID_DT_UNRANKED"), 2, false end
+        if run.mode == "ranked" or not run.start then return "ranked", AzerothCompendium:Trans("LID_DT_RANKED"), 1, false end
+
+        return "legacy", AzerothCompendium:Trans("LID_DT_LEGACY"), 3, false
+    end
+
+    if groupMode == "status" then
+        if meta.current then return "current", AzerothCompendium:Trans("LID_DT_CURRENT"), 1, false end
+        if meta.run.finished or meta.run.ended then return "done", AzerothCompendium:Trans("LID_DT_STATUS_DONE"), 2, false end
+
+        return "incomplete", AzerothCompendium:Trans("LID_DT_STATUS_INCOMPLETE"), 3, false
+    end
+
+    return "", "", 0, false
+end
+
+function Tracker:BuildRunListEntries(runs)
+    local metas = {}
+    for index, run in ipairs(runs) do
+        tinsert(metas, self:BuildRunMeta(run, index))
+    end
+
+    local sortKey = self:GetRunsSort()
+    local descending = self:GetRunsSortDir() == "desc"
+    sort(metas, function(a, b) return Tracker:CompareRunMeta(a, b, sortKey, descending) end)
+
+    local groupMode = self:GetRunsGroup()
+    if groupMode == "none" then
+        local entries = {}
+        for _, meta in ipairs(metas) do
+            tinsert(entries, meta.run)
+        end
+
+        return entries
+    end
+
+    local now = time()
+    local todayKey = date("%Y-%m-%d", now)
+    local yesterdayKey = date("%Y-%m-%d", now - 86400)
+    local groups, byKey = {}, {}
+    for _, meta in ipairs(metas) do
+        local groupKey, label, orderKey, orderDesc = self:GetRunGroupInfo(meta, groupMode, todayKey, yesterdayKey)
+        local group = byKey[groupKey]
+        if group == nil then
+            group = {
+                key = groupKey,
+                title = label,
+                orderKey = orderKey,
+                orderDesc = orderDesc,
+                items = {},
+                totalTime = 0,
+                totalXP = 0,
+                totalRep = 0,
+                totalGold = 0
+            }
+            byKey[groupKey] = group
+            tinsert(groups, group)
+        end
+
+        tinsert(group.items, meta)
+        group.totalTime = group.totalTime + meta.elapsed
+        group.totalXP = group.totalXP + meta.xp
+        group.totalRep = group.totalRep + meta.rep
+        group.totalGold = group.totalGold + meta.gold
+    end
+
+    local reverseGroupOrder = false
+    if groupMode == "date" and sortKey == "date" then
+        reverseGroupOrder = not descending
+    elseif (groupMode == "dungeon" or groupMode == "route") and sortKey == "dungeon" then
+        reverseGroupOrder = descending
+    elseif groupMode == "timer" and sortKey == "timer" then
+        reverseGroupOrder = descending
+    elseif groupMode == "gold" and (sortKey == "gold" or sortKey == "goldh") then
+        reverseGroupOrder = not descending
+    elseif groupMode == "xp" and (sortKey == "xp" or sortKey == "xph") then
+        reverseGroupOrder = not descending
+    end
+
+    sort(groups, function(a, b)
+        if a.orderKey ~= b.orderKey then
+            local desc = a.orderDesc
+            if reverseGroupOrder then desc = not desc end
+            if desc then return a.orderKey > b.orderKey end
+
+            return a.orderKey < b.orderKey
+        end
+
+        return a.title < b.title
+    end)
+
+    local entries = {}
+    local c = self.config
+    for _, group in ipairs(groups) do
+        local collapsed = self:IsRunGroupCollapsed(groupMode, group.key)
+        tinsert(entries, {
+            isHeader = true,
+            groupMode = groupMode,
+            groupKey = group.key,
+            title = group.title,
+            count = #group.items,
+            collapsed = collapsed,
+            totalTime = group.totalTime,
+            totalXP = group.totalXP,
+            totalRep = group.totalRep,
+            totalGold = group.totalGold,
+            rowHeight = c.runGroupRow
+        })
+
+        if not collapsed then
+            for _, meta in ipairs(group.items) do
+                tinsert(entries, meta.run)
+            end
+        end
+    end
+
+    return entries
+end
+
+function Tracker:ShowRunGroupTooltip(owner, entry)
+    if entry == nil or not entry.isHeader then return end
+    local count = max(1, entry.count or 1)
+    local totalTime = entry.totalTime or 0
+    local avgTime = floor(totalTime / count + 0.5)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(format("%s (%d)", entry.title or "", entry.count or 0))
+    GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DT_AVGTIME"), self:FormatTime(avgTime), 0.9, 0.9, 0.9, 1, 1, 1)
+    GameTooltip:AddDoubleLine(format("%s %s", AzerothCompendium:Trans("LID_DT_TOTAL"), AzerothCompendium:Trans("LID_DT_TIME")), self:FormatTime(totalTime), 0.9, 0.9, 0.9, 1, 1, 1)
+    if self:ShowsXP() then
+        local totalXP = entry.totalXP or 0
+        local avgXP = floor(totalXP / count + 0.5)
+        local xpPerHour = totalTime > 0 and floor((totalXP * 3600) / totalTime + 0.5) or 0
+        GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DT_XP"), format("%s (%s)", self:FormatNumber(totalXP), self:FormatPerHour(self:FormatNumber(xpPerHour))), 0.9, 0.9, 0.9, 1, 1, 1)
+        GameTooltip:AddDoubleLine(format("%s %s", AzerothCompendium:Trans("LID_DT_AVERAGE"), AzerothCompendium:Trans("LID_DT_XP")), self:FormatNumber(avgXP), 0.9, 0.9, 0.9, 1, 1, 1)
+    else
+        local totalRep = entry.totalRep or 0
+        local avgRep = floor(totalRep / count + 0.5)
+        GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_REPUTATION"), self:FormatNumber(totalRep), 0.9, 0.9, 0.9, 1, 1, 1)
+        GameTooltip:AddDoubleLine(format("%s %s", AzerothCompendium:Trans("LID_DT_AVERAGE"), AzerothCompendium:Trans("LID_REPUTATION")), self:FormatNumber(avgRep), 0.9, 0.9, 0.9, 1, 1, 1)
+    end
+
+    local totalGold = entry.totalGold or 0
+    local avgGold = floor(totalGold / count + 0.5)
+    local goldPerHour = totalTime > 0 and floor((totalGold * 3600) / totalTime + 0.5) or 0
+    GameTooltip:AddDoubleLine(AzerothCompendium:Trans("LID_DT_SORT_GOLD"), format("%s (%s)", self:FormatMoney(totalGold), self:FormatPerHour(self:FormatMoney(goldPerHour))), 0.9, 0.9, 0.9, 1, 1, 1)
+    GameTooltip:AddDoubleLine(format("%s %s", AzerothCompendium:Trans("LID_DT_AVERAGE"), AzerothCompendium:Trans("LID_DT_SORT_GOLD")), self:FormatMoney(avgGold), 0.9, 0.9, 0.9, 1, 1, 1)
+    GameTooltip:Show()
+end
+
+function Tracker:BuildRunsMenuEntries(kind)
+    local entries = {}
+    local list = kind == "group" and self.runGroupOptions or self.runSortOptions
+    local active = kind == "group" and self:GetRunsGroup() or self:GetRunsSort()
+    for _, option in ipairs(list) do
+        local key = option.key
+        tinsert(entries, {
+            text = AzerothCompendium:Trans(option.label),
+            checked = function() return (kind == "group" and Tracker:GetRunsGroup() or Tracker:GetRunsSort()) == key end,
+            func = function()
+                if kind == "group" then
+                    Tracker:SetRunsGroup(key)
+                else
+                    Tracker:SetRunsSort(key)
+                end
+            end
+        })
+    end
+
+    return entries, active
+end
+
+function Tracker:CreateRunsDropdown(parent, kind)
+    local modern = AzerothCompendium:CheckTemplates("WowStyle1DropdownTemplate")
+    local dropdown = CreateFrame(modern and "DropdownButton" or "Button", nil, parent, modern and "WowStyle1DropdownTemplate" or "UIPanelButtonTemplate")
+    dropdown:SetHeight(self.config.runsToolbar)
+    if modern and dropdown.SetupMenu then
+        dropdown:SetupMenu(function(_, root)
+            local entries = Tracker:BuildRunsMenuEntries(kind)
+            for _, entry in ipairs(entries) do
+                root:CreateRadio(entry.text, entry.checked, entry.func)
+            end
+        end)
+    else
+        dropdown:SetScript("OnClick", function(sel)
+            local entries = Tracker:BuildRunsMenuEntries(kind)
+            AzerothCompendium:ShowContextMenu(sel, entries)
+        end)
+        dropdown.arrow = dropdown:CreateTexture(nil, "ARTWORK")
+        dropdown.arrow:SetSize(14, 14)
+        dropdown.arrow:SetPoint("RIGHT", dropdown, "RIGHT", -3, 0)
+        dropdown.arrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+    end
+
+    dropdown:HookScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_BOTTOM")
+        if kind == "group" then
+            local opt = Tracker:GetRunGroupOption(Tracker:GetRunsGroup())
+            GameTooltip:SetText(AzerothCompendium:Trans("LID_DT_GROUPBY"), 1, 0.82, 0)
+            GameTooltip:AddLine(AzerothCompendium:Trans(opt.label), 1, 1, 1)
+        else
+            local opt = Tracker:GetRunSortOption(Tracker:GetRunsSort())
+            local dirKey = Tracker:GetRunsSortDir() == "asc" and "LID_SORTASCENDING" or "LID_SORTDESCENDING"
+            GameTooltip:SetText(AzerothCompendium:Trans("LID_DT_SORTBY"), 1, 0.82, 0)
+            GameTooltip:AddLine(format("%s (%s)", AzerothCompendium:Trans(opt.label), AzerothCompendium:Trans(dirKey)), 1, 1, 1)
+        end
+
+        GameTooltip:Show()
+    end)
+
+    dropdown:HookScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+
+    return dropdown
+end
+
+function Tracker:CreateRunsToolbar(parent)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar.groupBtn = self:CreateRunsDropdown(bar, "group")
+    bar.sortBtn = self:CreateRunsDropdown(bar, "sort")
+    bar.dirBtn = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+    bar.dirBtn:SetSize(24, self.config.runsToolbar)
+    bar.dirBtn.icon = bar.dirBtn:CreateTexture(nil, "ARTWORK")
+    bar.dirBtn.icon:SetSize(18, 18)
+    bar.dirBtn.icon:SetPoint("CENTER", bar.dirBtn, "CENTER", 0, 0)
+    bar.dirBtn:SetScript("OnClick", function() Tracker:ToggleRunsSortDir() end)
+    bar.dirBtn:SetScript("OnEnter", function(sel)
+        GameTooltip:SetOwner(sel, "ANCHOR_BOTTOM")
+        local dirKey = Tracker:GetRunsSortDir() == "asc" and "LID_SORTASCENDING" or "LID_SORTDESCENDING"
+        GameTooltip:SetText(AzerothCompendium:Trans(dirKey), 1, 0.82, 0)
+        GameTooltip:Show()
+    end)
+
+    bar.dirBtn:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+
+    return bar
+end
+
+function Tracker:LayoutRunsToolbar(frame)
+    local bar = frame.runsToolbar
+    if bar == nil then return end
+    local c = self.config
+    local innerWidth = max(120, frame:GetWidth() - c.side * 2)
+    local dirW = 24
+    local gap = 4
+    local groupW = max(48, floor((innerWidth - dirW - gap * 2) / 2))
+    local sortW = max(48, innerWidth - groupW - dirW - gap * 2)
+    bar.groupBtn:ClearAllPoints()
+    bar.groupBtn:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+    bar.groupBtn:SetSize(groupW, c.runsToolbar)
+    bar.sortBtn:ClearAllPoints()
+    bar.sortBtn:SetPoint("TOPLEFT", bar.groupBtn, "TOPRIGHT", gap, 0)
+    bar.sortBtn:SetSize(sortW, c.runsToolbar)
+    bar.dirBtn:ClearAllPoints()
+    bar.dirBtn:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
+    bar.dirBtn:SetSize(dirW, c.runsToolbar)
+    local groupOpt = self:GetRunGroupOption(self:GetRunsGroup())
+    local sortOpt = self:GetRunSortOption(self:GetRunsSort())
+    local groupLabel = format("%s: %s", AzerothCompendium:Trans("LID_DT_GROUP"), AzerothCompendium:Trans(groupOpt.label))
+    local sortLabel = format("%s: %s", AzerothCompendium:Trans("LID_DT_SORT"), AzerothCompendium:Trans(sortOpt.label))
+    if bar.groupBtn.OverrideText then
+        bar.groupBtn:OverrideText(groupLabel)
+    else
+        bar.groupBtn:SetText(groupLabel)
+    end
+
+    if bar.sortBtn.OverrideText then
+        bar.sortBtn:OverrideText(sortLabel)
+    else
+        bar.sortBtn:SetText(sortLabel)
+    end
+
+    local dir = self:GetRunsSortDir() == "asc" and "Up" or "Down"
+    bar.dirBtn.icon:SetTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. dir .. "Button-Up")
+    local theme = AzerothCompendium.Theme
+    if theme ~= nil and theme:IsModern() and theme.Scan ~= nil and theme.ApplyRecord ~= nil and (bar.groupBtn.acoTheme == nil or bar.sortBtn.acoTheme == nil or bar.dirBtn.acoTheme == nil) then
+        local prev = #theme.records
+        theme:Scan(bar)
+        for i = prev + 1, #theme.records do
+            theme:ApplyRecord(theme.records[i], true)
+        end
+    end
+end
+
 function Tracker:CreateRunRow(parent)
     local row = CreateFrame("Button", nil, parent)
     row:SetHeight(self.config.runRow)
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.headerBg = row:CreateTexture(nil, "BACKGROUND", nil, -6)
+    row.headerBg:SetAllPoints(row)
+    row.headerBg:SetColorTexture(0.12, 0.12, 0.16, 0.55)
+    row.headerBg:Hide()
+    row.headerIcon = row:CreateTexture(nil, "ARTWORK")
+    row.headerIcon:SetSize(12, 12)
+    row.headerIcon:SetPoint("LEFT", row, "LEFT", 4, 0)
+    row.headerIcon:Hide()
+    row.headerText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    row.headerText:SetPoint("LEFT", row.headerIcon, "RIGHT", 4, 0)
+    row.headerText:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    row.headerText:SetJustifyH("LEFT")
+    row.headerText:SetWordWrap(false)
+    row.headerText:SetTextColor(0.94, 0.80, 0.56)
+    row.headerText:Hide()
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(16, 16)
     row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -3)
@@ -2936,16 +3539,56 @@ function Tracker:CreateRunRow(parent)
     row.info:SetPoint("RIGHT", row, "RIGHT", -6, 0)
     row.info:SetJustifyH("LEFT")
     row.info:SetWordWrap(false)
-    row:SetScript("OnClick", function(sel) Tracker:ShowRun(sel.run) end)
-    function row:Update(run)
-        self.run = run
-        local current = run == Tracker:GetRun()
-        local bosses = Tracker:GetBosses(run)
-        self.icon:SetTexture((run.finished or run.ended) and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting")
-        self.title:SetText(Tracker:GetRunTitle(run, true, true))
-        self.date:SetText(current and AzerothCompendium:Trans("LID_DT_CURRENT") or date("%d.%m.%y %H:%M", run.start or 0))
-        local secondText = Tracker:ShowsXP() and format("%s %s   ", Tracker:FormatNumber(run.xp or 0), XP or "XP") or format("%s %s   ", Tracker:FormatNumber(run.rep or 0), AzerothCompendium:Trans("LID_REPUTATION"))
-        self.info:SetText(format("%s   %s   %s %d/%d   %s%s", Tracker:GetModeLabel(run), Tracker:FormatTime(Tracker:GetElapsed(run)), AzerothCompendium:Trans("LID_BOSSES"), Tracker:CountKilled(run, bosses), #bosses, secondText, Tracker:FormatMoney(Tracker:GetTotalGold(run))))
+    row:SetScript("OnClick", function(sel)
+        if sel.entry ~= nil and sel.entry.isHeader then
+            Tracker:ToggleRunGroup(sel.entry.groupMode, sel.entry.groupKey)
+
+            return
+        end
+
+        if sel.run ~= nil then Tracker:ShowRun(sel.run) end
+    end)
+    row:SetScript("OnEnter", function(sel)
+        if sel.entry ~= nil and sel.entry.isHeader then Tracker:ShowRunGroupTooltip(sel, sel.entry) end
+    end)
+    row:SetScript("OnLeave", function(sel)
+        if sel.entry ~= nil and sel.entry.isHeader then AzerothCompendium:HideGameTooltip() end
+    end)
+    function row:Update(entry)
+        self.entry = entry
+        if type(entry) == "table" and entry.isHeader then
+            self.run = nil
+            self.icon:Hide()
+            self.delete:Hide()
+            self.date:Hide()
+            self.title:Hide()
+            self.info:Hide()
+            self.headerBg:Show()
+            AzerothCompendium.Theme:SetCollapseIcon(self.headerIcon, entry.collapsed == true)
+            self.headerIcon:Show()
+            self.headerText:SetText(format("%s (%d)", entry.title or "", entry.count or 0))
+            self.headerText:Show()
+            if self.stripe then self.stripe:Hide() end
+
+            return
+        end
+
+        self.run = entry
+        self.headerBg:Hide()
+        self.headerIcon:Hide()
+        self.headerText:Hide()
+        if self.stripe then self.stripe:Show() end
+        self.icon:Show()
+        self.delete:Show()
+        self.date:Show()
+        self.title:Show()
+        self.info:Show()
+        local current = entry == Tracker:GetRun()
+        local bosses = Tracker:GetBosses(entry)
+        self.icon:SetTexture((entry.finished or entry.ended) and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-Waiting")
+        self.title:SetText(Tracker:GetRunTitle(entry, true, true))
+        self.date:SetText(current and AzerothCompendium:Trans("LID_DT_CURRENT") or date("%d.%m.%y %H:%M", entry.start or 0))
+        self.info:SetText(Tracker:FormatRunInfo(entry, bosses))
     end
 
     return row
@@ -2982,10 +3625,15 @@ function Tracker:RefreshRuns()
     frame.reset:Hide()
     frame.toggle:Hide()
     frame.grip:Show()
+    if frame.runsToolbar ~= nil then
+        frame.runsToolbar:Show()
+        self:LayoutRunsToolbar(frame)
+    end
+
     frame.runList:Show()
     frame.runsEmpty:SetText(AzerothCompendium:Trans("LID_DT_NORUNS"))
     frame.runsEmpty:SetShown(#runs == 0)
-    local minHeight = c.top + c.bottom + c.runRow * 2
+    local minHeight = c.top + c.runsToolbar + 4 + c.bottom + c.runRow * 2
     if frame.SetResizeBounds then
         frame:SetResizeBounds(c.minWidth, minHeight, 0, 0)
     elseif frame.SetMinResize then
@@ -2993,7 +3641,7 @@ function Tracker:RefreshRuns()
     end
 
     frame:SetHeight(max(minHeight, frame.userHeight or c.runsHeight))
-    frame.runList.data = runs
+    frame.runList.data = self:BuildRunListEntries(runs)
     frame.runList:Refresh()
 end
 
@@ -3109,6 +3757,7 @@ function Tracker:Layout()
     frame.layingOut = true
     local c = self.config
     local collapsed = self:IsCollapsed()
+    if frame.runsToolbar ~= nil then frame.runsToolbar:Hide() end
     frame.runList:Hide()
     frame.post:Show()
     frame.reset:SetShown(self.viewRun == nil)

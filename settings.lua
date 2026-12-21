@@ -265,10 +265,18 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
             self.header:SetHeight(self.headerHeight)
         end
 
+        local bottomExtra = self.footerHeight > 0 and (self.footerHeight + 6) or 0
+        if self.footer ~= nil then
+            self.footer:ClearAllPoints()
+            self.footer:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 8, 4)
+            self.footer:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -24, 4)
+            self.footer:SetHeight(self.footerHeight)
+        end
+
         if self.scrollFrame ~= nil and self.scrollInset ~= nil then
             self.scrollFrame:ClearAllPoints()
             self.scrollFrame:SetPoint("TOPLEFT", self, "TOPLEFT", self.scrollInset.left, -(12 + self.headerHeight))
-            self.scrollFrame:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", self.scrollInset.right, self.scrollInset.bottom)
+            self.scrollFrame:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", self.scrollInset.right, self.scrollInset.bottom + bottomExtra)
         end
     end
 
@@ -282,6 +290,7 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
 
     acoset:SuspendLayout()
     acoset:AddSearch()
+    acoset:AddDiscordFooter("https://discord.gg/k35hthYBAj")
     acoset.search.acoSearch = true
     acoset.search.acoPlaceholder = function() return AzerothCompendium:Trans("LID_SEARCH") end
     acoset.search:HookScript("OnTextChanged", function(sel, userInput)
