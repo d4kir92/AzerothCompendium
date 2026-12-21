@@ -205,6 +205,7 @@ end
 
 function RareAlert:RestorePosition()
     local frame = self.frame
+    if frame == nil or self:InCombat() then return end
     local pos = AzerothCompendium:GetConfig("RAREALERTPOS", nil)
     frame:ClearAllPoints()
     if type(pos) == "table" and pos[1] and pos[2] then
@@ -212,6 +213,30 @@ function RareAlert:RestorePosition()
     else
         frame:SetPoint("TOP", UIParent, "TOP", 0, -180)
     end
+end
+
+function RareAlert:StartDrag(frame)
+    frame = frame or self.frame
+    if frame == nil or self:InCombat() then return end
+    self.isMoving = true
+    self.stopMovingAfterCombat = nil
+    frame:StartMoving()
+end
+
+function RareAlert:StopDrag(frame)
+    frame = frame or self.frame
+    if frame == nil then return end
+    if self:InCombat() then
+        if self.isMoving then self.stopMovingAfterCombat = true end
+
+        return
+    end
+
+    if not self.isMoving then return end
+    self.isMoving = nil
+    self.stopMovingAfterCombat = nil
+    frame:StopMovingOrSizing()
+    self:SavePosition()
 end
 
 function RareAlert:CreateSecureButton(parent, width, height, template)
@@ -233,11 +258,8 @@ function RareAlert:CreateFrame()
     frame:SetFrameStrata("HIGH")
     frame:SetMovable(true)
     frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", function(sel) sel:StartMoving() end)
-    frame:SetScript("OnDragStop", function(sel)
-        sel:StopMovingOrSizing()
-        RareAlert:SavePosition()
-    end)
+    frame:SetScript("OnDragStart", function(sel) RareAlert:StartDrag(sel) end)
+    frame:SetScript("OnDragStop", function(sel) RareAlert:StopDrag(sel) end)
 
     if frame.CloseButton then frame.CloseButton:SetScript("OnClick", function() RareAlert:Hide() end) end
     frame.rarePortrait = frame:CreateTexture(nil, "ARTWORK")
@@ -518,6 +540,12 @@ function RareAlert:Hide()
         return
     end
 
+    if self.isMoving then
+        self.isMoving = nil
+        self.stopMovingAfterCombat = nil
+        self.frame:StopMovingOrSizing()
+    end
+
     self.frame:Hide()
 end
 
@@ -546,6 +574,7 @@ function RareAlert:OnEvent(event, ...)
         wipe(self.seen)
         wipe(self.pending)
     elseif event == "PLAYER_REGEN_ENABLED" then
+        if self.stopMovingAfterCombat then self:StopDrag(self.frame) end
         if self.hideAfterCombat then
             self.hideAfterCombat = nil
             self:Hide()
