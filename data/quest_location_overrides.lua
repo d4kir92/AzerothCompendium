@@ -2,7 +2,7 @@ local _, AzerothCompendium = ...
 local OVERRIDES = {
 	inside = {1445, 2418, 7028, 7067, 92456, 92457, 92458, 92489, 96984, 96986, 96987, 96988, 97327},
 	outside = {93604, 96376, 96377, 96379},
-	startInside = {3374, 7490, 7495, 82062, 84555, 92067, 94973, 94980, 95263, 95454, 96335, 96337, 96369, 96395, 96987, 98830},
+	startInside = {3374, 7490, 7495, 82062, 84555, 92067, 94973, 94980, 95263, 95454, 96335, 96337, 96369, 96395, 96987},
 	startOutside = {8598, 8952, 8954, 8955, 8956, 8958, 8959, 8970, 8997, 8998, 9000, 9012, 9014, 9016, 9017, 9018, 9019, 9020, 9021, 9022, 9032},
 	endInside = {
 		[92459] = 16544,
@@ -11,7 +11,7 @@ local OVERRIDES = {
 		[79358] = 1,
 		[93606] = 3,
 	},
-	unavailable = {3911, 8869, 96246, 98338},
+	unavailable = {3911, 8869, 96246, 98338, 98830},
 	removeFromInstance = {
 		[129] = {93604},
 	},
@@ -167,7 +167,6 @@ local MISSING_QUESTGIVERS = {
 	[96987] = {0, 0, 0, 0, "Rexxie Copperclutch", nil, 16544},
 	[97267] = {0, 0, 0, 0, "The Barrow Deeps", nil, 3052},
 	[97412] = {1454, 35.0, 38.3, 230317, "Mokvar"},
-	[98830] = {0, 0, 0, 11486, "Prince Tortheldrin", nil, 429002},
 }
 for questID, giver in pairs(MISSING_QUESTGIVERS) do
 	if not AzerothCompendium.QUESTGIVERS[questID] then

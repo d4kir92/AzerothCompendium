@@ -22,6 +22,7 @@ AzerothCompendium.UNAVAILABLEQUESTS = {
 	[94969] = true,
 	[95056] = true,
 	[96246] = true,
+	[98830] = true,
 }
 
 AzerothCompendium.QUESTCHAINS = {
@@ -661,6 +662,15 @@ AzerothCompendium.QUESTCHAINS = {
 	[84177] = {84177},
 	[99187] = {93030, 99187},
 	[93030] = {93030},
+	[5244] = {5244},
+	[5245] = {5244, 5245},
+	[5246] = {5244, 5245, 5246},
+	[5247] = {5244, 5245, 5246, 5247},
+	[5248] = {5248},
+	[5252] = {5248, 5252},
+	[5253] = {5248, 5252, 5253},
+	[5527] = {5527},
+	[5526] = {5527, 5526},
 }
 
 AzerothCompendium.QUESTPREREQUISITES = {
@@ -1369,6 +1379,13 @@ AzerothCompendium.QUESTPREREQUISITES = {
 	[97169] = {97168},
 	[99435] = {6402},
 	[99187] = {93030},
+	[5245] = {5244},
+	[5246] = {5245},
+	[5247] = {5246},
+	[5248] = {5247},
+	[5252] = {5248},
+	[5253] = {5252},
+	[5526] = {5527},
 }
 
 AzerothCompendium.QUESTGIVERS = {
@@ -2644,6 +2661,15 @@ AzerothCompendium.QUESTGIVERS = {
 	[84177] = {1454, 34.8, 38, 230317, "Mokvar"},
 	[99187] = {1420, 17.6, 67.4, 276110, "Knight of Mourning"},
 	[93030] = {1420, 17.6, 67.4, 276110, "Knight of Mourning"},
+	[5244] = {1452, 52.0, 30.4, 11079, "Wynd Nightchaser"},
+	[5245] = {1452, 52.1, 30.4, 10301, "Jaron Stoneshaper"},
+	[5246] = {1423, 46.5, 16.0, 10304, "Aurora Skycaller"},
+	[5247] = {1423, 46.5, 16.0, 10304, "Aurora Skycaller"},
+	[5248] = {1423, 46.5, 16.0, 10304, "Aurora Skycaller"},
+	[5252] = {1452, 56.1, 44.4, 10684, "Remorseful Highborne"},
+	[5253] = {1452, 52.0, 30.4, 11079, "Wynd Nightchaser"},
+	[5526] = {1450, 51.7, 45.1, 11801, "Rabine Saturna"},
+	[5527] = {1450, 51.7, 45.1, 11801, "Rabine Saturna"},
 }
 
 AzerothCompendium.QUESTSTARTITEMS = {
@@ -4028,6 +4054,15 @@ AzerothCompendium.QUESTNAMES = {
 	[84177] = "Just Compensation",
 	[99187] = "The Reliquary of Tyr",
 	[93030] = "The Knight of Mourning",
+	[5244] = "The Ruins of Kel'Theril",
+	[5245] = "Troubled Spirits of Kel'Theril",
+	[5246] = "Fragments of the Past",
+	[5247] = "Fragments of the Past",
+	[5248] = "Tormented By the Past",
+	[5252] = "Remorseful Highborne",
+	[5253] = "The Crystal of Zin-Malor",
+	[5526] = "Shards of the Felvine",
+	[5527] = "A Reliquary of Purity",
 }
 
 AzerothCompendium.QUESTREQUIREDLEVELS = {
@@ -5113,6 +5148,15 @@ AzerothCompendium.QUESTREQUIREDLEVELS = {
 	[84177] = 58,
 	[99187] = 50,
 	[93030] = 50,
+	[5244] = 53,
+	[5245] = 53,
+	[5246] = 53,
+	[5247] = 53,
+	[5248] = 53,
+	[5252] = 53,
+	[5253] = 53,
+	[5526] = 56,
+	[5527] = 56,
 }
 
 AzerothCompendium.QUESTRECOMMENDEDLEVELS = {
@@ -6198,6 +6242,15 @@ AzerothCompendium.QUESTRECOMMENDEDLEVELS = {
 	[84177] = 60,
 	[99187] = 58,
 	[93030] = 58,
+	[5244] = 56,
+	[5245] = 56,
+	[5246] = 56,
+	[5247] = 57,
+	[5248] = 58,
+	[5252] = 58,
+	[5253] = 58,
+	[5526] = 60,
+	[5527] = 60,
 }
 
 AzerothCompendium.QUESTENDERS = {
@@ -7200,6 +7253,15 @@ AzerothCompendium.QUESTENDERS = {
 	[84177] = {1454, 34.8, 38, 230317, "Mokvar"},
 	[99187] = {1420, 17.6, 67.4, 276110, "Knight of Mourning"},
 	[93030] = {1420, 17.6, 67.4, 276110, "Knight of Mourning"},
+	[5244] = {1452, 52.1, 30.4, 10301, "Jaron Stoneshaper"},
+	[5245] = {1423, 46.5, 16.0, 10304, "Aurora Skycaller"},
+	[5246] = {1423, 46.5, 16.0, 10304, "Aurora Skycaller"},
+	[5247] = {1423, 46.5, 16.0, 10304, "Aurora Skycaller"},
+	[5248] = {1452, 56.1, 44.4, 10684, "Remorseful Highborne"},
+	[5252] = {1452, 52.0, 30.4, 11079, "Wynd Nightchaser"},
+	[5253] = {1457, 34.8, 9.3, 3516, "Arch Druid Fandral Staghelm"},
+	[5526] = {1450, 51.7, 45.1, 11801, "Rabine Saturna"},
+	[5527] = {1450, 51.7, 45.1, 11801, "Rabine Saturna"},
 }
 
 AzerothCompendium.QUESTCLASSES = {
