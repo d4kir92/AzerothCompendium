@@ -900,10 +900,19 @@ function D4:CreateDropdown(key, value, choices, parent, func)
             end
         end)
     else
-        DropDown = CreateFrame("Frame", "WPDemoDropDown", parent, "UIDropDownMenuTemplate")
+        local ddName = "D4DropDown_" .. tostring(key or "Menu")
+        DropDown = CreateFrame("Frame", ddName, parent, "UIDropDownMenuTemplate")
         DropDown:SetPoint("TOPLEFT", -10, Y)
         UIDropDownMenu_SetWidth(DropDown, 200)
-        function WPDropDownDemo_Menu(frame, level, menuList)
+        function DropDown:SetValue(newValue)
+            tab[key] = newValue
+            local label = choices[newValue] and D4:Trans("LID_" .. choices[newValue]) or tostring(newValue)
+            UIDropDownMenu_SetText(DropDown, label)
+            CloseDropDownMenus()
+            if func then func(newValue) end
+        end
+
+        local function InitDropDownMenu(frame, level)
             local info = UIDropDownMenu_CreateInfo()
             if level == 1 then
                 for data, name in pairs(choices) do
@@ -921,14 +930,8 @@ function D4:CreateDropdown(key, value, choices, parent, func)
             end
         end
 
-        UIDropDownMenu_Initialize(DropDown, WPDropDownDemo_Menu)
-        UIDropDownMenu_SetText(DropDown, D4:Trans("LID_" .. choices[tab[key]]))
-        function DropDown:SetValue(newValue)
-            tab[key] = newValue
-            UIDropDownMenu_SetText(DropDown, newValue)
-            CloseDropDownMenus()
-            if func then func(newValue) end
-        end
+        UIDropDownMenu_Initialize(DropDown, InitDropDownMenu)
+        UIDropDownMenu_SetText(DropDown, choices[tab[key]] and D4:Trans("LID_" .. choices[tab[key]]) or "")
     end
 
     local text = parent:CreateFontString(nil, nil, "GameFontNormal")

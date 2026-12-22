@@ -160,6 +160,7 @@ function D4:CreateUIWhatsNew(tab)
                 name = tab.name,
                 title = tab.title,
                 blizzOptions = false,
+                sideTabs = false,
                 width = db.width or 520,
                 height = db.height or 500,
                 minWidth = 460,
@@ -179,24 +180,70 @@ function D4:CreateUIWhatsNew(tab)
             hideButton = D4:CreateButton(win:GetName() .. "Hide", footer)
             hideButton:SetSize(300, UI.ROW)
             hideButton:SetPoint("LEFT", footer, "LEFT", 4, 0)
-            hideButton:SetScript("OnClick", function()
-                StaticPopupDialogs.D4_HIDEWHATSNEW = StaticPopupDialogs.D4_HIDEWHATSNEW or {
-                    button1 = YES or "Yes",
-                    button2 = NO or "No",
-                    OnAccept = function(_, data) data() end,
-                    timeout = 0,
-                    whileDead = true,
-                    hideOnEscape = true,
-                    preferredIndex = 3
-                }
+            local confirmBox = nil
+            local function ShowHideConfirm()
+                if confirmBox == nil then
+                    confirmBox = CreateFrame("Frame", nil, win)
+                    confirmBox:SetSize(340, 118)
+                    confirmBox:SetPoint("CENTER", win, "CENTER", 0, 0)
+                    confirmBox:SetFrameStrata("DIALOG")
+                    confirmBox:SetFrameLevel(win:GetFrameLevel() + 100)
+                    confirmBox:EnableMouse(true)
+                    confirmBox.Bg = confirmBox:CreateTexture(nil, "BACKGROUND")
+                    confirmBox.Bg:SetAllPoints(confirmBox)
+                    UI:SetSolidColor(confirmBox.Bg, 0.08, 0.09, 0.12, 0.97)
+                    confirmBox.BorderTop = confirmBox:CreateTexture(nil, "BORDER")
+                    confirmBox.BorderTop:SetPoint("TOPLEFT", confirmBox, "TOPLEFT", 0, 0)
+                    confirmBox.BorderTop:SetPoint("TOPRIGHT", confirmBox, "TOPRIGHT", 0, 0)
+                    confirmBox.BorderTop:SetHeight(1)
+                    UI:SetSolidColor(confirmBox.BorderTop, 1, 0.82, 0, 0.7)
+                    confirmBox.BorderBottom = confirmBox:CreateTexture(nil, "BORDER")
+                    confirmBox.BorderBottom:SetPoint("BOTTOMLEFT", confirmBox, "BOTTOMLEFT", 0, 0)
+                    confirmBox.BorderBottom:SetPoint("BOTTOMRIGHT", confirmBox, "BOTTOMRIGHT", 0, 0)
+                    confirmBox.BorderBottom:SetHeight(1)
+                    UI:SetSolidColor(confirmBox.BorderBottom, 1, 0.82, 0, 0.7)
+                    confirmBox.BorderLeft = confirmBox:CreateTexture(nil, "BORDER")
+                    confirmBox.BorderLeft:SetPoint("TOPLEFT", confirmBox, "TOPLEFT", 0, 0)
+                    confirmBox.BorderLeft:SetPoint("BOTTOMLEFT", confirmBox, "BOTTOMLEFT", 0, 0)
+                    confirmBox.BorderLeft:SetWidth(1)
+                    UI:SetSolidColor(confirmBox.BorderLeft, 1, 0.82, 0, 0.7)
+                    confirmBox.BorderRight = confirmBox:CreateTexture(nil, "BORDER")
+                    confirmBox.BorderRight:SetPoint("TOPRIGHT", confirmBox, "TOPRIGHT", 0, 0)
+                    confirmBox.BorderRight:SetPoint("BOTTOMRIGHT", confirmBox, "BOTTOMRIGHT", 0, 0)
+                    confirmBox.BorderRight:SetWidth(1)
+                    UI:SetSolidColor(confirmBox.BorderRight, 1, 0.82, 0, 0.7)
+                    confirmBox.Text = confirmBox:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+                    confirmBox.Text:SetPoint("TOPLEFT", confirmBox, "TOPLEFT", 16, -16)
+                    confirmBox.Text:SetPoint("TOPRIGHT", confirmBox, "TOPRIGHT", -16, -16)
+                    confirmBox.Text:SetJustifyH("CENTER")
+                    if confirmBox.Text.SetWordWrap then confirmBox.Text:SetWordWrap(true) end
+                    confirmBox.YesBtn = D4:CreateButton(nil, confirmBox)
+                    confirmBox.YesBtn:SetSize(110, 24)
+                    confirmBox.YesBtn:SetPoint("BOTTOMRIGHT", confirmBox, "BOTTOM", -6, 12)
+                    confirmBox.YesBtn:SetText(YES or "Yes")
+                    confirmBox.YesBtn:SetScript("OnClick", function()
+                        confirmBox:Hide()
+                        db.enabled = false
+                        if settingsCheckbox then settingsCheckbox:SetChecked(false) end
+                        win:Hide()
+                    end)
 
-                StaticPopupDialogs.D4_HIDEWHATSNEW.text = UI:Text("LID_HIDEWHATSNEWCONFIRM")
-                StaticPopup_Show("D4_HIDEWHATSNEW", nil, nil, function()
-                    db.enabled = false
-                    if settingsCheckbox then settingsCheckbox:SetChecked(false) end
-                    win:Hide()
-                end)
-            end)
+                    confirmBox.NoBtn = D4:CreateButton(nil, confirmBox)
+                    confirmBox.NoBtn:SetSize(110, 24)
+                    confirmBox.NoBtn:SetPoint("BOTTOMLEFT", confirmBox, "BOTTOM", 6, 12)
+                    confirmBox.NoBtn:SetText(NO or "No")
+                    confirmBox.NoBtn:SetScript("OnClick", function() confirmBox:Hide() end)
+                    win:HookScript("OnHide", function()
+                        if confirmBox then confirmBox:Hide() end
+                    end)
+                end
+
+                confirmBox.Text:SetText(UI:Text("LID_HIDEWHATSNEWCONFIRM"))
+                confirmBox:Show()
+                confirmBox:Raise()
+            end
+
+            hideButton:SetScript("OnClick", ShowHideConfirm)
 
             local okButton = D4:CreateButton(win:GetName() .. "OK", footer)
             okButton:SetSize(100, UI.ROW)

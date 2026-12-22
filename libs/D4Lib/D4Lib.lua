@@ -1,4 +1,4 @@
-local _, D4 = ...
+local AddonName, D4 = ...
 local hooksecurefunc = _G["hooksecurefunc"]
 local GetBuildInfo = _G["GetBuildInfo"]
 local CreateFrame = _G["CreateFrame"]
@@ -498,14 +498,7 @@ function D4:GetClassColor(class)
     return 1, 1, 1, "ffffffff"
 end
 
-if GetClassColor == nil then
-    D4:MSG("[D4] ADD MISSING: GetClassColor")
-    GetClassColor = function(class)
-        local color = D4:GetClassColor(class)
-        if color then return color.r, color.g, color.b, color.colorStr end
-        return 1, 1, 1, "ffffffff"
-    end
-
+if _G["GetClassColor"] == nil then
     D4.oldWow = true
 end
 
@@ -623,7 +616,8 @@ if type(safeExecState) ~= "table" then
 end
 
 local function QueueSafeExec(from, func)
-    safeExecState.callbacks[from] = func
+    local key = tostring(AddonName or "D4") .. ":" .. tostring(from)
+    safeExecState.callbacks[key] = func
     if not safeExecState.registered then
         safeExecState.registered = true
         D4:RegisterEvent(safeExecState.frame, "PLAYER_REGEN_ENABLED")
@@ -767,13 +761,21 @@ end
 
 function D4:GetContainerNumSlots(bagID)
     local cur = D4GetContainerNumSlots(bagID)
+    if cur == nil then return nil, nil end
     local max = cur
     if bagID == 0 and IsAccountSecured and not IsAccountSecured() then max = cur + 4 end
     return max, cur
 end
 
 function D4:UnitAura(...)
-    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then return C_UnitAuras.GetAuraDataByIndex(...) end
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        local data = C_UnitAuras.GetAuraDataByIndex(...)
+        if data == nil then return nil end
+        if AuraUtil and AuraUtil.UnpackAuraData then return AuraUtil.UnpackAuraData(data) end
+
+        return data.name, data.icon, data.applications, data.dispelName, data.duration, data.expirationTime, data.sourceUnit, data.isStealable, data.nameplateShowPersonal, data.spellId, data.canApplyAura, data.isBossAura, data.isFromPlayerOrPlayerPet, data.nameplateShowAll, data.timeMod, unpack(data.points or {})
+    end
+
     if UnitAura then return UnitAura(...) end
     D4:MSG("[D4][UnitAura] FAILED")
     return nil
@@ -1334,11 +1336,11 @@ function D4:GetTalentInfo()
 
     if GetSpecialization and GetSpecialization() then
         specid = GetSpecialization()
-        if GetSpecializationInfo then _, _, _, icon = GetSpecializationInfo(specid) end
+        if GetSpecializationInfo then icon = select(4, GetSpecializationInfo(specid)) end
         return specid, icon
     elseif D4:GetWoWBuild() ~= "TBC" and GetPrimaryTalentTree and GetPrimaryTalentTree() then
         specid = GetPrimaryTalentTree()
-        if specid and GetTalentTabInfo then _, _, _, icon = GetTalentTabInfo(specid) end
+        if specid and GetTalentTabInfo then icon = select(4, GetTalentTabInfo(specid)) end
         return specid, icon
     elseif GetTalentTabInfo then
         local ps = 0

@@ -1481,7 +1481,7 @@ RefreshButtons = function()
     if reg.GetLocalBadgeCounts then
         totalLocal, sessionLocal = reg.GetLocalBadgeCounts()
     else
-        _, totalLocal, sessionLocal = reg.GetLocalAddonCounts()
+        totalLocal, sessionLocal = select(2, reg.GetLocalAddonCounts())
     end
     local uBtn = EnsureUserMinimapButton()
     if uBtn then
@@ -1521,7 +1521,7 @@ RefreshButtons = function()
         if reg.GetDevBadgeCounts then
             totalDev, unreadDev = reg.GetDevBadgeCounts()
         else
-            _, totalDev, unreadDev = reg.GetDevAddonCounts()
+            totalDev, unreadDev = select(2, reg.GetDevAddonCounts())
         end
         local dBtn = EnsureDevMinimapButton()
         if dBtn then
