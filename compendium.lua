@@ -4145,6 +4145,7 @@ MapPins.markerIcons = {
     {"Target / Kill", "Interface\\Icons\\Ability_Hunter_SniperShot"},
     {"Eye / Scout", "Interface\\Icons\\Spell_Shadow_EvilEye"},
     {"Sparkle / Magic", "Interface\\Icons\\Spell_Nature_StarFall"},
+    {"Corpse / Skeleton", "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"},
     {"Skull", "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"},
     {"Star", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"},
     {"Exclamation", "Interface\\GossipFrame\\AvailableQuestIcon"},

@@ -159,10 +159,23 @@ function AzerothCompendium:GetCurrentWingID(instanceID)
         end
     end
 
-    if self.IsInstancePositionInArt == nil then return nil end
-    for _, id in ipairs(ids) do
-        for _, info in ipairs(maps[id] or {}) do
-            if self:IsInstancePositionInArt(info.file, 0.02) then return id end
+    if self.FindBestInstanceLevelForPosition ~= nil then
+        local candidates = {}
+        local wingByIdx = {}
+        for _, id in ipairs(ids) do
+            for _, info in ipairs(maps[id] or {}) do
+                tinsert(candidates, info)
+                wingByIdx[#candidates] = id
+            end
+        end
+
+        local _, idx = self:FindBestInstanceLevelForPosition(candidates, 0.02)
+        if idx ~= nil then return wingByIdx[idx] end
+    elseif self.IsInstancePositionInArt ~= nil then
+        for _, id in ipairs(ids) do
+            for _, info in ipairs(maps[id] or {}) do
+                if self:IsInstancePositionInArt(info.file, 0.02) then return id end
+            end
         end
     end
 
