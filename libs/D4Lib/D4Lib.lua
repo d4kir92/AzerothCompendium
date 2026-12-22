@@ -9,7 +9,6 @@ local tremove = _G["tremove"]
 local CUSTOM_CLASS_COLORS = _G["CUSTOM_CLASS_COLORS"]
 local RAID_CLASS_COLORS = _G["RAID_CLASS_COLORS"]
 local GetAtlasInfo = _G["GetAtlasInfo"]
--- Basics 
 local buildNr = select(4, GetBuildInfo())
 local buildName = "CLASSIC"
 local isForever = buildNr >= 16000 and buildNr < 20000
@@ -875,7 +874,6 @@ InstallFixIconChat()
 if D4:GetWoWBuild() == "CLASSIC" and not _G["D4ClassicHealthFixScheduled"] then
     _G["D4ClassicHealthFixScheduled"] = true
     D4:After(2, function()
-        -- FIX HEALTH
         TargetFrameTextureFrame.fixedHealth = TargetFrameTextureFrame.fixedHealth or false
         if TargetFrameTextureFrame.fixedHealth == false then
             TargetFrameTextureFrame.fixedHealth = true
@@ -1501,7 +1499,6 @@ function D4:DrawDebug(name, callback, fontSize, sw, sh, p1, p2, p3, p4, p5)
     fDebug.header:SetPoint("CENTER", fDebug, "CENTER", 0, 200)
     fDebug.header:SetSize(sw, sh)
     fDebug.header:SetJustifyH("LEFT")
-    --fDebug.header:SetText(name)
     if fontSize then D4:SetFontSize(fDebug.header, fontSize) end
     fDebug.text = fDebug:CreateFontString(nil, nil, "GameFontNormal")
     fDebug.text:SetPoint("CENTER", fDebug, "CENTER", 0, 0)
