@@ -15248,7 +15248,13 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
                     if compendium.instancePopup and compendium.instancePopup:IsShown() then compendium.instances:Refresh() end
                     if compendium.overviewActive and compendium.overview and compendium.overview:IsShown() then compendium.overview:Refresh() end
                 end
-                if junkBossDirty and compendium.bosses and compendium.bosses:IsShown() then compendium.bosses:Refresh() end
+                if junkBossDirty and compendium.bosses and compendium.bosses:IsShown() then
+                    if selectedInstance and selectedInstance.vendor then
+                        RefreshBosses()
+                    else
+                        compendium.bosses:Refresh()
+                    end
+                end
                 if compendium.loot:IsShown() and (refreshLootFilters or compendium.loot.sharedPending) then
                     RefreshDetail(true)
                 elseif compendium.loot:IsShown() and lootItemDirty then

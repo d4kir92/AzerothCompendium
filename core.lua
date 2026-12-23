@@ -5125,20 +5125,27 @@ function AzerothCompendium:IsInstanceGoldComplete(inst, cacheOnly)
     if inst == nil or (inst.type ~= "dungeon" and inst.type ~= "raid") then return false, nil, nil end
     local ic = AzerothCompendium.InstanceCleared
     local tmog = nil
+    local tmogPending = false
     if AzerothCompendium:HasTransmogCollectionAPI() then
+        local cachedTmog = nil
         if cacheOnly then
             if ic.transmogCache == nil or ic.transmogCacheKey ~= AzerothCompendium:GetInstanceTransmogCacheKey() then return nil end
-            local cachedTmog = ic.transmogCache[inst.id]
+            cachedTmog = ic.transmogCache[inst.id]
             if cachedTmog == nil then return nil end
             if cachedTmog ~= false then
                 local now = GetTime and GetTime() or 0
                 if cachedTmog.pending and (now - (cachedTmog.time or 0)) >= 10 then return nil end
                 tmog = cachedTmog.total > 0 and cachedTmog or nil
+                tmogPending = cachedTmog.pending == true
             end
         else
             tmog = AzerothCompendium:GetInstanceTransmogProgress(inst)
+            cachedTmog = ic.transmogCache and ic.transmogCache[inst.id]
+            tmogPending = type(cachedTmog) == "table" and cachedTmog.pending == true
         end
     end
+
+    if tmogPending then return false, tmog, nil end
 
     local hasAny = false
     if tmog ~= nil and tmog.total > 0 then
