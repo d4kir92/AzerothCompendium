@@ -627,6 +627,7 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
             end)
             AzerothCompendium.scrollerCombatWatcher = watcher
         end
+        sel.layoutDirty = true
         watcher.pending[sel] = true
         watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
     end
@@ -833,6 +834,8 @@ local function CreateScroller(parent, rowHeight, initRow, padding, inset, virtua
             self.layingOutRows = true
             self:UpdateScroll()
             self.layingOutRows = nil
+            self.firstVisibleRow = nil
+            self.lastVisibleRow = nil
             self:RenderVisibleRows(true)
             return
         end
@@ -2071,6 +2074,7 @@ function AzerothCompendium:ProcessInstanceGoldCheck()
     if state == nil then return end
     state.pending = false
     if compendium == nil or not compendium:IsShown() then
+        if compendium ~= nil and (state.index or 1) <= #state.queue then compendium.viewDirty = true end
         wipe(state.queue)
         wipe(state.queued)
         state.index = 1
@@ -9824,8 +9828,9 @@ function AzerothCompendium:CreateInstanceControls()
                 end
             end
         end
-        self.overview.data = rows
-        self.overview:Refresh()
+        local sameKind = self.overview.lastKind == listKind
+        self.overview.lastKind = listKind
+        self.overview:SetData(rows, sameKind)
         local focus = self.overviewFocus
         if focus then
             self.overviewFocus = nil
