@@ -2494,13 +2494,13 @@ AzerothCompendium:RegisterEvent(AzerothCompendium.QuestTurnIns.frame, "QUEST_REM
 AzerothCompendium:RegisterEvent(AzerothCompendium.QuestTurnIns.frame, "UNIT_QUEST_LOG_CHANGED", "player")
 AzerothCompendium.QuestTurnIns.frame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("core QuestTurnIns", function(_, event, questID)
     local c = AzerothCompendium.PerfCache
-    if event == "QUEST_LOG_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
+    if event == "PLAYER_ENTERING_WORLD" then
         c.questStatusTime = 0
         c.questCompletedTime = 0
         return
     end
 
-    if event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" or event == "UNIT_QUEST_LOG_CHANGED" then
+    if event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" or event == "UNIT_QUEST_LOG_CHANGED" then
         c.questStatusTime = 0
         return
     end
@@ -2523,6 +2523,12 @@ AzerothCompendium.QuestTurnIns.frame:SetScript("OnEvent", AzerothCompendium.Prof
     if questID == nil or questID <= 0 then return end
     turnedIn[questID] = true
     c.qCompleted[questID] = nil
+    local excl = AzerothCompendium.QUESTEXCLUSIVE
+    if excl ~= nil and excl[questID] ~= nil then
+        for _, id in ipairs(AzerothCompendium:GetQuestVariants(questID)) do
+            c.qCompleted[id] = nil
+        end
+    end
 end))
 
 function AzerothCompendium:IsQuestCompleted(questID)
@@ -4733,6 +4739,7 @@ function AzerothCompendium:IsAppearanceCollected(itemID, appearanceID, sourceID)
 
     local hasSecret = type(issecretvalue) == "function"
     local result = false
+    local checkedAllSources = false
     if type(C_TransmogCollection.PlayerHasTransmog) == "function" then
         local ok, has = pcall(C_TransmogCollection.PlayerHasTransmog, itemID)
         if ok and (not hasSecret or not issecretvalue(has)) and has == true then result = true end
@@ -4746,9 +4753,12 @@ function AzerothCompendium:IsAppearanceCollected(itemID, appearanceID, sourceID)
     if not result and appearanceID ~= nil and type(C_TransmogCollection.GetAllAppearanceSources) == "function" and type(C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance) == "function" then
         local ok, sources = pcall(C_TransmogCollection.GetAllAppearanceSources, appearanceID)
         if ok and type(sources) == "table" then
+            checkedAllSources = true
             for _, altSourceID in ipairs(sources) do
                 local okHas, has = pcall(C_TransmogCollection.PlayerHasTransmogItemModifiedAppearance, altSourceID)
-                if okHas and (not hasSecret or not issecretvalue(has)) and has == true then
+                if not okHas or (hasSecret and issecretvalue(has)) then
+                    checkedAllSources = false
+                elseif has == true then
                     result = true
                     break
                 end
@@ -4757,16 +4767,21 @@ function AzerothCompendium:IsAppearanceCollected(itemID, appearanceID, sourceID)
     elseif not result and appearanceID ~= nil and type(C_TransmogCollection.GetAppearanceSources) == "function" then
         local ok, sources = pcall(C_TransmogCollection.GetAppearanceSources, appearanceID)
         if ok and type(sources) == "table" then
+            checkedAllSources = true
             for _, src in ipairs(sources) do
-                if type(src) == "table" and (not hasSecret or not issecretvalue(src.isCollected)) and src.isCollected == true then
-                    result = true
-                    break
+                if type(src) == "table" then
+                    if hasSecret and issecretvalue(src.isCollected) then
+                        checkedAllSources = false
+                    elseif src.isCollected == true then
+                        result = true
+                        break
+                    end
                 end
             end
         end
     end
 
-    if appearanceID ~= nil and ic ~= nil then
+    if appearanceID ~= nil and ic ~= nil and (result or checkedAllSources) then
         ic.appearanceCollectedCache = ic.appearanceCollectedCache or {}
         ic.appearanceCollectedCache[appearanceID] = result
     end
@@ -4888,8 +4903,12 @@ function AzerothCompendium:GetInstanceTransmogProgress(inst)
         ic.transmogCache = {}
         ic.transmogCacheKey = cacheKey
     end
+    local now = GetTime and GetTime() or 0
     local cached = ic.transmogCache[inst.id]
-    if cached ~= nil then return cached ~= false and cached or nil end
+    if cached ~= nil then
+        if cached == false then return nil end
+        if not cached.pending or (now - (cached.time or 0)) < 10 then return cached.total > 0 and cached or nil end
+    end
     local hasSecret = type(issecretvalue) == "function"
     local isCached = C_Item and C_Item.IsItemDataCachedByID
     local existsByID = C_Item and C_Item.DoesItemExistByID
@@ -4946,8 +4965,11 @@ function AzerothCompendium:GetInstanceTransmogProgress(inst)
 
         local isBoE = AzerothCompendium:IsItemBoE(itemID)
         if isBoE == nil then
-            MarkPending(itemID)
-            return
+            if isCached == nil or not isCached(itemID) then
+                MarkPending(itemID)
+                return
+            end
+            isBoE = false
         end
 
         if isBoE or AzerothCompendium:IsJunkItem(itemID) then return end
@@ -4968,7 +4990,17 @@ function AzerothCompendium:GetInstanceTransmogProgress(inst)
     if pendingBatch ~= nil and AzerothCompendium.PreloadFirst ~= nil then AzerothCompendium:PreloadFirst(pendingBatch) end
 
     if total == 0 then
-        ic.transmogCache[inst.id] = false
+        if hasPending then
+            ic.transmogCache[inst.id] = {
+                collected = 0,
+                total = 0,
+                complete = false,
+                pending = true,
+                time = now
+            }
+        else
+            ic.transmogCache[inst.id] = false
+        end
 
         return nil
     end
@@ -4977,7 +5009,8 @@ function AzerothCompendium:GetInstanceTransmogProgress(inst)
         collected = collected,
         total = total,
         complete = not hasPending and collected >= total,
-        pending = hasPending
+        pending = hasPending,
+        time = now
     }
     ic.transmogCache[inst.id] = result
 
@@ -5097,7 +5130,11 @@ function AzerothCompendium:IsInstanceGoldComplete(inst, cacheOnly)
             if ic.transmogCache == nil or ic.transmogCacheKey ~= AzerothCompendium:GetInstanceTransmogCacheKey() then return nil end
             local cachedTmog = ic.transmogCache[inst.id]
             if cachedTmog == nil then return nil end
-            tmog = cachedTmog ~= false and cachedTmog or nil
+            if cachedTmog ~= false then
+                local now = GetTime and GetTime() or 0
+                if cachedTmog.pending and (now - (cachedTmog.time or 0)) >= 10 then return nil end
+                tmog = cachedTmog.total > 0 and cachedTmog or nil
+            end
         else
             tmog = AzerothCompendium:GetInstanceTransmogProgress(inst)
         end
@@ -5949,16 +5986,24 @@ function AzerothCompendium:DrainDeferredJunk()
     local pending = AzerothCompendium.ItemJunkPending
     local total = #queue
     if total == 0 then return end
-    local count = 0
+    local now = GetTime and GetTime() or 0
+    if now ~= c.junkProbeTime then
+        c.junkProbeTime = now
+        c.junkProbeCount = 0
+    end
+    local getMs = debugprofilestop
+    local deadline = getMs and (getMs() + 6) or 0
     local foundJunk = false
+    local probed = 0
     local startIdx = c.junkDeferredIndex or 1
-    while startIdx <= total and count < 150 do
+    while startIdx <= total and c.junkProbeCount < 150 do
         local itemID = queue[startIdx]
         startIdx = startIdx + 1
         if itemID ~= nil then
             queuedSet[itemID] = nil
             if junkCache[itemID] == nil and not pending[itemID] then
-                count = count + 1
+                c.junkProbeCount = c.junkProbeCount + 1
+                probed = probed + 1
                 local quality = AzerothCompendium:ProbeJunkQuality(itemID)
                 if quality == nil then
                     pending[itemID] = true
@@ -5967,6 +6012,7 @@ function AzerothCompendium:DrainDeferredJunk()
                     junkCache[itemID] = isJunk
                     if isJunk then foundJunk = true end
                 end
+                if probed >= 1 and getMs ~= nil and getMs() >= deadline then break end
             end
         end
     end

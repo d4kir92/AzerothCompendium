@@ -309,14 +309,13 @@ end
 
 local function VisibleLootCount(boss)
     if boss == nil then return 0 end
-    local cache = GetLootCountCache().bossCounts
-    local cached = cache[boss]
+    local cached = GetLootCountCache().bossCounts[boss]
     if cached ~= nil then return cached end
     local count = 0
     for _, entry in ipairs(AzerothCompendium:GetBossLoot(boss)) do
         if IsItemVisible(entry[1]) then count = count + 1 end
     end
-    cache[boss] = count
+    GetLootCountCache().bossCounts[boss] = count
     return count
 end
 
@@ -336,8 +335,7 @@ end
 local function GetAllLootCount(inst, recipesOnly)
     if inst == nil then return 0 end
     local caches = GetLootCountCache()
-    local bucket = recipesOnly and caches.recipeCounts or caches.allCounts
-    local cached = bucket[inst]
+    local cached = (recipesOnly and caches.recipeCounts or caches.allCounts)[inst]
     if cached ~= nil then return cached end
     local seen = {}
     local count = 0
@@ -352,7 +350,9 @@ local function GetAllLootCount(inst, recipesOnly)
             end
         end
     end
-    bucket[inst] = count
+    local target = GetLootCountCache()
+    local targetBucket = recipesOnly and target.recipeCounts or target.allCounts
+    targetBucket[inst] = count
     return count
 end
 
@@ -9079,6 +9079,7 @@ function AzerothCompendium:CreateInstanceControls()
     instances:SetPoint("BOTTOMRIGHT", instancePopup, "BOTTOMRIGHT", -5, 5)
     function instancePopup:UpdateHeight()
         self:SetHeight(min(600, max(ROW_H, instances.contentHeight or 0) + instances.bannerHeight + 37))
+        if self:IsShown() and instances.RenderVisibleRows then instances:RenderVisibleRows(true) end
     end
 
     instancePopup:Hide()
@@ -9092,10 +9093,10 @@ function AzerothCompendium:CreateInstanceControls()
         self:Show()
         instances:Refresh()
         self:UpdateHeight()
-        if instances.RenderVisibleRows then instances:RenderVisibleRows(true) end
         if instances.savedScroll ~= nil then
             instances:SetScrollOffset(instances.savedScroll)
         else
+            instances:ScrollToTop()
             for index, inst in ipairs(instances.data) do
                 if inst == selectedInstance then instances:ScrollToIndex(index) end
             end
@@ -9782,6 +9783,7 @@ function AzerothCompendium:CreateInstanceControls()
         end
 
         self.overviewLayoutWidth = width
+        self.overview.lastViewHeight = viewport and viewport:GetHeight() or 0
         local scale = AzerothCompendium:GetOverviewTileScale()
         self.overviewTileScale = scale
         self.overview:SetRowHeight(150 * scale + 8)
@@ -9850,10 +9852,12 @@ function AzerothCompendium:CreateInstanceControls()
             return
         end
 
+        local viewH = viewport and viewport:GetHeight() or 0
         if sel.layoutDirty or width ~= compendium.overviewLayoutWidth then
             sel.layoutDirty = false
             compendium:RefreshOverview()
-        elseif sel.RenderVisibleRows then
+        elseif sel.RenderVisibleRows and viewH ~= sel.lastViewHeight then
+            sel.lastViewHeight = viewH
             sel:RenderVisibleRows(true)
         end
     end
@@ -14997,30 +15001,32 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
         local transmogPending = AzerothCompendium.ItemTransmogPending[itemID]
         AzerothCompendium.ItemClassPending[itemID] = nil
         AzerothCompendium.ItemJunkPending[itemID] = nil
+        local junkResolved = false
         if junkPending then
             if not success then
                 AzerothCompendium.PerfCache.junk[itemID] = false
-            elseif AzerothCompendium:IsJunkItem(itemID) then
-                sel.junkBossDirty = true
+            else
+                junkResolved = AzerothCompendium:IsJunkItem(itemID)
             end
         end
         if transmogPending then AzerothCompendium:OnTransmogItemReceived(itemID, success) end
         if compendium == nil or not compendium:IsShown() then
-            if compendium ~= nil and (classChanged or junkPending or transmogPending) then compendium.viewDirty = true end
+            if compendium ~= nil and (classChanged or junkResolved or transmogPending) then compendium.viewDirty = true end
             return
         end
         if transmogPending then sel.transmogItemDirty = true end
+        if junkResolved then sel.junkBossDirty = true end
         local loot = compendium.loot
         if success and loot and loot:IsShown() and loot.filterItems and loot.filterItems[itemID] then
             sel.lootItemDirty = true
-            if classChanged and AzerothCompendium:IsClassFilterOn() or junkPending and AzerothCompendium:IsJunkItem(itemID) or transmogPending and AzerothCompendium:IsHideCollectedTransmog() then sel.lootFilterRefreshPending = true end
+            if classChanged and AzerothCompendium:IsClassFilterOn() or junkResolved or transmogPending and AzerothCompendium:IsHideCollectedTransmog() then sel.lootFilterRefreshPending = true end
         elseif listKind == "dashboard" or listKind == "allitems" or listKind == "wishlist" or listKind == "worldquestitems" then
             sel.viewItemDirty = true
         elseif (compendium.questTree and compendium.questTree:IsShown()) or (compendium.detailQuestTree and compendium.detailQuestTree:IsShown()) then
             sel.questItemDirty = true
         elseif compendium.mapView and compendium.mapView:IsShown() then
             sel.mapItemDirty = true
-        elseif not transmogPending and not sel.junkBossDirty then
+        elseif not transmogPending and not junkResolved then
             return
         end
     end
@@ -15281,6 +15287,12 @@ end)
 
 AzerothCompendium:OnJunkItemsResolved(function()
     if compendium == nil or not compendium:IsShown() then return end
-    if compendium.bosses and compendium.bosses:IsShown() then compendium.bosses:Refresh() end
+    if compendium.bosses and compendium.bosses:IsShown() then
+        if selectedInstance and selectedInstance.vendor then
+            RefreshBosses()
+        else
+            compendium.bosses:Refresh()
+        end
+    end
     if compendium.loot and compendium.loot:IsShown() then RefreshDetail(true) end
 end)
