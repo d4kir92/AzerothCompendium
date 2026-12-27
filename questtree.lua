@@ -1855,6 +1855,53 @@ local function GetAttunementDetail(attunement)
     return AzerothCompendium:Trans("LID_ATTUNEREQUIRED")
 end
 
+local function ShowKeyLineTooltip(sel, tree)
+    local attunement = sel.attunement
+    if attunement == nil then return end
+    GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
+    GameTooltip:SetItemByID(attunement.key)
+    local hasKey, inBank = AzerothCompendium:HasAttunementKey(attunement.key)
+    GameTooltip:AddLine(AzerothCompendium:FormatAttunementKeyStatus(hasKey, inBank), hasKey and 0.25 or 1, hasKey and 1 or 0.25, 0.25)
+
+    if attunement.factionID ~= nil and attunement.standing ~= nil then
+        local met, rep = AzerothCompendium:HasAttunementStanding(attunement.factionID, attunement.standing)
+        local factionName = AzerothCompendium:GetFactionName(attunement.factionID)
+        local reqLabel = AzerothCompendium:GetStandingLabel(attunement.standing)
+        local statusText = rep and AzerothCompendium.FormatReputationProgress and AzerothCompendium:FormatReputationProgress(rep) or reqLabel
+        GameTooltip:AddDoubleLine(format("%s (%s)", factionName, reqLabel), statusText, 0.9, 0.9, 0.9, met and 0.25 or 1, met and 1 or 0.4, met and 0.25 or 0.25)
+    end
+
+    GameTooltip:AddLine(GetAttunementDetail(attunement), 1, 1, 1, true)
+    if attunement.hintKey then GameTooltip:AddLine(AzerothCompendium:Trans(attunement.hintKey), 1, 0.82, 0, true) end
+    if attunement.source ~= nil and tree.OpenInstance then GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_ATTUNEOPENSOURCE"), GetInstanceLabel(attunement.source)), 0.6, 0.6, 0.6, true) end
+    if attunement.factionID ~= nil and tree.OpenFaction and AzerothCompendium:GetVendorByFactionID(attunement.factionID) ~= nil then
+        GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), format(AzerothCompendium:Trans("LID_ATTUNEOPENFACTION"), AzerothCompendium:GetFactionName(attunement.factionID)), 0.9, 0.9, 0.9, 1, 0.82, 0)
+    end
+    GameTooltip:Show()
+end
+
+local function OnKeyLineClick(sel, button, tree)
+    if sel.attunement == nil then return end
+    if button == "RightButton" and sel.attunement.factionID ~= nil and tree.OpenFaction then
+        tree.OpenFaction(sel.attunement.factionID)
+        return
+    end
+
+    if sel.attunement.source ~= nil and tree.OpenInstance then
+        tree.OpenInstance(sel.attunement.source)
+    elseif sel.attunement.steps ~= nil and #sel.attunement.steps > 0 then
+        local target = sel.attunement.steps[#sel.attunement.steps]
+        for _, step in ipairs(sel.attunement.steps) do
+            if not AzerothCompendium:IsAttunementStepDone(step) then
+                target = step
+                break
+            end
+        end
+
+        if target and tree.FocusQuest then tree:FocusQuest(target.id) end
+    end
+end
+
 local function CreateKeyLine(box, tree)
     local line = CreateFrame("Button", nil, box)
     line:SetHeight(KEY_LINE_H)
@@ -1873,53 +1920,9 @@ local function CreateKeyLine(box, tree)
     line.text:SetPoint("RIGHT", line, "RIGHT", 0, 0)
     line.text:SetJustifyH("LEFT")
     line.text:SetWordWrap(false)
-    line:SetScript("OnEnter", function(sel)
-        local attunement = sel.attunement
-        if attunement == nil then return end
-        GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
-        GameTooltip:SetItemByID(attunement.key)
-        local hasKey, inBank = AzerothCompendium:HasAttunementKey(attunement.key)
-        GameTooltip:AddLine(AzerothCompendium:FormatAttunementKeyStatus(hasKey, inBank), hasKey and 0.25 or 1, hasKey and 1 or 0.25, 0.25)
-
-        if attunement.factionID ~= nil and attunement.standing ~= nil then
-            local met, rep = AzerothCompendium:HasAttunementStanding(attunement.factionID, attunement.standing)
-            local factionName = AzerothCompendium:GetFactionName(attunement.factionID)
-            local reqLabel = AzerothCompendium:GetStandingLabel(attunement.standing)
-            local statusText = rep and AzerothCompendium.FormatReputationProgress and AzerothCompendium:FormatReputationProgress(rep) or reqLabel
-            GameTooltip:AddDoubleLine(format("%s (%s)", factionName, reqLabel), statusText, 0.9, 0.9, 0.9, met and 0.25 or 1, met and 1 or 0.4, met and 0.25 or 0.25)
-        end
-
-        GameTooltip:AddLine(GetAttunementDetail(attunement), 1, 1, 1, true)
-        if attunement.hintKey then GameTooltip:AddLine(AzerothCompendium:Trans(attunement.hintKey), 1, 0.82, 0, true) end
-        if attunement.source ~= nil and tree.OpenInstance then GameTooltip:AddLine(format(AzerothCompendium:Trans("LID_ATTUNEOPENSOURCE"), GetInstanceLabel(attunement.source)), 0.6, 0.6, 0.6, true) end
-        if attunement.factionID ~= nil and tree.OpenFaction and AzerothCompendium:GetVendorByFactionID(attunement.factionID) ~= nil then
-            GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_RIGHTCLICK") .. ":"), format(AzerothCompendium:Trans("LID_ATTUNEOPENFACTION"), AzerothCompendium:GetFactionName(attunement.factionID)), 0.9, 0.9, 0.9, 1, 0.82, 0)
-        end
-        GameTooltip:Show()
-    end)
-
+    line:SetScript("OnEnter", function(sel) ShowKeyLineTooltip(sel, tree) end)
     line:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
-    line:SetScript("OnClick", function(sel, button)
-        if sel.attunement == nil then return end
-        if button == "RightButton" and sel.attunement.factionID ~= nil and tree.OpenFaction then
-            tree.OpenFaction(sel.attunement.factionID)
-            return
-        end
-
-        if sel.attunement.source ~= nil and tree.OpenInstance then
-            tree.OpenInstance(sel.attunement.source)
-        elseif sel.attunement.steps ~= nil and #sel.attunement.steps > 0 then
-            local target = sel.attunement.steps[#sel.attunement.steps]
-            for _, step in ipairs(sel.attunement.steps) do
-                if not AzerothCompendium:IsAttunementStepDone(step) then
-                    target = step
-                    break
-                end
-            end
-
-            if target and tree.FocusQuest then tree:FocusQuest(target.id) end
-        end
-    end)
+    line:SetScript("OnClick", function(sel, button) OnKeyLineClick(sel, button, tree) end)
 
     return line
 end
@@ -2909,7 +2912,7 @@ local function CreateListRow(parent, tree)
             tree:SetQuestHighlight(sel.node.id)
             ShowNodeTooltip(sel)
         elseif sel.kind == "key" then
-            tree.keyLine:GetScript("OnEnter")(sel)
+            ShowKeyLineTooltip(sel, tree)
         end
     end)
 
@@ -2928,7 +2931,7 @@ local function CreateListRow(parent, tree)
                 tree:SelectListKey(sel.key)
             end
         elseif sel.kind == "key" then
-            tree.keyLine:GetScript("OnClick")(sel)
+            OnKeyLineClick(sel, mouseButton, tree)
         elseif sel.kind == "header" then
             tree:ToggleListSection(sel.section)
         elseif sel.kind == "chain" or sel.kind == "flownext" then
@@ -3653,114 +3656,122 @@ local function CreateQuestDetail(tree)
 end
 
 local function CreateLegend(tree, anchor)
-    local legend = CreateFrame("Frame", nil, tree, AzerothCompendium:CheckTemplates("BackdropTemplate") and "BackdropTemplate" or nil)
-    legend:SetFrameStrata("HIGH")
-    legend:SetSize(320, 10)
-    legend:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -SCROLLBAR_W - 8, BOTTOM_H + 8)
-    legend:EnableMouse(true)
-    if legend.SetBackdrop then
-        legend:SetBackdrop({
-            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            tile = true,
-            tileSize = 16,
-            edgeSize = 16,
-            insets = {left = 4, right = 4, top = 4, bottom = 4}
-        })
-        legend:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
-        legend:SetBackdropBorderColor(1, 0.82, 0, 1)
-    end
-
-    legend.title = legend:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    legend.title:SetPoint("TOPLEFT", legend, "TOPLEFT", 12, -12)
-    local close = CreateFrame("Button", nil, legend, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", legend, "TOPRIGHT", 0, 0)
-    local okay = AzerothCompendium:CreateMenuButton(nil, legend)
-    okay:SetSize(90, 22)
-    okay:SetPoint("BOTTOMRIGHT", legend, "BOTTOMRIGHT", -10, 10)
-    okay:SetText(_G.OKAY or "OK")
-    local rows = {}
-    local function AddRow(text, setup)
-        local row = legend:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-        row:SetJustifyH("LEFT")
-        row:SetWidth(270)
-        row:SetPoint("TOPLEFT", legend, "TOPLEFT", 38, -36 - #rows * 18)
-        local icon = legend:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(STATUS_ICON_SIZE, STATUS_ICON_SIZE)
-        icon:SetPoint("RIGHT", row, "LEFT", -6, 0)
-        local label = legend:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-        label:SetPoint("RIGHT", row, "LEFT", -6, 0)
-        setup(icon, label)
-        tinsert(rows, {row, text})
-    end
-
-    for _, status in ipairs({"lowlevel", "open", "locked", "active", "ready", "complete", "ignored"}) do
-        AddRow("LID_LEGEND" .. string.upper(status), function(icon)
-            local info = STATUS_ICON[status]
-            icon:SetTexture(info[1])
-            icon:SetDesaturated(info[2])
-            if info[3] then icon:SetVertexColor(info[3][1], info[3][2], info[3][3]) end
-        end)
-    end
-
-    AddRow("LID_LEGENDTAG", function(icon)
-        local tag = GetQuestTagIcon(81)
-        if tag and tag[2] then icon:SetAtlas(tag[1]) elseif tag then icon:SetTexture(tag[1]) end
-    end)
-
-    AddRow("LID_LEGENDPHASES", function(icon)
-        icon:SetColorTexture(0.35, 0.65, 1, 0.9)
-        icon:SetSize(LINE_W + 1, STATUS_ICON_SIZE)
-    end)
-
-    AddRow("LID_LEGENDCHAIN", function(icon)
-        icon:SetColorTexture(0.55, 0.55, 0.58, 0.8)
-        icon:SetSize(LINE_W + 1, STATUS_ICON_SIZE)
-    end)
-
-    AddRow("LID_LEGENDCLASS", function(icon, label)
-        icon:Hide()
-        label:SetText("|cffff4040Abc|r")
-    end)
-
-    AddRow("LID_LEGENDGROUP", function(icon, label)
-        icon:Hide()
-        label:SetText("|cff66e666" .. "2/5" .. "|r")
-    end)
-
-    legend:SetHeight(36 + #rows * 18 + 40)
-    local function UpdateTexts()
-        legend.title:SetText(AzerothCompendium:Trans("LID_QUESTLEGEND"))
-        local textWidth = 270
-        for _, row in ipairs(rows) do
-            row[1]:SetText(AzerothCompendium:Trans(row[2]))
-            local width = row[1].GetUnboundedStringWidth and row[1]:GetUnboundedStringWidth() or row[1]:GetStringWidth()
-            textWidth = max(textWidth, ceil(width or 0) + 4)
-        end
-
-        for _, row in ipairs(rows) do
-            row[1]:SetWidth(textWidth)
-        end
-
-        legend:SetWidth(38 + textWidth + 14)
-    end
-
-    UpdateTexts()
-    AzerothCompendium:OnLanguage(UpdateTexts)
+    local legend = nil
     local function Dismiss()
-        legend:Hide()
+        if legend then legend:Hide() end
         AzerothCompendium:SetConfig("QUESTLEGENDSEEN", true)
     end
 
-    close:SetScript("OnClick", Dismiss)
-    okay:SetScript("OnClick", Dismiss)
-    legend:Hide()
+    local function EnsureLegend()
+        if legend ~= nil then return legend end
+        legend = CreateFrame("Frame", nil, tree, AzerothCompendium:CheckTemplates("BackdropTemplate") and "BackdropTemplate" or nil)
+        legend:SetFrameStrata("HIGH")
+        legend:SetSize(320, 10)
+        legend:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -SCROLLBAR_W - 8, BOTTOM_H + 8)
+        legend:EnableMouse(true)
+        if legend.SetBackdrop then
+            legend:SetBackdrop({
+                bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true,
+                tileSize = 16,
+                edgeSize = 16,
+                insets = {left = 4, right = 4, top = 4, bottom = 4}
+            })
+            legend:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
+            legend:SetBackdropBorderColor(1, 0.82, 0, 1)
+        end
+
+        legend.title = legend:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        legend.title:SetPoint("TOPLEFT", legend, "TOPLEFT", 12, -12)
+        local close = CreateFrame("Button", nil, legend, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", legend, "TOPRIGHT", 0, 0)
+        local okay = AzerothCompendium:CreateMenuButton(nil, legend)
+        okay:SetSize(90, 22)
+        okay:SetPoint("BOTTOMRIGHT", legend, "BOTTOMRIGHT", -10, 10)
+        okay:SetText(_G.OKAY or "OK")
+        local rows = {}
+        local function AddRow(text, setup)
+            local row = legend:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+            row:SetJustifyH("LEFT")
+            row:SetWidth(270)
+            row:SetPoint("TOPLEFT", legend, "TOPLEFT", 38, -36 - #rows * 18)
+            local icon = legend:CreateTexture(nil, "ARTWORK")
+            icon:SetSize(STATUS_ICON_SIZE, STATUS_ICON_SIZE)
+            icon:SetPoint("RIGHT", row, "LEFT", -6, 0)
+            local label = legend:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+            label:SetPoint("RIGHT", row, "LEFT", -6, 0)
+            setup(icon, label)
+            tinsert(rows, {row, text})
+        end
+
+        for _, status in ipairs({"lowlevel", "open", "locked", "active", "ready", "complete", "ignored"}) do
+            AddRow("LID_LEGEND" .. string.upper(status), function(icon)
+                local info = STATUS_ICON[status]
+                icon:SetTexture(info[1])
+                icon:SetDesaturated(info[2])
+                if info[3] then icon:SetVertexColor(info[3][1], info[3][2], info[3][3]) end
+            end)
+        end
+
+        AddRow("LID_LEGENDTAG", function(icon)
+            local tag = GetQuestTagIcon(81)
+            if tag and tag[2] then icon:SetAtlas(tag[1]) elseif tag then icon:SetTexture(tag[1]) end
+        end)
+
+        AddRow("LID_LEGENDPHASES", function(icon)
+            icon:SetColorTexture(0.35, 0.65, 1, 0.9)
+            icon:SetSize(LINE_W + 1, STATUS_ICON_SIZE)
+        end)
+
+        AddRow("LID_LEGENDCHAIN", function(icon)
+            icon:SetColorTexture(0.55, 0.55, 0.58, 0.8)
+            icon:SetSize(LINE_W + 1, STATUS_ICON_SIZE)
+        end)
+
+        AddRow("LID_LEGENDCLASS", function(icon, label)
+            icon:Hide()
+            label:SetText("|cffff4040Abc|r")
+        end)
+
+        AddRow("LID_LEGENDGROUP", function(icon, label)
+            icon:Hide()
+            label:SetText("|cff66e666" .. "2/5" .. "|r")
+        end)
+
+        legend:SetHeight(36 + #rows * 18 + 40)
+        local function UpdateTexts()
+            legend.title:SetText(AzerothCompendium:Trans("LID_QUESTLEGEND"))
+            local textWidth = 270
+            for _, row in ipairs(rows) do
+                row[1]:SetText(AzerothCompendium:Trans(row[2]))
+                local width = row[1].GetUnboundedStringWidth and row[1]:GetUnboundedStringWidth() or row[1]:GetStringWidth()
+                textWidth = max(textWidth, ceil(width or 0) + 4)
+            end
+
+            for _, row in ipairs(rows) do
+                row[1]:SetWidth(textWidth)
+            end
+
+            legend:SetWidth(38 + textWidth + 14)
+        end
+
+        UpdateTexts()
+        AzerothCompendium:OnLanguage(UpdateTexts)
+        close:SetScript("OnClick", Dismiss)
+        okay:SetScript("OnClick", Dismiss)
+        legend:Hide()
+        tree.legend = legend
+        if AzerothCompendium.Theme and AzerothCompendium.Theme.QueueRefresh then AzerothCompendium.Theme:QueueRefresh() end
+        return legend
+    end
+
     local button = CreateFrame("Button", nil, tree)
     button:SetSize(BOTTOM_H - 4, BOTTOM_H - 4)
     button:SetNormalTexture("Interface\\FriendsFrame\\InformationIcon")
     button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
     button:SetScript("OnClick", function()
-        if legend:IsShown() then Dismiss() else legend:Show() end
+        if legend and legend:IsShown() then Dismiss() else EnsureLegend():Show() end
     end)
 
     button:SetScript("OnEnter", function(sel)
@@ -3771,13 +3782,12 @@ local function CreateLegend(tree, anchor)
 
     button:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
     local function ShowFirstTime()
-        if not AzerothCompendium:GetConfig("QUESTLEGENDSEEN", false) then legend:Show() end
+        if not AzerothCompendium:GetConfig("QUESTLEGENDSEEN", false) then EnsureLegend():Show() end
     end
 
     tree:HookScript("OnShow", ShowFirstTime)
     if tree:IsVisible() then ShowFirstTime() end
 
-    tree.legend = legend
     tree.legendButton = button
 
     return button
@@ -4259,18 +4269,8 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
     local listHolder = CreateFrame("Frame", nil, scroll)
     listHolder:SetSize(1, 1)
     listHolder:Hide()
-    local detail = CreateQuestDetail(tree)
-    detail:SetPoint("TOPRIGHT", tree, "TOPRIGHT", -6, -6)
-    detail:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", -6, BOTTOM_H + 2)
-    local widgetPane = not tree.compact and AzerothCompendium.QuestWidget and AzerothCompendium.QuestWidget:CreateEmbeddedView(tree, function() return tree.instance end) or nil
-    if widgetPane then
-        widgetPane:SetPoint("TOPLEFT", tree, "TOPLEFT", 6, -6)
-        widgetPane:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", -6, BOTTOM_H + 2)
-        widgetPane:Hide()
-    end
-    detail:SetWidth(DETAIL_MIN_W)
-    detail:Hide()
-    tree.detail = detail
+    local detail = nil
+    local widgetPane = nil
     if minimal then
         local vbar = CreateFrame("EventFrame", nil, tree, "MinimalScrollBar")
         vbar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 5, 0)
@@ -4281,32 +4281,23 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
 
     tree.zoom = 1
     local SetZoom = nil
-    local zoomSlider = CreateZoomSlider(tree, function(value)
-        if SetZoom then SetZoom(floor(value / ZOOM_BAR_STEP + 0.5) * ZOOM_BAR_STEP / 100) end
-    end)
-    local zoomIcon = tree:CreateTexture(nil, "ARTWORK")
-    zoomIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
-    zoomIcon:SetSize(HBAR_H, HBAR_H)
-    zoomIcon:SetPoint("RIGHT", zoomSlider, "LEFT", -2, 0)
-    tree.zoomBar = zoomSlider
-    local legendButton = CreateLegend(tree, tree)
-    legendButton:SetPoint("RIGHT", zoomIcon, "LEFT", -8, 0)
-    local viewSwitch = CreateViewSwitch(tree, function(mode) tree:SetViewMode(mode) end)
+    local zoomSlider = nil
+    local zoomIcon = nil
+    local legendButton = not tree.compact and CreateLegend(tree, tree) or nil
+    local viewSwitch = not tree.compact and CreateViewSwitch(tree, function(mode) tree:SetViewMode(mode) end) or nil
     tree.viewSwitch = viewSwitch
-    local hbar = CreateHBar(tree, scroll, viewSwitch, legendButton)
-    tree.hbar = hbar
+    local hbar = nil
     local function SetHScroll(value)
         scroll:SetHorizontalScroll(ClampScroll(scroll, true, value))
-        hbar:Sync()
+        if hbar then hbar:Sync() end
     end
 
     local function UpdateHBar()
-        hbar:Sync()
+        if hbar then hbar:Sync() end
         local vbar = tree.vbar or scroll.ScrollBar
-        if vbar then vbar:SetShown(GetScrollRange(scroll, false) > 0) end
+        if vbar then vbar:SetShown(tree.viewMode ~= "widget" and GetScrollRange(scroll, false) > 0) end
     end
 
-    hbar:HookScript("OnSizeChanged", UpdateHBar)
     if scroll.HookScript then scroll:HookScript("OnScrollRangeChanged", UpdateHBar) end
     tree:HookScript("OnShow", UpdateHBar)
     SetZoom = function(zoom)
@@ -4385,24 +4376,11 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
     tree.graph = {}
     tree.boxes = {}
     tree.boxTops = {}
-    for section = 1, SECTION_COUNT do
-        local box = CreateBox(canvas, AzerothCompendium:Trans(SECTION_TITLES[section]), tree)
-        box.section = section
-        box.empty:SetText(AzerothCompendium:Trans(SECTION_EMPTY[section]))
-        box.header:SetScript("OnMouseDown", function(_, mouseButton) tree:StartDrag(mouseButton) end)
-        box.header:SetScript("OnMouseUp", function() tree:StopDrag() end)
-        box.header:SetScript("OnClick", function()
-            if tree.dragMoved or not box.collapsible then return end
-            tree.collapseOverride[section] = not box.collapsed
-            tree:Layout()
-        end)
-        tree.boxes[section] = box
-    end
-
     tree.collapseOverride = {}
 
     function tree:UpdateBoxTitle(section)
         local box = self.boxes[section]
+        if box == nil then return end
         local text = AzerothCompendium:Trans(GetSectionTitleKey(section, self.graph and self.graph.attunement))
         local progress = box.progress
         if progress and progress.total > 0 then
@@ -4416,30 +4394,105 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         box.title:SetText(text)
     end
 
-    tree.keyLine = CreateKeyLine(tree.boxes[1], tree)
-    tree.topBox = tree.boxes[1]
     tree.empty = tree:CreateFontString(nil, "ARTWORK", "GameFontDisableLarge")
     tree.empty:SetPoint("CENTER", tree, "CENTER", 0, 0)
     tree.empty:SetText(AzerothCompendium:Trans("LID_NOENTRIES"))
     tree.empty:Hide()
     tree.hint = tree:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     tree.hint:Hide()
-    AzerothCompendium:AddLayout(tree.hint, function(modern)
+    local function ApplyHintLayout(modern)
         tree.hint:ClearAllPoints()
-        hbar:ClearAllPoints()
-        hbar:SetPoint("LEFT", viewSwitch, "RIGHT", 10, 0)
-        if modern then
+        if hbar and viewSwitch and legendButton then
+            hbar:ClearAllPoints()
+            hbar:SetPoint("LEFT", viewSwitch, "RIGHT", 10, 0)
+            if modern then
+                tree.hint:SetPoint("RIGHT", legendButton, "LEFT", -12, 0)
+                hbar:SetPoint("RIGHT", tree.hint, "LEFT", -10, 0)
+            else
+                tree.hint:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", -4, 4)
+                hbar:SetPoint("RIGHT", legendButton, "LEFT", -10, 0)
+            end
+        elseif modern and legendButton then
             tree.hint:SetPoint("RIGHT", legendButton, "LEFT", -12, 0)
-            hbar:SetPoint("RIGHT", tree.hint, "LEFT", -10, 0)
         else
             tree.hint:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", -4, 4)
-            hbar:SetPoint("RIGHT", legendButton, "LEFT", -10, 0)
         end
-    end)
+    end
+
+    local function EnsureDetail()
+        if detail ~= nil or tree.compact then return detail end
+        detail = CreateQuestDetail(tree)
+        detail:SetPoint("TOPRIGHT", tree, "TOPRIGHT", -6, -6)
+        detail:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", -6, BOTTOM_H + 2)
+        detail:SetWidth(DETAIL_MIN_W)
+        detail:Hide()
+        tree.detail = detail
+        if AzerothCompendium.Theme and AzerothCompendium.Theme.QueueRefresh then AzerothCompendium.Theme:QueueRefresh() end
+        return detail
+    end
+
+    local function EnsureWidgetPane()
+        if widgetPane ~= nil or tree.compact then return widgetPane end
+        if AzerothCompendium.QuestWidget == nil or AzerothCompendium.QuestWidget.CreateEmbeddedView == nil then return nil end
+        widgetPane = AzerothCompendium.QuestWidget:CreateEmbeddedView(tree, function() return tree.instance end)
+        if widgetPane then
+            widgetPane:SetPoint("TOPLEFT", tree, "TOPLEFT", 6, -6)
+            widgetPane:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", -6, BOTTOM_H + 2)
+            widgetPane:Hide()
+            if AzerothCompendium.Theme and AzerothCompendium.Theme.QueueRefresh then AzerothCompendium.Theme:QueueRefresh() end
+        end
+        return widgetPane
+    end
+
+    local function EnsureTreeControls()
+        if tree.compact then return end
+        local created = false
+        if zoomSlider == nil then
+            created = true
+            zoomSlider = CreateZoomSlider(tree, function(value)
+                if SetZoom then SetZoom(floor(value / ZOOM_BAR_STEP + 0.5) * ZOOM_BAR_STEP / 100) end
+            end)
+            zoomIcon = tree:CreateTexture(nil, "ARTWORK")
+            zoomIcon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+            zoomIcon:SetSize(HBAR_H, HBAR_H)
+            zoomIcon:SetPoint("RIGHT", zoomSlider, "LEFT", -2, 0)
+            tree.zoomBar = zoomSlider
+            hbar = CreateHBar(tree, scroll, viewSwitch, legendButton)
+            tree.hbar = hbar
+            hbar:HookScript("OnSizeChanged", UpdateHBar)
+            ApplyHintLayout(AzerothCompendium.Theme:IsModern())
+        end
+
+        if #tree.boxes == 0 then
+            created = true
+            for section = 1, SECTION_COUNT do
+                local box = CreateBox(canvas, AzerothCompendium:Trans(SECTION_TITLES[section]), tree)
+                box.section = section
+                box.empty:SetText(AzerothCompendium:Trans(SECTION_EMPTY[section]))
+                box.header:SetScript("OnMouseDown", function(_, mouseButton) tree:StartDrag(mouseButton) end)
+                box.header:SetScript("OnMouseUp", function() tree:StopDrag() end)
+                box.header:SetScript("OnClick", function()
+                    if tree.dragMoved or not box.collapsible then return end
+                    tree.collapseOverride[section] = not box.collapsed
+                    tree:Layout()
+                end)
+                tree.boxes[section] = box
+            end
+
+            tree.keyLine = CreateKeyLine(tree.boxes[1], tree)
+            tree.topBox = tree.boxes[1]
+        end
+
+        if created and AzerothCompendium.Theme and AzerothCompendium.Theme.QueueRefresh then AzerothCompendium.Theme:QueueRefresh() end
+    end
+
+    AzerothCompendium:AddLayout(tree.hint, ApplyHintLayout)
     AzerothCompendium:OnLanguage(function()
         for section = 1, SECTION_COUNT do
-            tree:UpdateBoxTitle(section)
-            tree.boxes[section].empty:SetText(AzerothCompendium:Trans(SECTION_EMPTY[section]))
+            if tree.boxes[section] then
+                tree:UpdateBoxTitle(section)
+                tree.boxes[section].empty:SetText(AzerothCompendium:Trans(SECTION_EMPTY[section]))
+            end
         end
 
         tree.empty:SetText(AzerothCompendium:Trans("LID_NOENTRIES"))
@@ -4581,6 +4634,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
     end
 
     function tree:LayoutList()
+        if not self.compact then EnsureDetail() end
         local graph = self.graph
         local attunement = graph.attunement
         local chains = self.viewMode == "chains" or self.viewMode == "flow"
@@ -4607,7 +4661,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         end
 
         if self.compact then
-            detail:Hide()
+            if detail then detail:Hide() end
         elseif narrow then
             detail:SetHeight(max(1, floor(self:GetHeight() * 0.45)))
             listW = treeW - 18 - SCROLLBAR_W
@@ -4763,7 +4817,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         end
 
         if boxCount > 0 then listY = listY + ListBox.gap end
-        detail:SetNode(selected and selected.node or nil)
+        if detail and not self.compact then detail:SetNode(selected and selected.node or nil) end
 
         for index = #entries + 1, #self.listRows do
             self.listRows[index]:Hide()
@@ -4781,55 +4835,58 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         UpdateHBar()
     end
 
-    function tree:SetViewMode(mode)
+    function tree:SetViewMode(mode, skipLayout)
         if self.compact then mode = "flow" end
-        if mode ~= "list" and mode ~= "chains" and mode ~= "flow" and (mode ~= "widget" or widgetPane == nil) then mode = "tree" end
+        local hasWidget = not self.compact and AzerothCompendium.QuestWidget ~= nil and AzerothCompendium.QuestWidget.CreateEmbeddedView ~= nil
+        if mode ~= "list" and mode ~= "chains" and mode ~= "flow" and (mode ~= "widget" or not hasWidget) then mode = "tree" end
         if not self.compact then AzerothCompendium:SetConfig("QUESTVIEW", mode) end
         self.viewMode = mode
         local list = mode == "list" or mode == "chains" or mode == "flow"
         local widget = mode == "widget"
         local isTree = mode == "tree"
+        if list and not self.compact then EnsureDetail() end
+        if widget then EnsureWidgetPane() end
+        if isTree then EnsureTreeControls() end
         scroll:SetShown(not widget)
         if self.vbar then self.vbar:SetShown(not widget and GetScrollRange(scroll, false) > 0) end
         if widgetPane then widgetPane:SetShown(widget) end
         holder:SetShown(isTree)
         listHolder:SetShown(list)
-        detail:SetShown(list)
+        if detail then detail:SetShown(list and not self.compact) end
         self.listNarrow = nil
         if not widget then
             scroll:ClearAllPoints()
-            scroll:SetPoint("TOPLEFT", tree, "TOPLEFT", 6, -6)
-            if list then
+            if self.compact then
+                scroll:SetPoint("TOPLEFT", tree, "TOPLEFT", 0, 0)
+                scroll:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", -SCROLLBAR_W - 2, 0)
+            elseif list then
+                scroll:SetPoint("TOPLEFT", tree, "TOPLEFT", 6, -6)
                 scroll:SetPoint("BOTTOMRIGHT", detail, "BOTTOMLEFT", -SCROLLBAR_W - 6, 0)
             else
+                scroll:SetPoint("TOPLEFT", tree, "TOPLEFT", 6, -6)
                 scroll:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", -SCROLLBAR_W - 2, BOTTOM_H + 2)
             end
 
             scroll:SetScrollChild(list and listHolder or holder)
         else
-            hbar:Hide()
+            if hbar then hbar:Hide() end
             self.hint:Hide()
         end
 
-        zoomSlider:SetShown(isTree)
-        zoomIcon:SetShown(isTree)
-        legendButton:ClearAllPoints()
-        if not isTree then
-            legendButton:SetPoint("RIGHT", tree, "BOTTOMRIGHT", -8, BOTTOM_H / 2)
-        else
-            legendButton:SetPoint("RIGHT", zoomIcon, "LEFT", -8, 0)
+        if zoomSlider then zoomSlider:SetShown(isTree) end
+        if zoomIcon then zoomIcon:SetShown(isTree) end
+        if hbar and not isTree then hbar:Hide() end
+        if legendButton then
+            legendButton:ClearAllPoints()
+            if not isTree then
+                legendButton:SetPoint("RIGHT", tree, "BOTTOMRIGHT", -8, BOTTOM_H / 2)
+            elseif zoomIcon then
+                legendButton:SetPoint("RIGHT", zoomIcon, "LEFT", -8, 0)
+            end
         end
-        viewSwitch:SetMode(mode)
-        if self.compact then
-            detail:Hide()
-            viewSwitch:Hide()
-            legendButton:Hide()
-            scroll:ClearAllPoints()
-            scroll:SetPoint("TOPLEFT", tree, "TOPLEFT", 0, 0)
-            scroll:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", -SCROLLBAR_W - 2, 0)
-        end
+        if viewSwitch then viewSwitch:SetMode(mode) end
 
-        self:Layout()
+        if not skipLayout then self:Layout() end
         if not widget then
             SetHScroll(0)
             scroll:SetVerticalScroll(0)
@@ -4840,12 +4897,13 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
 
     function tree:Layout()
         if self.viewMode == "widget" then
-            if widgetPane then widgetPane:Refresh() end
+            if EnsureWidgetPane() then widgetPane:Refresh() end
 
             return
         end
 
         if self.viewMode == "list" or self.viewMode == "chains" or self.viewMode == "flow" then return self:LayoutList() end
+        EnsureTreeControls()
         local graph = self.graph
         lineCount = 0
         local baseLevel = canvas:GetFrameLevel() or 0
@@ -5147,10 +5205,13 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             if sel:IsShown() then sel:Layout() end
         end)
     end)
-    tree:SetViewMode(AzerothCompendium:GetConfig("QUESTVIEW", "list"))
-    AzerothCompendium.ProfileTable("QuestTree.Spoiler", Spoiler)
-    AzerothCompendium.ProfileTable("QuestTree.ModernStyle", ModernStyle)
-    AzerothCompendium.ProfileTable("QuestTree.ListBox", ListBox)
+    tree:SetViewMode(AzerothCompendium:GetConfig("QUESTVIEW", "list"), true)
+    if not ModernStyle.profiled then
+        ModernStyle.profiled = true
+        AzerothCompendium.ProfileTable("QuestTree.Spoiler", Spoiler)
+        AzerothCompendium.ProfileTable("QuestTree.ModernStyle", ModernStyle)
+        AzerothCompendium.ProfileTable("QuestTree.ListBox", ListBox)
+    end
     AzerothCompendium.ProfileTable("QuestTree", tree)
 
     return tree
