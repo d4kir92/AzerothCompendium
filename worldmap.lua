@@ -110,7 +110,14 @@ function AzerothCompendium:OnSharedOptionChanged(key, value)
     end
 
     if WorldMap.checkboxes[key] ~= nil then WorldMap.checkboxes[key]:SetChecked(value) end
-    if key == "RAREALERT_DUNGEON" or key == "RAREALERT_WORLD" then return end
+    if key == "RAREALERT_DUNGEON" or key == "RAREALERT_WORLD" then
+        if AzerothCompendium.RareAlert ~= nil then
+            if AzerothCompendium.RareAlert.SyncEvents ~= nil then AzerothCompendium.RareAlert:SyncEvents() end
+            if not AzerothCompendium.RareAlert:IsEnabledHere() and AzerothCompendium.RareAlert.frame ~= nil and AzerothCompendium.RareAlert.frame:IsShown() then AzerothCompendium.RareAlert:Hide() end
+        end
+
+        return
+    end
     if key == "INSTANCEGROUPPOS" and AzerothCompendium.SetInstanceGroupPosEnabled ~= nil then
         AzerothCompendium:SetInstanceGroupPosEnabled(value ~= false)
     end

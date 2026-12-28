@@ -67,8 +67,16 @@ function RareAlert:RebuildWatch()
     self.watch = watch
 end
 
+RareAlert.baseEvents = {"PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED"}
+RareAlert.scanEvents = {"NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED"}
+RareAlert.shownEvents = {"UNIT_HEALTH", "UNIT_PORTRAIT_UPDATE", "PORTRAITS_UPDATED", "UNIT_NAME_UPDATE"}
+RareAlert.scanEventsActive = false
+RareAlert.shownEventsActive = false
+
 function RareAlert:IsEnabledHere()
-    if IsInInstance() then return AzerothCompendium:GetConfig("RAREALERT_DUNGEON", true) == true end
+    local inInstance = self.inInstance
+    if inInstance == nil then inInstance = IsInInstance ~= nil and IsInInstance() == true end
+    if inInstance then return AzerothCompendium:GetConfig("RAREALERT_DUNGEON", true) == true end
 
     return AzerothCompendium:GetConfig("RAREALERT_WORLD", false) == true
 end
@@ -183,6 +191,7 @@ function RareAlert:Announce(name)
 end
 
 function RareAlert:Rescan()
+    if self.shownKey == nil and not self:IsEnabledHere() and next(self.pending) == nil then return end
     for _, unit in ipairs(self.scanUnits) do
         if not self:RefreshShown(unit) then self:CheckUnit(unit) end
     end
@@ -521,11 +530,11 @@ function RareAlert:Show(unit, name, boss, candidates, key)
     frame.target:SetShown(targetable)
     frame.mark:SetShown(targetable)
     frame:Show()
+    self:SyncEvents()
     if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING, "Master") end
 end
 
 function RareAlert:Hide()
-    if self.frame == nil then return end
     self.shownKey = nil
     self.shownBoss = nil
     self.shownCandidates = nil
@@ -534,6 +543,8 @@ function RareAlert:Hide()
     self.shownPortraitFixed = false
     self.shownPortraitApplied = false
     self.shownPortraitPriority = 0
+    self:SyncEvents()
+    if self.frame == nil then return end
     if self:InCombat() then
         self.hideAfterCombat = true
 
@@ -554,8 +565,35 @@ function RareAlert:HandleUnit(unit)
     if not self:RefreshShown(unit) then self:CheckUnit(unit) end
 end
 
+function RareAlert:SyncEvents()
+    local frame = self.eventFrame
+    if frame == nil then return end
+    local wantShown = self.shownKey ~= nil
+    local wantScan = wantShown or self:IsEnabledHere()
+    if wantScan ~= self.scanEventsActive then
+        self.scanEventsActive = wantScan
+        local fn = wantScan and frame.RegisterEvent or frame.UnregisterEvent
+        for _, event in ipairs(self.scanEvents) do
+            pcall(fn, frame, event)
+        end
+    end
+
+    if wantShown ~= self.shownEventsActive then
+        self.shownEventsActive = wantShown
+        local fn = wantShown and frame.RegisterEvent or frame.UnregisterEvent
+        for _, event in ipairs(self.shownEvents) do
+            pcall(fn, frame, event)
+        end
+    end
+end
+
 function RareAlert:OnEvent(event, ...)
-    if event == "UNIT_HEALTH" then
+    if event == "PLAYER_LOGIN" then
+        self.inInstance = IsInInstance ~= nil and IsInInstance() == true
+        self:SyncEvents()
+
+        return
+    elseif event == "UNIT_HEALTH" then
         self:CheckDeath(...)
     elseif event == "NAME_PLATE_UNIT_ADDED" then
         self:HandleUnit(...)
@@ -570,9 +608,11 @@ function RareAlert:OnEvent(event, ...)
     elseif event == "PORTRAITS_UPDATED" then
         if self.shownKey ~= nil and not self.shownPortraitFixed then self:RefreshShownFromScan() end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+        self.inInstance = IsInInstance ~= nil and IsInInstance() == true
         self.watch = nil
         wipe(self.seen)
         wipe(self.pending)
+        self:SyncEvents()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if self.stopMovingAfterCombat then self:StopDrag(self.frame) end
         if self.hideAfterCombat then
@@ -585,8 +625,9 @@ function RareAlert:OnEvent(event, ...)
 end
 
 RareAlert.eventFrame = CreateFrame("Frame")
-for _, event in ipairs({"UNIT_HEALTH", "NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "UNIT_PORTRAIT_UPDATE", "PORTRAITS_UPDATED", "UNIT_NAME_UPDATE", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED"}) do
+for _, event in ipairs(RareAlert.baseEvents) do
     pcall(RareAlert.eventFrame.RegisterEvent, RareAlert.eventFrame, event)
 end
 
 RareAlert.eventFrame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("rarealert OnEvent", function(_, event, ...) RareAlert:OnEvent(event, ...) end))
+if AzerothCompendium.ProfileTable ~= nil then AzerothCompendium.ProfileTable("RareAlert", RareAlert) end
