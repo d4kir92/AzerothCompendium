@@ -85,6 +85,7 @@ data\pvp_sides.lua
 data\classic_era\sets.lua
 data\set_quests.lua
 data\forever_sets.lua
+data\forever_pvp.lua
 data\classic_era\costs.lua
 data\currencies.lua
 

@@ -679,6 +679,7 @@ AzerothCompendium.RAIDSIZES = {
 }
 
 AzerothCompendium.FOREVER_HIDDEN_INSTANCES = {
+    [1] = true,
     [309] = true,
     [409] = true,
     [469] = true,
@@ -1416,6 +1417,10 @@ function AzerothCompendium:GetBossName(boss, lang)
         local variant = boss.variantKey and AzerothCompendium:Trans(boss.variantKey, targetLang) or boss.variant
         if variant ~= nil and variant ~= "" then return name .. " (" .. variant .. ")" end
         return name
+    end
+    if boss.skillLine ~= nil then
+        local name = AzerothCompendium:GetProfessionName(boss.skillLine)
+        if type(name) == "string" and name ~= "" then return name end
     end
     if boss.labelKey or boss.labelInstance then return AzerothCompendium:GetLabelText(boss) end
     if boss.npcs and boss.npcs[1] then
