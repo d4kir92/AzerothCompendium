@@ -95,9 +95,11 @@ function AzerothCompendium:SetDesign(value, fromShared)
     self:SetConfig("DESIGN", value)
     Theme.rawDesign = value
     Theme.design = value
+    if self.SetUIDesign ~= nil then self:SetUIDesign(value) end
     Theme:Refresh()
     Theme.PageText:RefreshAll()
     if AzerothCompendium.Abilities and AzerothCompendium.Abilities.RefreshAll then AzerothCompendium.Abilities:RefreshAll() end
+    if AzerothCompendium.SyncSettingsAppearance then AzerothCompendium:SyncSettingsAppearance() end
     if not fromShared and self.SetSharedSetting ~= nil then self:SetSharedSetting("DESIGN", value) end
 end
 

@@ -2,6 +2,7 @@ local _, AzerothCompendium = ...
 local _, _, CreateFrame = AzerothCompendium.TraceEnv("settings")
 local ICON = AzerothCompendium:GetAddonIcon()
 local acoset = nil
+local whatsNewChecked = false
 if AzerothCompendium.RegisterInstancePinScale ~= nil then AzerothCompendium:RegisterInstancePinScale(function() return ACOTAB end) end
 function AzerothCompendium:ToggleSettings()
     AzerothCompendium:OpenCompendiumSettings()
@@ -27,16 +28,19 @@ end
 
 local labels = {}
 local minimapTooltip = {}
-local function AddCategory(key, level, added)
+local function AddCategory(key, level, added, navIcon, navSection)
     local header = acoset:AddCategory({
         ["label"] = "LID_" .. key,
         ["key"] = key,
         ["search"] = key,
-        ["level"] = level,
-        ["added"] = added
+        ["level"] = level or 1,
+        ["added"] = added,
+        ["navIcon"] = navIcon,
+        ["navSection"] = navSection
     })
 
     tinsert(labels, {header.Label, header.element, "LID_" .. key})
+    return header
 end
 
 local function GetIconLabel(key, icon)
@@ -175,6 +179,7 @@ function AzerothCompendium:RefreshSettingsLanguage()
     minimapTooltip[2] = {AzerothCompendium:Trans("LID_LEFTCLICK"), AzerothCompendium:Trans("LID_OPENCOMPENDIUM")}
     minimapTooltip[3] = {AzerothCompendium:Trans("LID_RIGHTCLICK"), AzerothCompendium:Trans("LID_OPENSETTINGS")}
     minimapTooltip[4] = {AzerothCompendium:Trans("LID_SHIFTRIGHTCLICK"), AzerothCompendium:Trans("LID_HIDEMINIMAPBUTTON")}
+    if acoset and acoset.RefreshLanguage then acoset:RefreshLanguage() end
     for _, info in ipairs(labels) do
         local text = AzerothCompendium:Trans(info[3])
         info[1]:SetText(GetIconLabel(info[3], info[4]))
@@ -197,8 +202,11 @@ end
 
 function AzerothCompendium:SyncSettingsAppearance()
     if acoset == nil then return end
+    local design = AzerothCompendium:GetDesign()
+    if acoset.SetDesign then acoset:SetDesign(design) end
+    if acoset.SyncDesignControl then acoset:SyncDesignControl(design) end
     if acoset.language then acoset.language:SetValue(AzerothCompendium:GetLanguage()) end
-    if acoset.design then acoset.design:SetValue(AzerothCompendium:GetDesign()) end
+    if acoset.design then acoset.design:SetValue(design) end
 end
 
 function AzerothCompendium:SyncSettingsQuestWidget()
@@ -255,8 +263,17 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
     acoset.categoryStack = {}
     acoset.searching = false
     acoset.layoutSuspended = false
+    acoset.pages = true
+    acoset.navWidth = 192
+    acoset.design = AzerothCompendium:GetDesign()
     acoset.getCollapsed = GetCollapsed
     acoset.setCollapsed = SetCollapsed
+    function acoset:SetDesign(design)
+        if type(design) ~= "string" or AzerothCompendium.UI.PALETTES[design] == nil then design = "forever" end
+        self.design = design
+        self:ApplyThemeToElements()
+    end
+
     function acoset:UpdateBodyLayout()
         if self.header ~= nil then
             self.header:ClearAllPoints()
@@ -273,16 +290,31 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
             self.footer:SetHeight(self.footerHeight)
         end
 
+        local navWidth = self.GetNavWidth and self:GetNavWidth() or 0
+        local topY = -(12 + self.headerHeight)
+        local bottomY = (self.scrollInset and self.scrollInset.bottom or 7) + bottomExtra
+        if self.nav ~= nil then
+            self.nav:SetShown(navWidth > 0)
+            self.nav:ClearAllPoints()
+            self.nav:SetPoint("TOPLEFT", self, "TOPLEFT", self.leftInset, topY)
+            self.nav:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", self.leftInset, bottomY)
+            self.nav:SetWidth(max(1, navWidth - 8))
+        end
+
         if self.scrollFrame ~= nil and self.scrollInset ~= nil then
             self.scrollFrame:ClearAllPoints()
-            self.scrollFrame:SetPoint("TOPLEFT", self, "TOPLEFT", self.scrollInset.left, -(12 + self.headerHeight))
-            self.scrollFrame:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", self.scrollInset.right, self.scrollInset.bottom + bottomExtra)
+            self.scrollFrame:SetPoint("TOPLEFT", self, "TOPLEFT", self.scrollInset.left + navWidth, topY)
+            self.scrollFrame:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", self.scrollInset.right, bottomY)
         end
+
+        self.contentWidth = max(1, self:GetWidth() - self.contentTrim - navWidth)
     end
 
     acoset.content = AzerothCompendium:CreateUIWindowScroll(acoset, "AzerothCompendiumSettings")
+    acoset:EnableNavigation()
     acoset:HookScript("OnSizeChanged", function(sel)
-        sel.contentWidth = max(1, sel:GetWidth() - sel.contentTrim)
+        local navWidth = sel.GetNavWidth and sel:GetNavWidth() or 0
+        sel.contentWidth = max(1, sel:GetWidth() - sel.contentTrim - navWidth)
         sel:Layout()
     end)
 
@@ -320,94 +352,12 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
         acoset:UpdateBodyLayout()
     end)
 
-    AddCategory("GENERAL")
     local languageChoices = {}
     for _, info in ipairs(AzerothCompendium.LANGUAGES) do
         tinsert(languageChoices, {label = info[1], value = info[2]})
     end
 
-    acoset.language = acoset:AddDropdown({
-        ["label"] = "LID_LANGUAGE",
-        ["search"] = "LANGUAGE",
-        ["choices"] = languageChoices,
-        ["value"] = AzerothCompendium:GetLanguage(),
-        ["func"] = function(value) AzerothCompendium:SetLanguage(value) end,
-    })
-    tinsert(labels, {acoset.language.Label, acoset.language.uiElement, "LID_LANGUAGE"})
-    acoset.design = acoset:AddDropdown({
-        ["label"] = "LID_DESIGN",
-        ["search"] = "DESIGN",
-        ["choices"] = {
-            {
-                label = "LID_DESIGNMODERN",
-                value = "modern"
-            },
-            {
-                label = "LID_DESIGNMATERIALDARK",
-                value = "materialdark"
-            },
-            {
-                label = "LID_DESIGNMATERIALLIGHT",
-                value = "materiallight"
-            },
-            {
-                label = "LID_DESIGNFOREVER",
-                value = "forever"
-            }
-        },
-        ["value"] = AzerothCompendium:GetDesign(),
-        ["added"] = "2026-10-09",
-        ["func"] = function(value) AzerothCompendium:SetDesign(value) end,
-    })
-    tinsert(labels, {acoset.design.Label, acoset.design.uiElement, "LID_DESIGN"})
-    acoset.flavor = acoset:AddDropdown({
-        ["label"] = "LID_FLAVOR",
-        ["search"] = "FLAVOR",
-        ["choices"] = AzerothCompendium:GetFlavorChoices(),
-        ["value"] = AzerothCompendium:GetFlavor(),
-        ["func"] = function(value) AzerothCompendium:SetFlavor(value) end,
-    })
-    acoset.flavor:SetEnabled(not AzerothCompendium:IsFlavorLocked())
-    tinsert(labels, {acoset.flavor.Label, acoset.flavor.uiElement, "LID_FLAVOR"})
-    acoset.scale = acoset:AddSlider({
-        ["label"] = AzerothCompendium:Trans("LID_SCALE") .. ": %d%%",
-        ["search"] = "SCALE",
-        ["commitOnRelease"] = true,
-        ["min"] = 50,
-        ["max"] = 150,
-        ["step"] = 1,
-        ["value"] = min(150, max(50, floor((tonumber(AzerothCompendium:GetConfig("COMPENDIUMSCALE", 1)) or 1) * 100 + 0.5))),
-        ["func"] = function(value)
-            local scale = AzerothCompendium:ApplyCompendiumScale(target, value / 100)
-            local actual = floor(scale * 100 + 0.5)
-            if actual < 50 then acoset.scale.slider:SetMinMaxValues(actual, 150) end
-            if actual ~= value then acoset.scale.slider:SetValue(actual) end
-            acoset.scale.Label:SetText(format("%s: %d%%", AzerothCompendium:Trans("LID_SCALE"), actual))
-        end,
-    })
-    AddCheckbox("MMBTN", true, function()
-        if ACOTAB["MMBTN"] then
-            AzerothCompendium:ShowMMBtn("AzerothCompendium")
-        else
-            AzerothCompendium:HideMMBtn("AzerothCompendium")
-        end
-    end)
-
-    AddCheckbox("REMEMBERNAVIGATION", true, nil, nil, "2026-10-20")
-    local spoilerSetting = acoset:AddCheckbox({
-        ["label"] = "LID_SPOILERFREE",
-        ["search"] = "SPOILERFREE",
-        ["value"] = type(ACOTABPC) == "table" and ACOTABPC.SPOILERFREE == true,
-        ["added"] = "2026-11-26",
-        ["func"] = function(value)
-            ACOTABPC = ACOTABPC or {}
-            ACOTABPC.SPOILERFREE = value == true
-            AzerothCompendium:RefreshCompendium()
-        end
-    })
-    tinsert(labels, {spoilerSetting.Label, spoilerSetting.uiElement, "LID_SPOILERFREE"})
-
-    AddCategory("SIDETABS", nil, "2026-10-27")
+    AddCategory("SIDETABS", 1, "2026-10-27", "Interface\\Icons\\INV_Misc_Book_09", "LID_NAV_INTERFACE")
     for _, info in ipairs({{"dashboard", "LID_OVERVIEW"}, {"dungeon", "LID_DUNGEONS"}, {"raid", "LID_RAIDS"}, {"pvp", "LID_PVP"}, {"faction", "LID_REPUTATION"}, {"currencies", "LID_CURRENCIES", "2026-12-02"}, {"sets", "LID_SETS"}, {"worldquestitems", "LID_WORLDQUESTITEMS"}, {"allitems", "LID_ALLITEMS"}, {"wishlist", "LID_WISHLIST"}}) do
         if info[1] == "allitems" and AzerothCompendium.Library then TabRows.Add("LibraryBooks", AddCheckbox("LIBRARYBOOKS_TAB", true, function() if AzerothCompendium.Library then AzerothCompendium.Library:SyncTab() end end, nil, "2026-11-04", AzerothCompendium.Library.icon)) end
         if info[1] == "allitems" then
@@ -436,16 +386,21 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
 
     TabRows.Sort()
 
-    AddCategory("LOOTSETTINGS", nil, "2026-10-07")
+    AddCategory("LOOTSETTINGS", 1, "2026-10-07", "Interface\\Icons\\INV_Box_01", "LID_NAV_DISPLAY")
     AddCheckbox("SHOWCHANCE", true, function() AzerothCompendium:RefreshCompendium() end)
-    AddCategory("DUNGEONTRACKER", nil, "2026-11-14")
-    AddCheckbox("DUNGEONTRACKER", true, function()
+
+    AddCategory("DUNGEONTRACKER", 1, "2026-11-14", "Interface\\Icons\\INV_Misc_PocketWatch_01", "LID_NAV_TRACKING")
+    local trackerEnabled = AddCheckbox("DUNGEONTRACKER", true, function()
         if AzerothCompendium.DungeonTracker then
             AzerothCompendium.DungeonTracker:UpdateVisibility()
             AzerothCompendium.DungeonTracker:NotifyMapChange()
         end
+        acoset:UpdateDependencies()
     end, "LID_DUNGEONTRACKER_ENABLED", "2026-11-14")
-    AddTooltip(AddCheckbox("DUNGEONTRACKER_AUTOPOST", false, nil, "LID_DUNGEONTRACKER_AUTOPOST", "2026-12-10"), "LID_DUNGEONTRACKER_AUTOPOST", "LID_DUNGEONTRACKER_AUTOPOSTDESC")
+    local trackerAutoPost = AddTooltip(AddCheckbox("DUNGEONTRACKER_AUTOPOST", false, nil, "LID_DUNGEONTRACKER_AUTOPOST", "2026-12-10"), "LID_DUNGEONTRACKER_AUTOPOST", "LID_DUNGEONTRACKER_AUTOPOSTDESC")
+    acoset:AddDependency(trackerAutoPost, function() return AzerothCompendium:GetConfig("DUNGEONTRACKER", true) end)
+    acoset:AddRequirement(trackerAutoPost, trackerEnabled)
+
     acoset.trackerChatLang = acoset:AddDropdown({
         ["label"] = "LID_DUNGEONTRACKER_CHATLANG",
         ["search"] = "DUNGEONTRACKER_CHATLANG",
@@ -460,14 +415,20 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
     AddTooltip(acoset.trackerChatLang, "LID_DUNGEONTRACKER_CHATLANG", "LID_DUNGEONTRACKER_CHATLANGDESC")
     if acoset.trackerChatLang.control then AddTooltip(acoset.trackerChatLang.control, "LID_DUNGEONTRACKER_CHATLANG", "LID_DUNGEONTRACKER_CHATLANGDESC") end
     tinsert(labels, {acoset.trackerChatLang.Label, acoset.trackerChatLang.uiElement, "LID_DUNGEONTRACKER_CHATLANG"})
-    AddCategory("DUNGEONMAPWIDGET", nil, "2026-11-24")
+    acoset:AddDependency(acoset.trackerChatLang, function() return AzerothCompendium:GetConfig("DUNGEONTRACKER", true) end)
+    acoset:AddRequirement(acoset.trackerChatLang, trackerEnabled)
+
+    AddCategory("DUNGEONMAPWIDGET", 1, "2026-11-24", "Interface\\Icons\\INV_Misc_Map_01", "LID_NAV_FRAMES")
     AddCheckbox("DUNGEONMAPWIDGET", true, function() if AzerothCompendium.DungeonMapWidget then AzerothCompendium.DungeonMapWidget:UpdateVisibility() end end, "LID_DUNGEONMAPWIDGET_ENABLED", "2026-11-24")
-    AddCategory("QUESTWIDGET", nil, "2026-11-23")
+
+    AddCategory("QUESTWIDGET", 1, "2026-11-23", "Interface\\Icons\\INV_Misc_Note_02", "LID_NAV_FRAMES")
     acoset.questWidget = AddCheckbox("QUESTWIDGET", false, function() if AzerothCompendium.QuestWidget then AzerothCompendium.QuestWidget:UpdateVisibility() end end, "LID_QUESTWIDGET_ENABLED", "2026-11-23")
-    AddCategory("RAREALERTS", nil, "2026-12-02")
+
+    AddCategory("RAREALERTS", 1, "2026-12-02", "Interface\\Icons\\INV_Misc_Bell_01", "LID_NAV_ALERTS")
     AddSharedCheckbox("RAREALERT_DUNGEON", "LID_RAREALERT_DUNGEON", "2026-12-02")
     AddSharedCheckbox("RAREALERT_WORLD", "LID_RAREALERT_WORLD", "2026-12-02")
-    AddCategory("MAPICONS", nil, "2026-10-04")
+
+    AddCategory("MAPICONS", 1, "2026-10-04", "Interface\\Icons\\INV_Misc_Map02", "LID_NAV_WORLD")
     AddCategory("INSTANCEENTRANCES", 2, "2026-10-04")
     AddSharedCheckbox("DUNGEONWORLDMAPPINS", "LID_WORLDMAPPINS", "2026-10-04")
     AddSharedCheckbox("DUNGEONMINIMAPPINS", "LID_MINIMAPPINS", "2026-10-04")
@@ -508,8 +469,84 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
     AddSharedCheckbox("INSTANCEPINS_ENTRANCE", "LID_SHOWENTRANCEPINS", "2026-10-04")
     AddSharedCheckbox("INSTANCEPINS_LEVEL", "LID_SHOWLEVELPINS", "2026-10-04")
 
+    AddCategory("GENERAL", 1, nil, "Interface\\Icons\\Trade_Engineering", "LID_NAV_ADDON")
+    acoset:AddAddonGeneralSettings({
+        ["getDB"] = function() return ACOTAB end,
+        ["getDesign"] = function() return AzerothCompendium:GetDesign() end,
+        ["setDesign"] = function(value) AzerothCompendium:SetDesign(value) end,
+        ["designAdded"] = "2026-10-09",
+        ["mmBtnName"] = "AzerothCompendium",
+        ["mmBtnKey"] = "MMBTN",
+        ["mmBtnDefault"] = true,
+        ["compKey"] = "ADDONCOMPARTMENT",
+        ["compAdded"] = "2026-12-28",
+        ["whatsNew"] = AzerothCompendium.WhatsNew,
+        ["whatsNewAdded"] = "2026-12-28"
+    })
+    acoset.design = acoset.designDropdown
+    if acoset.design then tinsert(labels, {acoset.design.Label, acoset.design.uiElement, "LID_DESIGN"}) end
+
+    acoset.language = acoset:AddDropdown({
+        ["label"] = "LID_LANGUAGE",
+        ["search"] = "LANGUAGE",
+        ["choices"] = languageChoices,
+        ["value"] = AzerothCompendium:GetLanguage(),
+        ["func"] = function(value) AzerothCompendium:SetLanguage(value) end,
+    })
+    tinsert(labels, {acoset.language.Label, acoset.language.uiElement, "LID_LANGUAGE"})
+
+    acoset.flavor = acoset:AddDropdown({
+        ["label"] = "LID_FLAVOR",
+        ["search"] = "FLAVOR",
+        ["choices"] = AzerothCompendium:GetFlavorChoices(),
+        ["value"] = AzerothCompendium:GetFlavor(),
+        ["func"] = function(value) AzerothCompendium:SetFlavor(value) end,
+    })
+    acoset.flavor:SetEnabled(not AzerothCompendium:IsFlavorLocked())
+    tinsert(labels, {acoset.flavor.Label, acoset.flavor.uiElement, "LID_FLAVOR"})
+    acoset.scale = acoset:AddSlider({
+        ["label"] = AzerothCompendium:Trans("LID_SCALE") .. ": %d%%",
+        ["search"] = "SCALE",
+        ["commitOnRelease"] = true,
+        ["min"] = 50,
+        ["max"] = 150,
+        ["step"] = 1,
+        ["value"] = min(150, max(50, floor((tonumber(AzerothCompendium:GetConfig("COMPENDIUMSCALE", 1)) or 1) * 100 + 0.5))),
+        ["func"] = function(value)
+            local scale = AzerothCompendium:ApplyCompendiumScale(target, value / 100)
+            local actual = floor(scale * 100 + 0.5)
+            if actual < 50 then acoset.scale.slider:SetMinMaxValues(actual, 150) end
+            if actual ~= value then acoset.scale.slider:SetValue(actual) end
+            acoset.scale.Label:SetText(format("%s: %d%%", AzerothCompendium:Trans("LID_SCALE"), actual))
+        end,
+    })
+    AddCheckbox("REMEMBERNAVIGATION", true, nil, nil, "2026-10-20")
+    local spoilerSetting = acoset:AddCheckbox({
+        ["label"] = "LID_SPOILERFREE",
+        ["search"] = "SPOILERFREE",
+        ["value"] = type(ACOTABPC) == "table" and ACOTABPC.SPOILERFREE == true,
+        ["added"] = "2026-11-26",
+        ["func"] = function(value)
+            ACOTABPC = ACOTABPC or {}
+            ACOTABPC.SPOILERFREE = value == true
+            AzerothCompendium:RefreshCompendium()
+        end
+    })
+    tinsert(labels, {spoilerSetting.Label, spoilerSetting.uiElement, "LID_SPOILERFREE"})
+
+    acoset:UpdateDependencies()
     acoset:ResumeLayout()
     AzerothCompendium:RefreshSettingsLanguage()
+    if not whatsNewChecked then
+        whatsNewChecked = true
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.5, function()
+                if not InCombatLockdown() and AzerothCompendium.WhatsNew then AzerothCompendium.WhatsNew:ShowIfNew() end
+            end)
+        elseif not InCombatLockdown() and AzerothCompendium.WhatsNew then
+            AzerothCompendium.WhatsNew:ShowIfNew()
+        end
+    end
     return acoset
 end
 
@@ -519,6 +556,15 @@ function AzerothCompendium:InitSetting()
     ACOTAB = ACOTAB or {}
     AzerothCompendium:SetVersion()
     AzerothCompendium:SetAppendTab(ACOTAB)
+    if AzerothCompendium.SetUIDesign ~= nil then AzerothCompendium:SetUIDesign(AzerothCompendium:GetDesign()) end
+    ACOTAB["WHATSNEW"] = ACOTAB["WHATSNEW"] or {}
+    AzerothCompendium.WhatsNew = AzerothCompendium:CreateUIWhatsNew({
+        ["name"] = "AzerothCompendiumWhatsNew",
+        ["title"] = format("|T%s:16:16:0:0|t AzerothCompendium v%s", ICON, AzerothCompendium:GetAddonVersion()),
+        ["db"] = ACOTAB["WHATSNEW"],
+        ["since"] = "2026-12-28",
+        ["getSettings"] = function() return acoset end
+    })
     if AzerothCompendium.SetInstanceGroupPosEnabled ~= nil then
         AzerothCompendium:SetInstanceGroupPosEnabled(AzerothCompendium:GetSharedOption("INSTANCEGROUPPOS"))
     end
@@ -529,12 +575,14 @@ function AzerothCompendium:InitSetting()
         ["icon"] = ICON,
         ["noalpha"] = type(LeaPlusDB) ~= "table",
         ["dbtab"] = ACOTAB,
+        ["addoncompEnabled"] = AzerothCompendium:GetConfig("ADDONCOMPARTMENT", true),
         ["vTT"] = minimapTooltip,
         ["funcL"] = function() AzerothCompendium:ToggleCompendium() end,
         ["funcR"] = function() AzerothCompendium:ToggleSettings() end,
         ["funcSR"] = function()
             AzerothCompendium:SV(ACOTAB, "MMBTN", false)
             AzerothCompendium:HideMMBtn("AzerothCompendium")
+            if acoset then acoset:SyncMMBtn("AzerothCompendium", false) end
         end,
         ["dbkey"] = "MMBTN"
     })

@@ -376,6 +376,7 @@ function AzerothCompendium:SetLanguage(lang)
         callback()
     end
 
+    if AzerothCompendium.WhatsNew and AzerothCompendium.WhatsNew.RefreshLanguage then AzerothCompendium.WhatsNew:RefreshLanguage() end
     if AzerothCompendium.RefreshCompendium then AzerothCompendium:RefreshCompendium() end
 end
 
