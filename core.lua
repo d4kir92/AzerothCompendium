@@ -7235,14 +7235,38 @@ function AzerothCompendium:AddQuestNpcTooltip(tooltip, npcID, nameOverride, debu
     local info = AzerothCompendium:GetQuestNpcInfo(npcID)
     local npcName = nameOverride ~= nil and nameOverride ~= "" and nameOverride or (info and info.name) or format("NPC %s", tostring(npcID or "?"))
     tooltip:SetText(npcName, 1, 0.82, 0)
-    local _, _, _, entries = AzerothCompendium:EvaluateQuestNpcPin(npcID, debugMode, manualStarts, manualEnds, showAll)
+    local showDetails = debugMode == true or showAll == true
+    local _, _, _, entries = AzerothCompendium:EvaluateQuestNpcPin(npcID, debugMode, manualStarts, manualEnds, showDetails)
     local turnInLabel = AzerothCompendium:Trans("LID_QUESTENDER")
     local objectiveLabel = AzerothCompendium:Trans("LID_QUESTOBJECTIVE")
+    local isGerman = GetLocale ~= nil and GetLocale() == "deDE"
+    local function FormatDebugTags(qid)
+        if not showDetails then return "" end
+        local tags = {}
+        local side = AzerothCompendium.QUESTSIDES and AzerothCompendium.QUESTSIDES[qid]
+        if side == 1 then
+            tinsert(tags, "|cff4da6ff" .. (FACTION_ALLIANCE or "Alliance") .. "|r")
+        elseif side == 2 then
+            tinsert(tags, "|cffff4d4d" .. (FACTION_HORDE or "Horde") .. "|r")
+        end
+        local classText = AzerothCompendium:GetQuestClassText(qid)
+        if classText ~= nil and classText ~= "" then tinsert(tags, classText) end
+        local profText = AzerothCompendium:GetQuestProfessionText(qid)
+        if profText ~= nil and profText ~= "" then tinsert(tags, profText) end
+        local holidayKey = AzerothCompendium.EVENTQUESTS and AzerothCompendium.EVENTQUESTS[qid]
+        local holiday = holidayKey and AzerothCompendium.HOLIDAYS and AzerothCompendium.HOLIDAYS[holidayKey]
+        if holiday and holiday.titles then
+            local hName = isGerman and holiday.titles[2] or holiday.titles[1]
+            if hName ~= nil and hName ~= "" then tinsert(tags, "|cffffcc00" .. hName .. "|r") end
+        end
+        tinsert(tags, "#" .. tostring(qid))
+        return " |cffaaaaaa(" .. table.concat(tags, ", ") .. ")|r"
+    end
     local shown = 0
     for _, item in ipairs(entries or {}) do
         local name = item.name or tostring(item.id)
         local level = type(item.level) == "number" and item.level or 0
-        local titleText = level > 0 and format("[%d] %s", level, name) or name
+        local titleText = (level > 0 and format("[%d] %s", level, name) or name) .. FormatDebugTags(item.id)
         if item.hasEnd then
             if shown > 0 then tooltip:AddLine(" ") end
             tooltip:AddLine(format("  %s: %s", turnInLabel, titleText), 0.25, 1, 0.25, true)
