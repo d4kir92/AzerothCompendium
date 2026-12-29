@@ -218,16 +218,28 @@ function Widget:IsZoneOnly()
     return AzerothCompendium:GetConfig("QUESTWIDGETZONEONLY", true) == true
 end
 
+function Widget:IsRouteMode()
+    return AzerothCompendium:GetConfig("QUESTWIDGETROUTE", false) == true
+end
+
+function Widget:SetRouteMode(route)
+    AzerothCompendium:SetConfig("QUESTWIDGETROUTE", route == true)
+    if route == true then AzerothCompendium:SetConfig("QUESTWIDGETFLOW", false) end
+    self:Refresh()
+end
+
 function Widget:IsFlowMode()
-    return AzerothCompendium:GetConfig("QUESTWIDGETFLOW", true) == true
+    return not self:IsRouteMode() and AzerothCompendium:GetConfig("QUESTWIDGETFLOW", true) == true
 end
 
 function Widget:SetFlowMode(flow)
+    if flow == true then AzerothCompendium:SetConfig("QUESTWIDGETROUTE", false) end
     AzerothCompendium:SetConfig("QUESTWIDGETFLOW", flow == true)
     self:Refresh()
 end
 
 function Widget:SetZoneOnly(zoneOnly)
+    AzerothCompendium:SetConfig("QUESTWIDGETROUTE", false)
     AzerothCompendium:SetConfig("QUESTWIDGETFLOW", false)
     AzerothCompendium:SetConfig("QUESTWIDGETZONEONLY", zoneOnly == true)
     self:Refresh()
@@ -2417,20 +2429,31 @@ function Widget:CreateFrame()
     frame.modeGroup.acoSegmentGroup = true
     frame.modeGroup:SetPoint("TOPRIGHT", frame.bar, "TOPRIGHT", 0, 0)
     frame.modeGroup:SetPoint("BOTTOMRIGHT", frame.bar, "BOTTOMRIGHT", 0, 0)
+    frame.routeBtn = CreateFrame("Button", nil, frame.modeGroup, "UIPanelButtonTemplate")
+    frame.routeBtn:SetHeight(c.barH)
+    frame.routeBtn:SetPoint("LEFT", frame.modeGroup, "LEFT", 0, 0)
+    frame.routeBtn.acoSegment = function() return Widget:IsRouteMode() end
+    frame.routeBtn:SetScript("OnClick", function()
+        Widget:SetRouteMode(true)
+        if AzerothCompendium.QuestRoute ~= nil and AzerothCompendium.QuestRoute.active == nil and Widget.selectedInstance ~= nil then
+            AzerothCompendium.QuestRoute:Start(Widget.selectedInstance, "auto")
+        end
+    end)
+
     frame.flowBtn = CreateFrame("Button", nil, frame.modeGroup, "UIPanelButtonTemplate")
     frame.flowBtn:SetHeight(c.barH)
-    frame.flowBtn:SetPoint("LEFT", frame.modeGroup, "LEFT", 0, 0)
+    frame.flowBtn:SetPoint("LEFT", frame.routeBtn, "RIGHT", 2, 0)
     frame.flowBtn.acoSegment = function() return Widget:IsFlowMode() end
     frame.flowBtn:SetScript("OnClick", function() Widget:SetFlowMode(true) end)
     frame.zoneOnlyBtn = CreateFrame("Button", nil, frame.modeGroup, "UIPanelButtonTemplate")
     frame.zoneOnlyBtn:SetHeight(c.barH)
     frame.zoneOnlyBtn:SetPoint("LEFT", frame.flowBtn, "RIGHT", 2, 0)
-    frame.zoneOnlyBtn.acoSegment = function() return not Widget:IsFlowMode() and Widget:IsZoneOnly() end
+    frame.zoneOnlyBtn.acoSegment = function() return not Widget:IsRouteMode() and not Widget:IsFlowMode() and Widget:IsZoneOnly() end
     frame.zoneOnlyBtn:SetScript("OnClick", function() Widget:SetZoneOnly(true) end)
     frame.allZonesBtn = CreateFrame("Button", nil, frame.modeGroup, "UIPanelButtonTemplate")
     frame.allZonesBtn:SetHeight(c.barH)
     frame.allZonesBtn:SetPoint("LEFT", frame.zoneOnlyBtn, "RIGHT", 2, 0)
-    frame.allZonesBtn.acoSegment = function() return not Widget:IsFlowMode() and not Widget:IsZoneOnly() end
+    frame.allZonesBtn.acoSegment = function() return not Widget:IsRouteMode() and not Widget:IsFlowMode() and not Widget:IsZoneOnly() end
     frame.allZonesBtn:SetScript("OnClick", function() Widget:SetZoneOnly(false) end)
     frame.zoneFixedLabel = frame.bar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     frame.zoneFixedLabel:SetPoint("RIGHT", frame.bar, "RIGHT", -2, 0)
@@ -2460,6 +2483,11 @@ function Widget:CreateFrame()
     frame.flowTree:SetPoint("TOPLEFT", frame.bar, "BOTTOMLEFT", 0, -c.gap)
     frame.flowTree:SetPoint("BOTTOMRIGHT", frame.content, "BOTTOMRIGHT", 0, 0)
     frame.flowTree:Hide()
+    if AzerothCompendium.QuestRoute ~= nil then
+        frame.routePane = AzerothCompendium.QuestRoute:EnsurePane(frame.content)
+        frame.routePane:SetPoint("TOPLEFT", frame.bar, "BOTTOMLEFT", 0, -c.gap)
+        frame.routePane:SetPoint("BOTTOMRIGHT", frame.content, "BOTTOMRIGHT", 0, 0)
+    end
     frame.empty = frame.list:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     frame.empty:SetPoint("CENTER", frame.list, "CENTER", 0, 12)
     frame.empty:SetJustifyH("CENTER")
@@ -2502,14 +2530,15 @@ function Widget:UpdateSegmentButtons()
     frame.zoneLabel:SetPoint("LEFT", frame.bar, "LEFT", 2, 0)
     frame.zoneLabel:SetPoint("RIGHT", frame.modeGroup, "LEFT", -6, 0)
     local modern = AzerothCompendium.Theme:IsModern()
+    local route = self:IsRouteMode()
     local flow = self:IsFlowMode()
     local zoneOnly = self:IsZoneOnly()
     local total = 0
-    for _, def in ipairs({{frame.flowBtn, "LID_QUESTVIEWFLOW", flow}, {frame.zoneOnlyBtn, "LID_QW_ZONEONLY", not flow and zoneOnly}, {frame.allZonesBtn, "LID_QW_ALLZONES", not flow and not zoneOnly}}) do
+    for _, def in ipairs({{frame.routeBtn, "LID_QR_TAB", route}, {frame.flowBtn, "LID_QUESTVIEWFLOW", flow}, {frame.zoneOnlyBtn, "LID_QW_ZONEONLY", not route and not flow and zoneOnly}, {frame.allZonesBtn, "LID_QW_ALLZONES", not route and not flow and not zoneOnly}}) do
         local button, active = def[1], def[3]
         button:SetText(AzerothCompendium:Trans(def[2]))
         local text = button:GetFontString()
-        local width = max(40, (text and text:GetStringWidth() or 28) + 16)
+        local width = max(36, (text and text:GetStringWidth() or 26) + 14)
         button:SetWidth(width)
         total = total + width
         if active then
@@ -2523,7 +2552,7 @@ function Widget:UpdateSegmentButtons()
         AzerothCompendium.Theme:UpdateFrame(button)
     end
 
-    frame.modeGroup:SetWidth(total + 4)
+    frame.modeGroup:SetWidth(total + 6)
 end
 
 function Widget:Layout()
@@ -2606,10 +2635,24 @@ function Widget:Refresh()
     end
 
     frame.zoneLabel:SetText(location.zoneName ~= "" and location.zoneName or "-")
-    local flow = not self.allMode and inst ~= nil and self:IsFlowMode()
-    frame.list:SetShown(not flow)
+    local route = not self.allMode and inst ~= nil and self:IsRouteMode() and AzerothCompendium.QuestRoute ~= nil
+    local flow = not route and not self.allMode and inst ~= nil and self:IsFlowMode()
+    frame.list:SetShown(not flow and not route)
     frame.flowTree:SetShown(flow)
-    if flow then
+    if route and frame.routePane == nil then
+        frame.routePane = AzerothCompendium.QuestRoute:EnsurePane(frame.content)
+        frame.routePane:SetPoint("TOPLEFT", frame.bar, "BOTTOMLEFT", 0, -self.config.gap)
+        frame.routePane:SetPoint("BOTTOMRIGHT", frame.content, "BOTTOMRIGHT", 0, 0)
+    end
+
+    if frame.routePane ~= nil then frame.routePane:SetShown(route) end
+    if route then
+        frame.empty:Hide()
+        frame.showAllBtn:Hide()
+        AzerothCompendium.QuestRoute:RenderPane(frame.routePane, inst)
+        local act = AzerothCompendium.QuestRoute.active
+        frame.headerCount:SetText(act ~= nil and tostring(#(act.steps or {})) or "0")
+    elseif flow then
         frame.empty:Hide()
         frame.showAllBtn:Hide()
         AzerothCompendium.filterScopeOverride = inst.type == "raid" and "RAID_QUESTS" or "DUNGEON_QUESTS"

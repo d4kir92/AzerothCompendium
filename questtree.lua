@@ -4286,6 +4286,30 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
     local legendButton = not tree.compact and CreateLegend(tree, tree) or nil
     local viewSwitch = not tree.compact and CreateViewSwitch(tree, function(mode) tree:SetViewMode(mode) end) or nil
     tree.viewSwitch = viewSwitch
+    if viewSwitch ~= nil then
+        local routeBtn = AzerothCompendium:CreateMenuButton(nil, tree)
+        routeBtn:SetHeight(BOTTOM_H - 2)
+        routeBtn:SetPoint("LEFT", viewSwitch, "RIGHT", 8, 0)
+        routeBtn:SetNormalFontObject("GameFontNormalSmall")
+        routeBtn:SetHighlightFontObject("GameFontHighlightSmall")
+        routeBtn:SetText(AzerothCompendium:Trans("LID_QR_START"))
+        routeBtn:SetWidth(max(86, (routeBtn:GetFontString() and routeBtn:GetFontString():GetStringWidth() or 70) + 18))
+        routeBtn:SetScript("OnClick", function()
+            if AzerothCompendium.QuestRoute ~= nil and tree.instance ~= nil then
+                AzerothCompendium.QuestRoute:Start(tree.instance, "auto")
+            end
+        end)
+
+        routeBtn:SetScript("OnEnter", function(sel)
+            GameTooltip:SetOwner(sel, "ANCHOR_TOP")
+            GameTooltip:SetText(AzerothCompendium:Trans("LID_QR_START"), 1, 0.82, 0)
+            GameTooltip:AddLine(AzerothCompendium:Trans("LID_QR_STARTDESC"), 0.85, 0.85, 0.85, true)
+            GameTooltip:Show()
+        end)
+
+        routeBtn:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+        tree.routeButton = routeBtn
+    end
     local hbar = nil
     local function SetHScroll(value)
         scroll:SetHorizontalScroll(ClampScroll(scroll, true, value))

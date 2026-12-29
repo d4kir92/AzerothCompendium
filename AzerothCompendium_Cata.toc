@@ -119,4 +119,5 @@ dungeontracker.lua
 dungeonmapwidget.lua
 rarealert.lua
 questwidget.lua
+questroute.lua
 welcome.lua

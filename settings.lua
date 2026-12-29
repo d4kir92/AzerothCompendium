@@ -423,6 +423,18 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
 
     AddCategory("QUESTWIDGET", 1, "2026-11-23", "Interface\\Icons\\INV_Misc_Note_02", "LID_NAV_FRAMES")
     acoset.questWidget = AddCheckbox("QUESTWIDGET", false, function() if AzerothCompendium.QuestWidget then AzerothCompendium.QuestWidget:UpdateVisibility() end end, "LID_QUESTWIDGET_ENABLED", "2026-11-23")
+    AddCategory("QUESTROUTE", 2, "2026-12-29")
+    local syncRoute = function()
+        if AzerothCompendium.QuestRoute ~= nil then
+            AzerothCompendium.QuestRoute:SyncNavOptions()
+            if AzerothCompendium.QuestRoute.active ~= nil then AzerothCompendium.QuestRoute:RebuildActive() end
+        end
+    end
+    AddTooltip(AddCheckbox("QUESTROUTEENTRANCE", true, syncRoute, "LID_QUESTROUTEENTRANCE", "2026-12-29"), "LID_QUESTROUTEENTRANCE", "LID_QUESTROUTEENTRANCEDESC")
+    AddTooltip(AddCheckbox("QUESTROUTEHIGHLIGHTTAXI", true, syncRoute, "LID_QUESTROUTEHIGHLIGHTTAXI", "2026-12-29"), "LID_QUESTROUTEHIGHLIGHTTAXI", "LID_QUESTROUTEHIGHLIGHTTAXIDESC")
+    AddTooltip(AddCheckbox("QUESTROUTEAUTOFLY", false, syncRoute, "LID_QUESTROUTEAUTOFLY", "2026-12-29"), "LID_QUESTROUTEAUTOFLY", "LID_QUESTROUTEAUTOFLYDESC")
+    AddTooltip(AddCheckbox("QUESTROUTEAUTOACCEPT", false, syncRoute, "LID_QUESTROUTEAUTOACCEPT", "2026-12-29"), "LID_QUESTROUTEAUTOACCEPT", "LID_QUESTROUTEAUTOACCEPTDESC")
+    AddTooltip(AddCheckbox("QUESTROUTEAUTOTURNIN", false, syncRoute, "LID_QUESTROUTEAUTOTURNIN", "2026-12-29"), "LID_QUESTROUTEAUTOTURNIN", "LID_QUESTROUTEAUTOTURNINDESC")
 
     AddCategory("RAREALERTS", 1, "2026-12-02", "Interface\\Icons\\INV_Misc_Bell_01", "LID_NAV_ALERTS")
     AddSharedCheckbox("RAREALERT_DUNGEON", "LID_RAREALERT_DUNGEON", "2026-12-02")
