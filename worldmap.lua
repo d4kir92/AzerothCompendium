@@ -48,6 +48,8 @@ local WorldMap = {
         [429003] = 239,
         [329001] = 317,
         [329002] = 318,
+        [229001] = 253,
+        [229002] = 253,
     },
     dungeonIcon = {{"Dungeon", "DungeonSkull", "Dungeon-Normal"}, "Interface\\Icons\\INV_Misc_Bone_Skull_02"},
     raidIcon = {{"Raid", "Dungeon", "DungeonSkull", "Dungeon-Normal"}, "Interface\\Icons\\INV_Misc_Bone_Skull_02"},
@@ -333,6 +335,7 @@ WorldMap.map = AzerothCompendium:CreateInstanceMap({
         C_Timer.After(0, function() OpenMapAPI.ShowWorld(view[1], view[2], view[3]) end)
     end,
     ["getLevels"] = WorldMap.GetLevels,
+    ["getWing"] = function(instanceMapID) return AzerothCompendium:GetCurrentWingID(instanceMapID) end,
     ["getLabel"] = WorldMap.GetLabel,
     ["getLevelsTitle"] = function() return AzerothCompendium:Trans("LID_MAPLEVELS") end,
     ["getLevelPanelPos"] = function() return AzerothCompendium:GetConfig("WORLDMAPLEVELPOS", nil) end,

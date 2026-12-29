@@ -599,6 +599,7 @@ function Tracker:ArchiveRun(run)
     run.active = nil
     run.closed = nil
     run.reset = nil
+    run.wingManual = nil
     run.left = run.left or time()
     tinsert(history, 1, run)
     for index = #history, self.config.historyMax + 1, -1 do
@@ -1075,21 +1076,72 @@ function Tracker:IsTracking()
     return run ~= nil and run.start ~= nil and not run.paused and not run.ended and self:IsCurrentInstance(run)
 end
 
+function Tracker:HasKilledWingLock(run, excludeNpcID)
+    if type(run) ~= "table" or type(run.killed) ~= "table" or self.npcWing == nil then return false end
+    for npcID in pairs(run.killed) do
+        if npcID ~= excludeNpcID then
+            local wing = self.npcWing[npcID]
+            if wing ~= nil and wing ~= 0 then return true end
+        end
+    end
+
+    return false
+end
+
+function Tracker:SetRunWing(wingID)
+    if self.viewRun ~= nil then return end
+    local run = self:GetRun()
+    if run == nil or run.ended or (run.finished and run.mode ~= "unranked") then return end
+    if self:HasKilledWingLock(run) then return end
+    local valid = false
+    for _, inst in ipairs(self:GetRunCandidates(run)) do
+        if inst.id == wingID then
+            valid = true
+            break
+        end
+    end
+
+    if not valid then return end
+    if run.wing == wingID and run.wingManual == true then return end
+    local changed = run.wing ~= wingID
+    run.wing = wingID
+    run.wingManual = true
+    if changed then
+        run.route = nil
+        run.routeName = nil
+    end
+    self:Refresh()
+    self:NotifyMapChange()
+    if AzerothCompendium.DungeonMapWidget ~= nil and AzerothCompendium.DungeonMapWidget.CheckWing ~= nil then
+        AzerothCompendium.DungeonMapWidget.wingCheckAt = nil
+        AzerothCompendium.DungeonMapWidget:CheckWing()
+    end
+end
+
 function Tracker:NarrowWing(npcID)
     local run = self:GetRun()
-    if run == nil or run.wing ~= nil or self.candidates == nil or #self.candidates < 2 then return end
+    if run == nil or self.candidates == nil or #self.candidates < 2 then return end
     local wing = self.npcWing and self.npcWing[npcID]
     if wing == nil or wing == 0 then return end
+    if run.wing == wing then return end
+    if run.wing ~= nil and self:HasKilledWingLock(run, npcID) then return end
     run.wing = wing
+    run.wingManual = nil
+    run.route = nil
+    run.routeName = nil
 end
 
 function Tracker:NarrowWingByMap(run)
-    if run == nil or run.wing ~= nil or self.candidates == nil or #self.candidates < 2 or AzerothCompendium.GetCurrentWingID == nil then return false end
-    local wing = AzerothCompendium:GetCurrentWingID(run.instanceID)
-    if wing == nil then return false end
+    if run == nil or self.candidates == nil or #self.candidates < 2 or AzerothCompendium.GetCurrentWingID == nil then return false end
+    local wing = AzerothCompendium:GetCurrentWingID(run.instanceID, true)
+    if wing == nil or run.wing == wing then return false end
+    if run.wing ~= nil and (run.wingManual == true or self:HasKilledWingLock(run)) then return false end
     for _, inst in ipairs(self.candidates) do
         if inst.id == wing then
             run.wing = wing
+            run.route = nil
+            run.routeName = nil
+            self:NotifyMapChange()
 
             return true
         end
@@ -1233,7 +1285,10 @@ function Tracker:OnUnit(unit)
         self:MarkKilled(npcID)
     elseif self:GetRun().wing == nil then
         self:NarrowWing(npcID)
-        if self:GetRun().wing ~= nil then self:Refresh() end
+        if self:GetRun().wing ~= nil then
+            self:Refresh()
+            self:NotifyMapChange()
+        end
     end
 end
 
@@ -2652,6 +2707,14 @@ function Tracker:CreateFrame()
         frame.statColumns[index].hit = hit
     end
 
+    frame.wingGroup = CreateFrame("Frame", nil, frame.content)
+    frame.wingGroup.acoSegmentGroup = true
+    frame.wingGroup.acoSegmentColor = AzerothCompendium.Theme.colors.control
+    frame.wingGroup:SetPoint("TOPLEFT", frame.stats, "BOTTOMLEFT", 0, -c.gap)
+    frame.wingGroup:SetPoint("TOPRIGHT", frame.stats, "BOTTOMRIGHT", 0, -c.gap)
+    frame.wingGroup:SetHeight(22)
+    frame.wingGroup:Hide()
+    frame.wingButtons = {}
     frame.routeGroup = CreateFrame("Frame", nil, frame.content)
     frame.routeGroup.acoSegmentGroup = true
     frame.routeGroup.acoSegmentColor = AzerothCompendium.Theme.colors.control
@@ -3680,6 +3743,70 @@ function Tracker:UpdateStats()
     end
 end
 
+function Tracker:LayoutWingButtons(frame, candidates, run, editable, innerWidth)
+    local count = #candidates
+    local gap = 2
+    local btnWidth = max(40, (innerWidth - gap * (count - 1)) / count)
+    local modern = AzerothCompendium.Theme:IsModern()
+    local created = false
+    for index, inst in ipairs(candidates) do
+        local button = frame.wingButtons[index]
+        if button == nil then
+            button = CreateFrame("Button", nil, frame.wingGroup, "UIPanelButtonTemplate")
+            button:SetHeight(22)
+            button.acoSegment = function() return button.wingActive == true end
+            button:SetScript("OnClick", function(sel) Tracker:SetRunWing(sel.wingID) end)
+            frame.wingButtons[index] = button
+            created = true
+        end
+
+        local active = run.wing == inst.id
+        button.wingID = inst.id
+        button.wingActive = active
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", frame.wingGroup, "TOPLEFT", (index - 1) * (btnWidth + gap), 0)
+        button:SetWidth(btnWidth)
+        button:SetText(AzerothCompendium:GetInstanceWingName(inst) or AzerothCompendium:GetInstanceName(inst) or "")
+        button:SetEnabled(editable)
+        if active then
+            button:LockHighlight()
+            button:SetNormalFontObject("GameFontHighlightSmall")
+        else
+            button:UnlockHighlight()
+            button:SetNormalFontObject(modern and "GameFontDisableSmall" or "GameFontNormalSmall")
+        end
+
+        button:Show()
+    end
+
+    for index = count + 1, #frame.wingButtons do
+        frame.wingButtons[index]:Hide()
+    end
+
+    if modern then
+        local theme = AzerothCompendium.Theme
+        local needsScan = created or frame.wingGroup.acoTheme == nil
+        if not needsScan then
+            for index = 1, count do
+                if frame.wingButtons[index].acoTheme == nil then
+                    needsScan = true
+                    break
+                end
+            end
+        end
+        if needsScan and theme.Scan ~= nil and theme.ApplyRecord ~= nil then
+            local prev = #theme.records
+            theme:Scan(frame.wingGroup)
+            for i = prev + 1, #theme.records do
+                theme:ApplyRecord(theme.records[i], true)
+            end
+        end
+    end
+    for index = 1, count do
+        AzerothCompendium.Theme:UpdateFrame(frame.wingButtons[index])
+    end
+end
+
 function Tracker:LayoutRouteButtons(frame, routeCfg, activeRoute, editable, innerWidth)
     local list = routeCfg.list
     local count = #list
@@ -3798,11 +3925,25 @@ function Tracker:Layout()
     end
 
     local run = self:GetShownRun()
+    local candidates = self:GetRunCandidates(run)
+    local hasWings = run.instanceID == 229 and type(candidates) == "table" and #candidates > 1
+    local wingEditable = hasWings and not self.viewRun and not run.ended and (run.mode == "unranked" or not run.finished) and not self:HasKilledWingLock(run)
+    local anchor = frame.stats
+    if frame.wingGroup ~= nil then
+        frame.wingGroup:SetShown(hasWings)
+        if hasWings then
+            frame.wingGroup:ClearAllPoints()
+            frame.wingGroup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -c.gap)
+            frame.wingGroup:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -c.gap)
+            self:LayoutWingButtons(frame, candidates, run, wingEditable, innerWidth)
+            anchor = frame.wingGroup
+        end
+    end
+
     local route, routeCfg = self:GetRunRoute(run)
     local hasRoutes = routeCfg ~= nil and type(routeCfg.list) == "table" and #routeCfg.list > 1
     local routeEditable = hasRoutes and not self.viewRun and not run.ended and (run.mode == "unranked" or not run.finished)
     frame.routeGroup:SetShown(hasRoutes)
-    local anchor = frame.stats
     if hasRoutes then
         frame.routeGroup:ClearAllPoints()
         frame.routeGroup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -c.gap)

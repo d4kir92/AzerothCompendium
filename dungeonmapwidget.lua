@@ -145,18 +145,105 @@ function MapWidget:FormatInstanceLabel(inst)
     return name
 end
 
-function AzerothCompendium:GetCurrentWingID(instanceID)
+local BRS_SUBZONE_WINGS = {
+    ["hall of binding"] = 229002,
+    ["halle der bindung"] = 229002,
+    ["the rookery"] = 229002,
+    ["die brutstätte"] = 229002,
+    ["brutstätte"] = 229002,
+    ["dragonspire hall"] = 229002,
+    ["drachenspitzenhalle"] = 229002,
+    ["blackrock stadium"] = 229002,
+    ["schwarzfelsstadion"] = 229002,
+    ["the furnace"] = 229002,
+    ["der schmelzofen"] = 229002,
+    ["schmelzofen"] = 229002,
+    ["spire throne"] = 229002,
+    ["spitzenthron"] = 229002,
+    ["the beast's lair"] = 229002,
+    ["höhle der bestie"] = 229002,
+    ["tazz'alaor"] = 229001,
+    ["tazz'alor"] = 229001,
+    ["skitterweb tunnels"] = 229001,
+    ["spinnwebentunnel"] = 229001,
+    ["hordemar city"] = 229001,
+    ["hordemar"] = 229001,
+    ["mok'doom"] = 229001,
+    ["halycon's lair"] = 229001,
+    ["halycons hort"] = 229001,
+    ["the storehouse"] = 229001,
+    ["das lagerhaus"] = 229001,
+    ["lagerhaus"] = 229001,
+    ["chamber of battle"] = 229001,
+    ["kammer der schlacht"] = 229001,
+    ["the burning shrine"] = 229001,
+}
+
+local function GetBlackrockSpireWing(self, ignoreTracker)
+    local wx, wy, wz = nil, nil, nil
+    if UnitPosition ~= nil then
+        local nx, ny, nz = UnitPosition("player")
+        if not IsSecret(nx) and not IsSecret(ny) and type(nx) == "number" and type(ny) == "number" then
+            wx, wy = nx, ny
+            if not IsSecret(nz) and type(nz) == "number" then wz = nz end
+        end
+    end
+
+    if wx == nil and self.GetInstancePosition ~= nil then
+        local gx, gy, gz = self:GetInstancePosition()
+        if type(gx) == "number" and type(gy) == "number" then
+            wx, wy = gx, gy
+            if type(gz) == "number" then wz = gz end
+        end
+    end
+
+    if wz ~= nil then
+        if wz >= 95 then return 229002 end
+        if wz >= 78 and wx ~= nil and wy ~= nil and wx >= 30 and wy >= -370 then return 229002 end
+        if wz < 42 then return 229001 end
+    end
+
+    if wx ~= nil and wy ~= nil and (wx < 15 or wy < -385) then return 229001 end
+
+    for _, getter in ipairs({GetSubZoneText, GetMinimapZoneText}) do
+        if type(getter) == "function" then
+            local ok, text = pcall(getter)
+            if ok and not IsSecret(text) and type(text) == "string" and text ~= "" then
+                local wing = BRS_SUBZONE_WINGS[strlower(strtrim(text))]
+                if wing ~= nil then return wing end
+            end
+        end
+    end
+
+    if not ignoreTracker and self.DungeonTracker ~= nil and self.DungeonTracker.GetRun ~= nil then
+        local run = self.DungeonTracker:GetRun()
+        if type(run) == "table" and run.instanceID == 229 and run.wing ~= nil then return run.wing end
+    end
+
+    return nil
+end
+
+function AzerothCompendium:GetCurrentWingID(instanceID, ignoreTracker)
     local wm = self.WorldMap
     local ids = instanceID and wm and wm.instanceMaps and wm.instanceMaps[instanceID]
     if ids == nil or #ids < 2 then return nil end
+    if instanceID == 229 then return GetBlackrockSpireWing(self, ignoreTracker) end
     local maps = self.INSTANCEMAPS or {}
-    local uiMapID = C_Map ~= nil and C_Map.GetBestMapForUnit ~= nil and C_Map.GetBestMapForUnit("player") or nil
-    if uiMapID ~= nil and not IsSecret(uiMapID) then
-        for _, id in ipairs(ids) do
-            for _, info in ipairs(maps[id] or {}) do
-                if info.id == uiMapID then return id end
+    local keyWing = {}
+    local keyShared = {}
+    for _, id in ipairs(ids) do
+        for _, info in ipairs(maps[id] or {}) do
+            if keyWing[info.id] == nil then
+                keyWing[info.id] = id
+            elseif keyWing[info.id] ~= id then
+                keyShared[info.id] = true
             end
         end
+    end
+
+    local uiMapID = C_Map ~= nil and C_Map.GetBestMapForUnit ~= nil and C_Map.GetBestMapForUnit("player") or nil
+    if uiMapID ~= nil and not IsSecret(uiMapID) and not keyShared[uiMapID] and keyWing[uiMapID] ~= nil then
+        return keyWing[uiMapID]
     end
 
     if self.FindBestInstanceLevelForPosition ~= nil then
@@ -169,12 +256,12 @@ function AzerothCompendium:GetCurrentWingID(instanceID)
             end
         end
 
-        local _, idx = self:FindBestInstanceLevelForPosition(candidates, 0.02)
-        if idx ~= nil then return wingByIdx[idx] end
+        local best, idx = self:FindBestInstanceLevelForPosition(candidates, 0.02)
+        if idx ~= nil and (best == nil or not keyShared[best.id]) then return wingByIdx[idx] end
     elseif self.IsInstancePositionInArt ~= nil then
         for _, id in ipairs(ids) do
             for _, info in ipairs(maps[id] or {}) do
-                if self:IsInstancePositionInArt(info.file, 0.02) then return id end
+                if not keyShared[info.id] and self:IsInstancePositionInArt(info.file, 0.02) then return id end
             end
         end
     end
