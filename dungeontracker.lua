@@ -42,6 +42,7 @@ Tracker.config = {
     media = "Interface\\AddOns\\AzerothCompendium\\media\\",
     fallback = "Interface\\Icons\\INV_Misc_QuestionMark",
     deadMark = "Interface\\RaidFrame\\ReadyCheck-NotReady",
+    ownedMark = "Interface\\RaidFrame\\ReadyCheck-Ready",
     mask = "Interface\\CharacterFrame\\TempPortraitAlphaMask",
     optionalRing = {0.45, 0.78, 0.95},
 }
@@ -665,6 +666,7 @@ function Tracker:GetBosses(run)
                     local target = isRare and rares or isOptional and optionals or bosses
                     tinsert(target, {
                         boss = boss,
+                        inst = inst,
                         rank = rank,
                         order = index,
                         routeOrder = self:GetBossRouteOrder(boss, routeOrder),
@@ -2851,6 +2853,48 @@ function Tracker:AcquireIcon(index)
     icon.badgeSkull:SetSize(c.badge - 5, c.badge - 5)
     icon.badgeSkull:SetPoint("CENTER", icon.badge, "CENTER", 0, 0)
     icon.badgeSkull:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame-Skull")
+    icon.realBadge = CreateFrame("Frame", nil, icon)
+    icon.realBadge:SetSize(c.badge, c.badge)
+    icon.realBadge:SetPoint("CENTER", icon, "CENTER", 19.5 * scale, 22 * scale)
+    icon.realBadge:SetFrameLevel(icon:GetFrameLevel() + 2)
+    icon.realRing = icon.realBadge:CreateTexture(nil, "BORDER")
+    icon.realRing:SetAllPoints()
+    icon.realFill = icon.realBadge:CreateTexture(nil, "ARTWORK", nil, 0)
+    icon.realFill:SetPoint("TOPLEFT", icon.realBadge, "TOPLEFT", 1.5, -1.5)
+    icon.realFill:SetPoint("BOTTOMRIGHT", icon.realBadge, "BOTTOMRIGHT", -1.5, 1.5)
+    icon.realFill:SetColorTexture(0.05, 0.04, 0.03, 0.95)
+    icon.realIcon = icon.realBadge:CreateTexture(nil, "ARTWORK", nil, 1)
+    icon.realIcon:SetPoint("TOPLEFT", icon.realBadge, "TOPLEFT", 2, -2)
+    icon.realIcon:SetPoint("BOTTOMRIGHT", icon.realBadge, "BOTTOMRIGHT", -2, 2)
+    pcall(icon.realIcon.SetTexCoord, icon.realIcon, 0.08, 0.92, 0.08, 0.92)
+    icon.realCount = icon.realBadge:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    pcall(icon.realCount.SetDrawLayer, icon.realCount, "ARTWORK", 3)
+    icon.realCount:SetAllPoints(icon.realBadge)
+    icon.realCount:SetJustifyH("CENTER")
+    icon.realCount:SetJustifyV("MIDDLE")
+    icon.realCount:SetWordWrap(false)
+    if fontFile then icon.realCount:SetFont(fontFile, c.badgeFont, "THICKOUTLINE") end
+    icon.realCount:SetTextColor(1, 0.96, 0.72)
+    icon.realCount:Hide()
+    icon.realCheck = icon.realBadge:CreateTexture(nil, "OVERLAY", nil, 2)
+    icon.realCheck:SetSize(c.badge - 2, c.badge - 2)
+    icon.realCheck:SetPoint("CENTER", icon.realBadge, "CENTER", 0, 0)
+    icon.realCheck:SetTexture(c.ownedMark)
+    icon.realCheck:Hide()
+    if icon.realBadge.CreateMaskTexture and icon.realRing.AddMaskTexture then
+        for _, texture in ipairs({icon.realRing, icon.realFill, icon.realIcon}) do
+            local mask = icon.realBadge:CreateMaskTexture()
+            mask:SetAllPoints(texture)
+            mask:SetTexture(c.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            texture:AddMaskTexture(mask)
+        end
+    elseif icon.realRing.SetMask then
+        for _, texture in ipairs({icon.realRing, icon.realFill, icon.realIcon}) do
+            texture:SetMask(c.mask)
+        end
+    end
+
+    icon.realBadge:Hide()
     icon:SetScript("OnEnter", function(sel) Tracker:ShowBossTooltip(sel) end)
     icon:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
     self.icons[index] = icon
@@ -2876,6 +2920,9 @@ function Tracker:ShowBossTooltip(icon)
     if entry.optional then
         local c = self.config.optionalRing
         GameTooltip:AddLine(AzerothCompendium:Trans("LID_OPTIONAL"), c[1], c[2], c[3])
+    end
+    if icon.realInfo ~= nil and AzerothCompendium.AddBossDailyRealTooltipLine ~= nil then
+        AzerothCompendium:AddBossDailyRealTooltipLine(GameTooltip, icon.realInfo)
     end
     if icon.killed then GameTooltip:AddLine(DEAD or "Dead", 1, 0.25, 0.25) end
     GameTooltip:Show()
@@ -2903,6 +2950,38 @@ function Tracker:UpdateBadge(icon, entry)
     icon.badge:Show()
 end
 
+function Tracker:UpdateRealBadge(icon, entry)
+    local realInfo = AzerothCompendium.GetBossDailyRealStatus ~= nil and AzerothCompendium:GetBossDailyRealStatus(entry.boss, entry.inst) or nil
+    icon.realInfo = realInfo
+    if realInfo == nil then
+        icon.realBadge:Hide()
+
+        return
+    end
+
+    local collected = realInfo.collected == true
+    if collected then
+        icon.realRing:SetColorTexture(0.28, 0.85, 0.38, 1)
+    else
+        icon.realRing:SetColorTexture(0.95, 0.78, 0.28, 1)
+    end
+
+    icon.realIcon:SetTexture(realInfo.icon or "Interface\\Icons\\INV_Misc_Coin_16")
+    icon.realIcon:SetDesaturated(collected)
+    icon.realIcon:SetAlpha(collected and 0.55 or 1)
+    local worth = tonumber(realInfo.worth) or 1
+    if worth > 1 then
+        icon.realCount:SetText(tostring(worth))
+        icon.realCount:SetAlpha(collected and 0.65 or 1)
+        icon.realCount:Show()
+    else
+        icon.realCount:Hide()
+    end
+
+    icon.realCheck:SetShown(collected)
+    icon.realBadge:Show()
+end
+
 function Tracker:IsBossConcealed(entry, killed)
     return not killed and type(ACOTABPC) == "table" and ACOTABPC.SPOILERFREE == true and not AzerothCompendium:IsBossFound(entry.boss)
 end
@@ -2919,6 +2998,8 @@ function Tracker:UpdateIcon(icon, entry, killed)
         icon.ring:SetDesaturated(true)
         icon.dragon:Hide()
         icon.badge:Hide()
+        icon.realInfo = nil
+        icon.realBadge:Hide()
         icon.dead:Hide()
         icon:Show()
 
@@ -2943,6 +3024,7 @@ function Tracker:UpdateIcon(icon, entry, killed)
     end
 
     self:UpdateBadge(icon, entry)
+    self:UpdateRealBadge(icon, entry)
     icon.dead:SetShown(killed)
     icon:Show()
 end
@@ -4196,3 +4278,8 @@ end
 if C_ChatInfo ~= nil and C_ChatInfo.RegisterAddonMessagePrefix ~= nil then C_ChatInfo.RegisterAddonMessagePrefix(Tracker.syncPrefix) end
 
 Tracker.eventFrame:SetScript("OnEvent", AzerothCompendium.ProfileEvent("tracker OnEvent", function(_, event, ...) Tracker:OnEvent(event, ...) end))
+if AzerothCompendium.OnDailyRealsChanged ~= nil then
+    AzerothCompendium:OnDailyRealsChanged(function()
+        if Tracker.frame ~= nil and Tracker.frame:IsShown() then Tracker:Refresh() end
+    end)
+end
