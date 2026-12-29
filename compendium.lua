@@ -7123,7 +7123,7 @@ function AzerothCompendium:GetSideTabOrder()
     for _, kind in ipairs(self.KindTabOrder) do
         if kind == "allitems" then
             local known = {}
-            for _, id in ipairs({"LibraryBooks", "TrainerSpells:professions", "TrainerSpells:class"}) do
+            for _, id in ipairs({"LibraryBooks", "TrainerSpells:professions", "TrainerSpells:class", "NextInSlot"}) do
                 if id ~= "LibraryBooks" or self.Library then
                     known[id] = true
                     tinsert(defaults, id)
@@ -7272,7 +7272,8 @@ end
 
 AzerothCompendium.TrainerSpellsTabSettings = {
     ["TrainerSpells:class"] = "TRAINERSPELLS_COMPENDIUM_CLASS",
-    ["TrainerSpells:professions"] = "TRAINERSPELLS_COMPENDIUM_PROFESSIONS"
+    ["TrainerSpells:professions"] = "TRAINERSPELLS_COMPENDIUM_PROFESSIONS",
+    ["NextInSlot"] = "NEXTINSLOT_COMPENDIUM_TAB"
 }
 
 function AzerothCompendium:IsModuleTabEnabled(id)
@@ -7313,6 +7314,8 @@ function AzerothCompendium:OnTrainerSpellsTabSettingChanged(key, value)
         if settingKey == key then
             if value == false then
                 self:RemoveModuleTab(id)
+            elseif id == "NextInSlot" then
+                self:RegisterNextInSlotPlaceholder()
             else
                 self:RegisterTrainerSpellsPlaceholders()
             end
@@ -7330,7 +7333,7 @@ function AzerothCompendium:SetTrainerSpellsTabSetting(key, value)
 end
 
 AzerothCompendium:RegisterSharedSettings({
-    ["keys"] = {"TRAINERSPELLS_COMPENDIUM_CLASS", "TRAINERSPELLS_COMPENDIUM_PROFESSIONS"},
+    ["keys"] = {"TRAINERSPELLS_COMPENDIUM_CLASS", "TRAINERSPELLS_COMPENDIUM_PROFESSIONS", "NEXTINSLOT_COMPENDIUM_TAB"},
     ["getDB"] = function() return ACOTAB end,
     ["get"] = function(key) return AzerothCompendium:GetConfig(key, true) ~= false end,
     ["set"] = function(key, value) AzerothCompendium:SetConfig(key, value) end,
@@ -7940,8 +7943,9 @@ function AzerothCompendium:RefreshModuleView()
     return false
 end
 
-function AzerothCompendium:CreateTrainerSpellsPlaceholder(host, label, description)
+function AzerothCompendium:CreateTrainerSpellsPlaceholder(host, label, description, downloadKey, url)
     AddContentBorder(host)
+    local targetUrl = url or "https://www.curseforge.com/wow/addons/trainerspells"
     local widget = CreateFrame("Frame", nil, host)
     widget:SetPoint("TOPLEFT", host, "TOPLEFT", 24, -32)
     widget:SetPoint("TOPRIGHT", host, "TOPRIGHT", -24, -32)
@@ -7960,23 +7964,33 @@ function AzerothCompendium:CreateTrainerSpellsPlaceholder(host, label, descripti
     hint:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -24)
     hint:SetPoint("RIGHT", widget, "RIGHT")
     hint:SetJustifyH("LEFT")
-    hint:SetText(self:Trans("LID_TRAINERSPELLS_DOWNLOAD"))
+    hint:SetText(self:Trans(downloadKey or "LID_TRAINERSPELLS_DOWNLOAD"))
     local link = CreateTemplated("EditBox", nil, widget, {"InputBoxTemplate"})
     link:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 6, -12)
     link:SetPoint("RIGHT", widget, "RIGHT", -6, 0)
     link:SetHeight(24)
     link:SetAutoFocus(false)
     if link:GetFontObject() == nil then link:SetFontObject(ChatFontNormal) end
-    link:SetText("https://www.curseforge.com/wow/addons/trainerspells")
+    link:SetText(targetUrl)
     link:SetScript("OnEditFocusGained", function(sel) sel:HighlightText() end)
     link:SetScript("OnMouseUp", function(sel) sel:HighlightText() end)
     link:SetScript("OnEnterPressed", function(sel) sel:ClearFocus() end)
     link:SetScript("OnEscapePressed", function(sel) sel:ClearFocus() end)
     link:SetScript("OnTextChanged", function(sel)
-        local url = "https://www.curseforge.com/wow/addons/trainerspells"
-        if sel:GetText() ~= url then sel:SetText(url) end
+        if sel:GetText() ~= targetUrl then sel:SetText(targetUrl) end
     end)
     host:SetScript("OnHide", function() link:ClearFocus() end)
+end
+
+function AzerothCompendium:RegisterNextInSlotPlaceholder()
+    if self:IsAddOnLoaded("NextInSlot") then return end
+    AzerothCompendiumAPI.RegisterTab("NextInSlot", {
+        label = function() return AzerothCompendium:Trans("LID_NEXTINSLOT_TAB") end,
+        icon = 135769,
+        insertBefore = "wishlist",
+        placeholder = true,
+        createPanel = function(host) AzerothCompendium:CreateTrainerSpellsPlaceholder(host, "LID_NEXTINSLOT_TAB", "LID_NEXTINSLOT_DESC", "LID_NEXTINSLOT_DOWNLOAD", "https://www.curseforge.com/wow/addons/nextinslot") end
+    })
 end
 
 function AzerothCompendium:RegisterTrainerSpellsPlaceholders()
@@ -15155,6 +15169,7 @@ loader:SetScript("OnEvent", AzerothCompendium.ProfileEvent("compendium OnEvent",
 
     if event == "PLAYER_LOGIN" then
         AzerothCompendium:RegisterTrainerSpellsPlaceholders()
+        AzerothCompendium:RegisterNextInSlotPlaceholder()
         return
     end
 

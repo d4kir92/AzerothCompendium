@@ -362,9 +362,9 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
         if info[1] == "allitems" and AzerothCompendium.Library then TabRows.Add("LibraryBooks", AddCheckbox("LIBRARYBOOKS_TAB", true, function() if AzerothCompendium.Library then AzerothCompendium.Library:SyncTab() end end, nil, "2026-11-04", AzerothCompendium.Library.icon)) end
         if info[1] == "allitems" then
             AzerothCompendium.TrainerSpellsTabCheckboxes = {}
-            for _, entry in ipairs({{"TrainerSpells:professions", "TRAINERSPELLS_COMPENDIUM_PROFESSIONS", 134708}, {"TrainerSpells:class", "TRAINERSPELLS_COMPENDIUM_CLASS", 133743}}) do
+            for _, entry in ipairs({{"TrainerSpells:professions", "TRAINERSPELLS_COMPENDIUM_PROFESSIONS", 134708, "2026-10-07"}, {"TrainerSpells:class", "TRAINERSPELLS_COMPENDIUM_CLASS", 133743, "2026-10-07"}, {"NextInSlot", "NEXTINSLOT_COMPENDIUM_TAB", 132761, "2026-12-29"}}) do
                 local key = entry[2]
-                local checkbox = AddCheckbox(key, true, function(value) AzerothCompendium:SetTrainerSpellsTabSetting(key, value) end, nil, "2026-10-07", entry[3])
+                local checkbox = AddCheckbox(key, true, function(value) AzerothCompendium:SetTrainerSpellsTabSetting(key, value) end, nil, entry[4], entry[3])
                 AzerothCompendium.TrainerSpellsTabCheckboxes[key] = checkbox
                 TabRows.Add(entry[1], checkbox)
             end
