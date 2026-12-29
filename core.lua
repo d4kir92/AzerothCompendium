@@ -6584,10 +6584,7 @@ AzerothCompendium.DailyReals = {
         [329001] = {
             skip = {
                 [11120] = true,
-                [11082] = true,
                 [11058] = true,
-                [16101] = true,
-                [16102] = true,
             },
         },
         [329002] = {

@@ -1376,12 +1376,6 @@ AzerothCompendium.BOSSABILITIES = {
 			{spellID = 8873, title = "S_8873_T", desc = "S_8873_D", flags = {"healer", "interrupt"}},
 		},
 	},
-	[11082] = {
-		sections = {
-			{spellID = 6552, title = "S_6552_T", desc = "S_6552_D"},
-			{spellID = 8646, title = "S_8646_T", desc = "S_8646_D"},
-		},
-	},
 	[11120] = {
 		sections = {
 			{spellID = 17445, title = "S_17445_T", desc = "S_17445_D"},
@@ -1761,25 +1755,6 @@ AzerothCompendium.BOSSABILITIES = {
 			{spellID = 8602, title = "S_8602_T", desc = "S_8602_D", flags = {"magic"}},
 			{spellID = 8936, title = "S_8936_T", desc = "S_8936_D", flags = {"important", "interrupt", "magic"}},
 			{spellID = 10797, title = "S_10797_T", desc = "S_10797_D"},
-		},
-	},
-	[16101] = {
-		sections = {
-			{spellID = 89, title = "S_89_T", desc = "S_89_D", flags = {"magic"}},
-			{spellID = 845, title = "S_845_T", desc = "S_845_D"},
-			{spellID = 8602, title = "S_8602_T", desc = "S_8602_D", flags = {"magic"}},
-			{spellID = 9347, title = "S_9347_T", desc = "S_9347_D"},
-			{spellID = 16583, title = "S_16583_T", desc = "S_16583_D"},
-		},
-	},
-	[16102] = {
-		sections = {
-			{spellID = 663, title = "S_663_T", desc = "S_663_D", flags = {"interrupt"}},
-			{spellID = 2565, title = "S_2565_T", desc = "S_2565_D"},
-			{spellID = 8242, title = "S_8242_T", desc = "S_8242_D"},
-			{spellID = 8602, title = "S_8602_T", desc = "S_8602_D", flags = {"magic"}},
-			{spellID = 9081, title = "S_9081_T", desc = "S_9081_D", flags = {"interrupt"}},
-			{spellID = 15749, title = "S_15749_T", desc = "S_15749_D", flags = {"important", "tank"}},
 		},
 	},
 	[16118] = {
