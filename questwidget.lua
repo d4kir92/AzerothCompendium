@@ -218,8 +218,12 @@ function Widget:IsZoneOnly()
     return AzerothCompendium:GetConfig("QUESTWIDGETZONEONLY", true) == true
 end
 
+function Widget:IsRouteEnabled()
+    return AzerothCompendium.QuestRoute ~= nil and AzerothCompendium.QuestRoute:IsEnabled()
+end
+
 function Widget:IsRouteMode()
-    return AzerothCompendium:GetConfig("QUESTWIDGETROUTE", false) == true
+    return self:IsRouteEnabled() and AzerothCompendium:GetConfig("QUESTWIDGETROUTE", false) == true
 end
 
 function Widget:SetRouteMode(route)
@@ -2530,11 +2534,25 @@ function Widget:UpdateSegmentButtons()
     frame.zoneLabel:SetPoint("LEFT", frame.bar, "LEFT", 2, 0)
     frame.zoneLabel:SetPoint("RIGHT", frame.modeGroup, "LEFT", -6, 0)
     local modern = AzerothCompendium.Theme:IsModern()
+    local routeEnabled = self:IsRouteEnabled()
     local route = self:IsRouteMode()
     local flow = self:IsFlowMode()
     local zoneOnly = self:IsZoneOnly()
     local total = 0
-    for _, def in ipairs({{frame.routeBtn, "LID_QR_TAB", route}, {frame.flowBtn, "LID_QUESTVIEWFLOW", flow}, {frame.zoneOnlyBtn, "LID_QW_ZONEONLY", not route and not flow and zoneOnly}, {frame.allZonesBtn, "LID_QW_ALLZONES", not route and not flow and not zoneOnly}}) do
+    local defs = {}
+    frame.routeBtn:SetShown(routeEnabled)
+    frame.flowBtn:ClearAllPoints()
+    if routeEnabled then
+        tinsert(defs, {frame.routeBtn, "LID_QR_TAB", route})
+        frame.flowBtn:SetPoint("LEFT", frame.routeBtn, "RIGHT", 2, 0)
+    else
+        frame.flowBtn:SetPoint("LEFT", frame.modeGroup, "LEFT", 0, 0)
+    end
+
+    tinsert(defs, {frame.flowBtn, "LID_QUESTVIEWFLOW", flow})
+    tinsert(defs, {frame.zoneOnlyBtn, "LID_QW_ZONEONLY", not route and not flow and zoneOnly})
+    tinsert(defs, {frame.allZonesBtn, "LID_QW_ALLZONES", not route and not flow and not zoneOnly})
+    for _, def in ipairs(defs) do
         local button, active = def[1], def[3]
         button:SetText(AzerothCompendium:Trans(def[2]))
         local text = button:GetFontString()
@@ -2552,7 +2570,7 @@ function Widget:UpdateSegmentButtons()
         AzerothCompendium.Theme:UpdateFrame(button)
     end
 
-    frame.modeGroup:SetWidth(total + 6)
+    frame.modeGroup:SetWidth(total + (#defs - 1) * 2)
 end
 
 function Widget:Layout()

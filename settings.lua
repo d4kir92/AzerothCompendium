@@ -424,17 +424,47 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
     AddCategory("QUESTWIDGET", 1, "2026-11-23", "Interface\\Icons\\INV_Misc_Note_02", "LID_NAV_FRAMES")
     acoset.questWidget = AddCheckbox("QUESTWIDGET", false, function() if AzerothCompendium.QuestWidget then AzerothCompendium.QuestWidget:UpdateVisibility() end end, "LID_QUESTWIDGET_ENABLED", "2026-11-23")
     AddCategory("QUESTROUTE", 2, "2026-12-29")
+    if acoset.AddWarningBanner ~= nil then
+        acoset:AddWarningBanner({
+            ["title"] = "LID_QR_IMMERSION_TITLE",
+            ["text"] = "LID_QR_IMMERSION_WARN",
+        })
+    end
     local syncRoute = function()
         if AzerothCompendium.QuestRoute ~= nil then
             AzerothCompendium.QuestRoute:SyncNavOptions()
-            if AzerothCompendium.QuestRoute.active ~= nil then AzerothCompendium.QuestRoute:RebuildActive() end
+            if not AzerothCompendium.QuestRoute:IsEnabled() then
+                AzerothCompendium.QuestRoute:Stop()
+            elseif AzerothCompendium.QuestRoute.active ~= nil then
+                AzerothCompendium.QuestRoute:RebuildActive()
+            end
         end
+        if AzerothCompendium.QuestWidget ~= nil then AzerothCompendium.QuestWidget:Refresh() end
+        if AzerothCompendium.UpdateQuestRouteButtons ~= nil then AzerothCompendium:UpdateQuestRouteButtons() end
     end
-    AddTooltip(AddCheckbox("QUESTROUTEENTRANCE", true, syncRoute, "LID_QUESTROUTEENTRANCE", "2026-12-29"), "LID_QUESTROUTEENTRANCE", "LID_QUESTROUTEENTRANCEDESC")
-    AddTooltip(AddCheckbox("QUESTROUTEHIGHLIGHTTAXI", true, syncRoute, "LID_QUESTROUTEHIGHLIGHTTAXI", "2026-12-29"), "LID_QUESTROUTEHIGHLIGHTTAXI", "LID_QUESTROUTEHIGHLIGHTTAXIDESC")
-    AddTooltip(AddCheckbox("QUESTROUTEAUTOFLY", false, syncRoute, "LID_QUESTROUTEAUTOFLY", "2026-12-29"), "LID_QUESTROUTEAUTOFLY", "LID_QUESTROUTEAUTOFLYDESC")
-    AddTooltip(AddCheckbox("QUESTROUTEAUTOACCEPT", false, syncRoute, "LID_QUESTROUTEAUTOACCEPT", "2026-12-29"), "LID_QUESTROUTEAUTOACCEPT", "LID_QUESTROUTEAUTOACCEPTDESC")
-    AddTooltip(AddCheckbox("QUESTROUTEAUTOTURNIN", false, syncRoute, "LID_QUESTROUTEAUTOTURNIN", "2026-12-29"), "LID_QUESTROUTEAUTOTURNIN", "LID_QUESTROUTEAUTOTURNINDESC")
+    local routeEnabled = AddCheckbox("QUESTROUTEENABLED", false, syncRoute, "LID_QUESTROUTEENABLED", "2026-12-29")
+    AddTooltip(routeEnabled, "LID_QUESTROUTEENABLED", "LID_QUESTROUTEENABLEDDESC")
+    local isRouteOn = function() return AzerothCompendium:GetConfig("QUESTROUTEENABLED", false) == true end
+    local qrEntrance = AddCheckbox("QUESTROUTEENTRANCE", true, syncRoute, "LID_QUESTROUTEENTRANCE", "2026-12-29")
+    AddTooltip(qrEntrance, "LID_QUESTROUTEENTRANCE", "LID_QUESTROUTEENTRANCEDESC")
+    acoset:AddDependency(qrEntrance, isRouteOn)
+    acoset:AddRequirement(qrEntrance, routeEnabled)
+    local qrHighlight = AddCheckbox("QUESTROUTEHIGHLIGHTTAXI", true, syncRoute, "LID_QUESTROUTEHIGHLIGHTTAXI", "2026-12-29")
+    AddTooltip(qrHighlight, "LID_QUESTROUTEHIGHLIGHTTAXI", "LID_QUESTROUTEHIGHLIGHTTAXIDESC")
+    acoset:AddDependency(qrHighlight, isRouteOn)
+    acoset:AddRequirement(qrHighlight, routeEnabled)
+    local qrAutoFly = AddCheckbox("QUESTROUTEAUTOFLY", false, syncRoute, "LID_QUESTROUTEAUTOFLY", "2026-12-29")
+    AddTooltip(qrAutoFly, "LID_QUESTROUTEAUTOFLY", "LID_QUESTROUTEAUTOFLYDESC")
+    acoset:AddDependency(qrAutoFly, isRouteOn)
+    acoset:AddRequirement(qrAutoFly, routeEnabled)
+    local qrAutoAccept = AddCheckbox("QUESTROUTEAUTOACCEPT", false, syncRoute, "LID_QUESTROUTEAUTOACCEPT", "2026-12-29")
+    AddTooltip(qrAutoAccept, "LID_QUESTROUTEAUTOACCEPT", "LID_QUESTROUTEAUTOACCEPTDESC")
+    acoset:AddDependency(qrAutoAccept, isRouteOn)
+    acoset:AddRequirement(qrAutoAccept, routeEnabled)
+    local qrAutoTurnIn = AddCheckbox("QUESTROUTEAUTOTURNIN", false, syncRoute, "LID_QUESTROUTEAUTOTURNIN", "2026-12-29")
+    AddTooltip(qrAutoTurnIn, "LID_QUESTROUTEAUTOTURNIN", "LID_QUESTROUTEAUTOTURNINDESC")
+    acoset:AddDependency(qrAutoTurnIn, isRouteOn)
+    acoset:AddRequirement(qrAutoTurnIn, routeEnabled)
 
     AddCategory("RAREALERTS", 1, "2026-12-02", "Interface\\Icons\\INV_Misc_Bell_01", "LID_NAV_ALERTS")
     AddSharedCheckbox("RAREALERT_DUNGEON", "LID_RAREALERT_DUNGEON", "2026-12-02")

@@ -4308,7 +4308,18 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         end)
 
         routeBtn:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+        routeBtn:SetShown(AzerothCompendium.QuestRoute ~= nil and AzerothCompendium.QuestRoute:IsEnabled())
         tree.routeButton = routeBtn
+        AzerothCompendium.questRouteButtons = AzerothCompendium.questRouteButtons or {}
+        tinsert(AzerothCompendium.questRouteButtons, routeBtn)
+        if AzerothCompendium.UpdateQuestRouteButtons == nil then
+            function AzerothCompendium:UpdateQuestRouteButtons()
+                local on = AzerothCompendium.QuestRoute ~= nil and AzerothCompendium.QuestRoute:IsEnabled()
+                for _, b in ipairs(AzerothCompendium.questRouteButtons or {}) do
+                    b:SetShown(on)
+                end
+            end
+        end
     end
     local hbar = nil
     local function SetHScroll(value)

@@ -461,8 +461,12 @@ function QuestRoute:RebuildActive()
 	if AzerothCompendium.QuestWidget ~= nil then AzerothCompendium.QuestWidget:Refresh() end
 end
 
+function QuestRoute:IsEnabled()
+	return AzerothCompendium:GetConfig("QUESTROUTEENABLED", false) == true
+end
+
 function QuestRoute:Start(inst, mode)
-	if inst == nil then return false end
+	if inst == nil or not self:IsEnabled() then return false end
 	self:EnsureInitialized()
 	local resolvedMode = mode
 	if resolvedMode == nil or resolvedMode == "auto" then resolvedMode = self:DetectDefaultMode(inst) end
