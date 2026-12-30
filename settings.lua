@@ -189,7 +189,7 @@ function AzerothCompendium:RefreshSettingsLanguage()
 
     if acoset and acoset.search and acoset.search.Hint then acoset.search.Hint:SetText(AzerothCompendium:Trans("LID_SEARCH")) end
     if acoset and acoset.language then acoset.language:SetValue(AzerothCompendium:GetLanguage()) end
-    if acoset and acoset.design then acoset.design:SetValue(AzerothCompendium:GetDesign()) end
+    if acoset and acoset.designDropdown then acoset.designDropdown:SetValue(AzerothCompendium:GetDesign()) end
     if acoset and acoset.scale then acoset.scale.Label:SetText(format("%s: %d%%", AzerothCompendium:Trans("LID_SCALE"), acoset.scale.value)) end
 end
 
@@ -207,7 +207,6 @@ function AzerothCompendium:SyncSettingsAppearance()
     if acoset.SetDesign then acoset:SetDesign(design) end
     if acoset.SyncDesignControl then acoset:SyncDesignControl(design) end
     if acoset.language then acoset.language:SetValue(AzerothCompendium:GetLanguage()) end
-    if acoset.design then acoset.design:SetValue(design) end
 end
 
 function AzerothCompendium:SyncSettingsQuestWidget()
@@ -526,8 +525,7 @@ function AzerothCompendium:CreateCompendiumSettings(parent, target)
         ["whatsNew"] = AzerothCompendium.WhatsNew,
         ["whatsNewAdded"] = "2026-12-28"
     })
-    acoset.design = acoset.designDropdown
-    if acoset.design then tinsert(labels, {acoset.design.Label, acoset.design.uiElement, "LID_DESIGN"}) end
+    if acoset.designDropdown then tinsert(labels, {acoset.designDropdown.Label, acoset.designDropdown.uiElement, "LID_DESIGN"}) end
 
     acoset.language = acoset:AddDropdown({
         ["label"] = "LID_LANGUAGE",
