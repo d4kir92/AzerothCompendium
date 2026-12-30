@@ -145,6 +145,7 @@ end
 
 local function AddTooltip(widget, titleKey, descKey)
     if widget == nil then return widget end
+    if acoset ~= nil and acoset.AddTooltip ~= nil then return acoset:AddTooltip(widget, titleKey, descKey) end
     widget:HookScript("OnEnter", function(sel)
         if GameTooltip == nil then return end
         GameTooltip:SetOwner(sel, "ANCHOR_RIGHT")
