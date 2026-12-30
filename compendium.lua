@@ -3797,8 +3797,11 @@ function AzerothCompendium:UpdateBossUnlockButton(row, boss)
 end
 
 function MapPins.FindLevel(maps, artID)
+    if artID == nil then return nil end
+    local artNum = tonumber(artID)
     for index, info in ipairs(maps or {}) do
-        if info.id == artID then return index end
+        local id = info.id or info.key
+        if id == artID or (artNum ~= nil and tonumber(id) == artNum) then return index end
     end
     return nil
 end
@@ -13670,8 +13673,8 @@ function MapPins.ShowArgMenu(owner, entry)
         end
     elseif entry[1] == "level" then
         for index, info in ipairs(targetMaps) do
-            local id = info.id or info.key
-            if id ~= entry.art then tinsert(options, {format("%s (%d)", info.name or GetMapLevelLabel(targetMaps, index), id), id}) end
+            local id = tonumber(info.id or info.key) or info.id or info.key
+            if id ~= entry.art and tostring(id) ~= tostring(entry.art) then tinsert(options, {format("%s (%s)", info.name or GetMapLevelLabel(targetMaps, index), tostring(id)), id}) end
         end
     end
 
@@ -13698,8 +13701,8 @@ function MapPins.ShowMapMenu(owner, entry)
     local maps = target and target.levels or GetInstanceMaps() or {}
     local options = {}
     for index, info in ipairs(maps) do
-        local id = info.id or info.key
-        tinsert(options, {format("%s (%d)", info.name or GetMapLevelLabel(maps, index), id), id})
+        local id = tonumber(info.id or info.key) or info.id or info.key
+        tinsert(options, {format("%s (%s)", info.name or GetMapLevelLabel(maps, index), tostring(id)), id})
     end
 
     MapPins.ShowMenu(owner, options, entry.art, function(value)
@@ -13716,6 +13719,7 @@ function MapPins.ShowMenu(owner, options, current, onSelect)
         tinsert(entries, {
             text = label,
             checked = current == option[2],
+            radio = true,
             func = function() onSelect(option[2]) end
         })
     end
@@ -14700,7 +14704,7 @@ function MapPins.DebugRefresh()
     local levelIdx = MapPins.FindLevel(maps, entry.art)
     local mapInfo = levelIdx == nil and C_Map ~= nil and C_Map.GetMapInfo ~= nil and C_Map.GetMapInfo(entry.art) or nil
     local mapLabel = levelIdx ~= nil and GetMapLevelLabel(maps, levelIdx) or (mapInfo and mapInfo.name) or "Zone"
-    MapPins.editor.map:SetText(format("Map: %s (%d)", mapLabel, entry.art))
+    MapPins.editor.map:SetText(format("Map: %s (%s)", mapLabel, tostring(entry.art)))
     MapPins.editor.arg:SetShown(entry[1] ~= "entrance")
     if isBoss then
         MapPins.editor.arg:SetText(format("Boss: %s (%d)", MapPins.GetNpcName(entry[4]) or "?", entry[4]))
@@ -14719,7 +14723,7 @@ function MapPins.DebugRefresh()
             MapPins.editor.arg:SetText("Item: pick from list or enter ID")
         end
     elseif entry[1] == "level" then
-        MapPins.editor.arg:SetText(format("To: %s (%d)", GetMapLevelLabel(maps, MapPins.FindLevel(maps, entry[4])), entry[4]))
+        MapPins.editor.arg:SetText(format("To: %s (%s)", GetMapLevelLabel(maps, MapPins.FindLevel(maps, entry[4])), tostring(entry[4])))
     elseif entry[1] == "queststart" or entry[1] == "questend" then
         MapPins.editor.arg:SetText(format("Quest: %s (%d)", AzerothCompendium:GetQuestNameByID(entry[4]), entry[4]))
     elseif isCustom then
