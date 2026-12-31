@@ -2448,18 +2448,159 @@ local function IsQuestForOpposingFaction(questID)
 end
 
 local questVariants = {}
+local exclusivePreAnyPeers = nil
+local preAnySiblings = nil
+local wingToParentCache = nil
+
+local function BuildPreAnyCaches()
+    if exclusivePreAnyPeers ~= nil then return exclusivePreAnyPeers, preAnySiblings end
+    exclusivePreAnyPeers = {}
+    preAnySiblings = {}
+    local excl = AzerothCompendium.QUESTEXCLUSIVE or {}
+    local exclMap = {}
+    for qid, others in pairs(excl) do
+        exclMap[qid] = exclMap[qid] or {}
+        for _, other in ipairs(others) do
+            exclMap[qid][other] = true
+            exclMap[other] = exclMap[other] or {}
+            exclMap[other][qid] = true
+        end
+    end
+
+    for _, list in pairs(AzerothCompendium.QUESTPREANY or {}) do
+        for i = 1, #list do
+            local a = list[i]
+            for j = i + 1, #list do
+                local b = list[j]
+                preAnySiblings[a] = preAnySiblings[a] or {}
+                preAnySiblings[a][b] = true
+                preAnySiblings[b] = preAnySiblings[b] or {}
+                preAnySiblings[b][a] = true
+                if exclMap[a] and exclMap[a][b] then
+                    exclusivePreAnyPeers[a] = exclusivePreAnyPeers[a] or {}
+                    exclusivePreAnyPeers[a][b] = true
+                    exclusivePreAnyPeers[b] = exclusivePreAnyPeers[b] or {}
+                    exclusivePreAnyPeers[b][a] = true
+                end
+            end
+        end
+    end
+
+    return exclusivePreAnyPeers, preAnySiblings
+end
+
+local function AreQuestSiblingAlternatives(a, b)
+    if a == b then return true end
+    local excl = AzerothCompendium.QUESTEXCLUSIVE
+    if excl then
+        if excl[a] then
+            for _, other in ipairs(excl[a]) do
+                if other == b then return true end
+            end
+        end
+        if excl[b] then
+            for _, other in ipairs(excl[b]) do
+                if other == a then return true end
+            end
+        end
+    end
+
+    local _, siblings = BuildPreAnyCaches()
+    if siblings[a] and siblings[a][b] then return true end
+    local classes = AzerothCompendium.QUESTCLASSES
+    if classes and bit then
+        local ca, cb = classes[a], classes[b]
+        if ca and cb and ca > 0 and cb > 0 and bit.band(ca, cb) == 0 then return true end
+    end
+
+    return false
+end
+
+local function IsSameInstanceID(inst, targetInstID)
+    if inst == nil or targetInstID == nil then return false end
+    local rootID = inst.parentID or inst.id
+    if targetInstID == inst.id or targetInstID == rootID then return true end
+    if wingToParentCache == nil then
+        wingToParentCache = {}
+        for parentID, data in pairs(AzerothCompendium.INSTANCEWINGS or {}) do
+            if type(data) == "table" and type(data.wings) == "table" then
+                for _, wing in ipairs(data.wings) do
+                    if wing and wing.id then wingToParentCache[wing.id] = parentID end
+                end
+            end
+        end
+    end
+
+    return wingToParentCache[targetInstID] ~= nil and wingToParentCache[targetInstID] == rootID
+end
+
+function AzerothCompendium:GetQuestBreadcrumbTarget(questID)
+    return AzerothCompendium.QUESTBREADCRUMBS and AzerothCompendium.QUESTBREADCRUMBS[questID] or nil
+end
+
+function AzerothCompendium:IsQuestOptional(questID)
+    return AzerothCompendium:GetQuestBreadcrumbTarget(questID) ~= nil
+end
+
+function AzerothCompendium:IsQuestBreadcrumbSkipped(questID, node)
+    local targetID = AzerothCompendium:GetQuestBreadcrumbTarget(questID)
+    if targetID == nil then return false end
+    if AzerothCompendium:IsQuestCompleted(questID) or AzerothCompendium:IsQuestActive(questID) then return false end
+    if AzerothCompendium:IsQuestCompleted(targetID) or AzerothCompendium:IsQuestActive(targetID) then return true end
+    if node ~= nil and node.children then
+        local seen, stack = {[node] = true}, {}
+        for _, child in ipairs(node.children) do
+            if not seen[child] then
+                seen[child] = true
+                tinsert(stack, child)
+            end
+        end
+        while #stack > 0 do
+            local cur = tremove(stack)
+            if cur.id ~= questID and not cur.step and (AzerothCompendium:IsQuestCompleted(cur.id) or AzerothCompendium:IsQuestActive(cur.id)) then return true end
+            for _, child in ipairs(cur.children or {}) do
+                if not seen[child] then
+                    seen[child] = true
+                    tinsert(stack, child)
+                end
+            end
+        end
+    end
+
+    return false
+end
+
 function AzerothCompendium:GetQuestVariants(questID)
     local variants = questVariants[questID]
     if variants then return variants end
-    variants = {questID}
+    local excl = AzerothCompendium.QUESTEXCLUSIVE
+    if excl == nil or excl[questID] == nil then
+        variants = {questID}
+        questVariants[questID] = variants
+        return variants
+    end
+
     local names = AzerothCompendium.QUESTNAMES or {}
-    local name = names[questID]
-    for _, other in ipairs(AzerothCompendium.QUESTEXCLUSIVE and AzerothCompendium.QUESTEXCLUSIVE[questID] or {}) do
-        if name ~= nil and names[other] == name then tinsert(variants, other) end
+    local peers = BuildPreAnyCaches()
+    local seen = {[questID] = true}
+    local queue = {questID}
+    variants = {questID}
+    while #queue > 0 do
+        local cur = tremove(queue)
+        local curName = names[cur]
+        for _, other in ipairs(excl[cur] or {}) do
+            if not seen[other] and ((curName ~= nil and names[other] == curName) or (peers[cur] and peers[cur][other])) then
+                seen[other] = true
+                tinsert(variants, other)
+                tinsert(queue, other)
+            end
+        end
     end
 
     table.sort(variants)
-    questVariants[questID] = variants
+    for _, id in ipairs(variants) do
+        questVariants[id] = variants
+    end
 
     return variants
 end
@@ -2749,15 +2890,22 @@ function AzerothCompendium:GetQuestCanonicalID(questID, playerOnly)
     if excl == nil or excl[questID] == nil then return questID end
     local variants = AzerothCompendium:GetQuestVariants(questID)
     if #variants == 1 then return questID end
+    local activeFallback = nil
+    local classFallback = nil
     local fallback = nil
     for _, id in ipairs(variants) do
         if not IsQuestHidden(id, playerOnly) then
-            if AzerothCompendium:IsQuestForPlayerClass(id) then return id end
+            local forClass = AzerothCompendium:IsQuestForPlayerClass(id)
+            if IsSingleQuestCompleted(id) or IsSingleQuestActive(id) then
+                if forClass then return id end
+                activeFallback = activeFallback or id
+            end
+            if forClass and classFallback == nil then classFallback = id end
             fallback = fallback or id
         end
     end
 
-    return fallback or questID
+    return activeFallback or classFallback or fallback or questID
 end
 
 local questFollowUps = nil
@@ -2774,9 +2922,24 @@ local function GetQuestFollowUps()
         tinsert(questFollowUps[parentID], childID)
     end
 
+    local function AddParents(parents, childID)
+        for _, parentID in ipairs(parents) do
+            if not AreQuestSiblingAlternatives(parentID, childID) then Add(parentID, childID) end
+        end
+    end
+
     for _, chain in pairs(AzerothCompendium.QUESTCHAINS or {}) do
-        for index = 2, #chain do
-            Add(chain[index - 1], chain[index])
+        local prevPrev = nil
+        local prevGroup = {}
+        for _, chainID in ipairs(chain) do
+            if #prevGroup > 0 and AreQuestSiblingAlternatives(prevGroup[1], chainID) then
+                if prevPrev then AddParents(prevPrev, chainID) end
+                tinsert(prevGroup, chainID)
+            else
+                AddParents(prevGroup, chainID)
+                prevPrev = prevGroup
+                prevGroup = {chainID}
+            end
         end
     end
 
@@ -3305,6 +3468,13 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         tinsert(parent.children, child)
     end
 
+    local function LinkParents(parents, childID)
+        if parents == nil then return end
+        for _, parentID in ipairs(parents) do
+            if not AreQuestSiblingAlternatives(parentID, childID) then Link(parentID, childID) end
+        end
+    end
+
     local visited = {}
     local function Visit(id)
         id = Canonical(id)
@@ -3313,11 +3483,18 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         GetNode(id)
         local chain = AzerothCompendium.QUESTCHAINS and AzerothCompendium.QUESTCHAINS[id]
         if chain then
-            local previous = nil
+            local prevPrev = nil
+            local prevGroup = {}
             for _, chainID in ipairs(chain) do
                 if not IsHidden(chainID) then
-                    if previous ~= nil then Link(previous, chainID) end
-                    previous = chainID
+                    if #prevGroup > 0 and AreQuestSiblingAlternatives(prevGroup[1], chainID) then
+                        LinkParents(prevPrev, chainID)
+                        tinsert(prevGroup, chainID)
+                    else
+                        LinkParents(prevGroup, chainID)
+                        prevPrev = prevGroup
+                        prevGroup = {chainID}
+                    end
                 end
 
                 if chainID == id then break end
@@ -3479,7 +3656,23 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     local inside = AzerothCompendium.QUESTINSIDE or {}
     local startInside = AzerothCompendium.QUESTSTARTINSIDE or {}
     local afterInstance = AzerothCompendium.QUESTAFTERINSTANCE or {}
+    local givers = AzerothCompendium.QUESTGIVERS or {}
     local enders = AzerothCompendium.QUESTENDERS or {}
+    local function IsStartInThisInstance(id)
+        if startInside[id] ~= true then return false end
+        local giver = givers[id]
+        if giver ~= nil and giver[7] ~= nil then return IsSameInstanceID(inst, giver[7]) end
+
+        return inInstance[id] ~= nil
+    end
+
+    local function IsEndInThisInstance(id, fallback)
+        local ender = enders[id]
+        if ender ~= nil then return ender[7] ~= nil and IsSameInstanceID(inst, ender[7]) end
+
+        return fallback
+    end
+
     local function HasInstanceAncestor(node, cache, stack)
         if cache[node] ~= nil then return cache[node] end
         if stack[node] then return false end
@@ -3487,8 +3680,8 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         local result = false
         for _, parent in ipairs(node.parents) do
             local id = parent.id
-            local endInside = enders[id] and enders[id][7] ~= nil
-            local hasInstanceStep = parent.instance and (inside[id] ~= false or startInside[id] or endInside or afterInstance[id])
+            local endInside = IsEndInThisInstance(id, false)
+            local hasInstanceStep = parent.instance and (inside[id] ~= false or IsStartInThisInstance(id) or endInside or afterInstance[id])
             if hasInstanceStep or HasInstanceAncestor(parent, cache, stack) then result = true end
         end
 
@@ -3506,11 +3699,10 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         local split = splitObjectives[id]
         local doInside = split ~= nil or inside[id]
         if doInside == nil then doInside = not HasInstanceAncestor(node, instanceAncestors, {}) end
-        local endInside = doInside
-        if enders[id] then endInside = enders[id][7] ~= nil end
+        local endInside = IsEndInThisInstance(id, doInside)
         local groups = {}
         local seenInside = false
-        for index, phaseInside in ipairs({startInside[id] == true, doInside, endInside}) do
+        for index, phaseInside in ipairs({IsStartInThisInstance(id), doInside, endInside}) do
             local section = phaseInside and 3 or seenInside and 4 or 2
             if phaseInside then seenInside = true end
             local group = groups[#groups]
@@ -3561,30 +3753,34 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
     end
 
     local isSet = inst ~= nil and inst.type == "sets"
+    local baseInfo = {}
     for _, node in ipairs(list) do
         IsBottom(node, {})
         node.outside = nil
+        node.run = 1
+        node.unlocksNextRun = nil
         if isSet then
-            node.section = 2
+            baseInfo[node] = {kind = "set", touchesIn = false, endsOut = false}
         elseif attuneSet[node.id] and not node.instance then
-            node.section = 1
+            baseInfo[node] = {kind = "attune", touchesIn = false, endsOut = false}
         elseif node.instance and afterInstance[node.id] then
-            node.section = 4
+            baseInfo[node] = {kind = "after", touchesIn = false, endsOut = true}
         elseif node.instance then
             local groups = GetPhaseGroups(node)
-            node.section = groups[#groups].section
-            if #groups > 1 then
-                node.groups = groups
-                node.phases = groups[#groups]
+            local touchesIn = false
+            for _, group in ipairs(groups) do
+                if group.section == 3 then touchesIn = true end
             end
-        elseif startInside[node.id] then
-            node.section = 3
+            local endsOut = groups[#groups].section == 4
+            baseInfo[node] = {kind = "instance", groups = groups, touchesIn = touchesIn, endsOut = endsOut}
+        elseif IsStartInThisInstance(node.id) then
+            baseInfo[node] = {kind = "startInside", touchesIn = true, endsOut = not IsEndInThisInstance(node.id, false)}
         elseif HasInstanceAncestor(node, instanceAncestors, {}) then
-            node.section = 4
+            baseInfo[node] = {kind = "after", touchesIn = false, endsOut = true}
         elseif node.bottom and not LeadsToInstance(node, {}) then
-            node.section = 4
+            baseInfo[node] = {kind = "after", touchesIn = false, endsOut = true}
         else
-            node.section = 2
+            baseInfo[node] = {kind = "before", touchesIn = false, endsOut = false}
         end
 
         if node.step then
@@ -3593,6 +3789,117 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         else
             node.name = node.quest and AzerothCompendium:GetQuestName(node.quest) or AzerothCompendium:GetQuestNameByID(node.id)
             node.level = AzerothCompendium:GetQuestRecommendedLevel(node.quest or node.id)
+        end
+    end
+
+    local function FirstNonAttuneSection(groups)
+        for _, group in ipairs(groups) do
+            if group.section >= 2 then return group.section end
+        end
+
+        return nil
+    end
+
+    local function ShiftGroups(groups, offset, fixedSection)
+        for _, group in ipairs(groups) do
+            if group.section >= 2 then
+                group.section = fixedSection or (group.section + offset)
+            end
+        end
+    end
+
+    local secMemo = {}
+    local function CalcNodeLayout(node, stack)
+        local cached = secMemo[node]
+        if cached ~= nil then return cached end
+        if stack[node] then return {run = 1, section = 2, endSec = 2} end
+        stack[node] = true
+        local parentEnd = 2
+        for _, parent in ipairs(node.parents) do
+            local pInfo = baseInfo[parent]
+            if pInfo == nil or pInfo.kind ~= "attune" then
+                local pLayout = CalcNodeLayout(parent, stack)
+                if pLayout.endSec > parentEnd then parentEnd = pLayout.endSec end
+            end
+        end
+
+        local info = baseInfo[node]
+        local layout
+        if isSet then
+            layout = {run = 1, section = 2, endSec = 2}
+        elseif info.kind == "attune" then
+            layout = {run = 1, section = 1, endSec = 1}
+        elseif info.kind == "before" or info.kind == "after" then
+            local minSec = info.kind == "after" and math.max(4, parentEnd) or parentEnd
+            local sec = (minSec % 2 == 1) and (minSec + 1) or minSec
+            local run = sec <= 2 and 1 or math.floor((sec - 2) / 2)
+            layout = {run = run, section = sec, endSec = sec}
+        elseif info.kind == "startInside" then
+            local minSec = math.max(3, parentEnd)
+            local sec = (minSec % 2 == 0) and (minSec + 1) or minSec
+            layout = {run = math.floor((sec - 1) / 2), section = sec, endSec = sec}
+        else
+            local groups = info.groups
+            local firstSec = FirstNonAttuneSection(groups)
+            if firstSec == nil then
+                layout = {run = 1, section = 1, endSec = 1, groups = groups}
+            elseif not info.touchesIn then
+                local minSec = math.max(firstSec, parentEnd)
+                local sec = (minSec % 2 == 1) and (minSec + 1) or minSec
+                local run = sec <= 2 and 1 or math.floor((sec - 2) / 2)
+                ShiftGroups(groups, 0, sec)
+                layout = {run = run, section = sec, endSec = sec, groups = groups}
+            else
+                local run = parentEnd > firstSec and (math.ceil((parentEnd - firstSec) / 2) + 1) or 1
+                local offset = (run - 1) * 2
+                if offset > 0 then ShiftGroups(groups, offset) end
+                local endSec = groups[#groups].section
+                layout = {run = run, section = endSec, endSec = endSec, groups = groups}
+            end
+        end
+
+        stack[node] = nil
+        secMemo[node] = layout
+
+        return layout
+    end
+
+    local maxDescRunMemo = {}
+    local function MaxDescendantInsideRun(node, stack)
+        local cached = maxDescRunMemo[node]
+        if cached ~= nil then return cached end
+        if stack[node] then return 0 end
+        stack[node] = true
+        local best = 0
+        for _, child in ipairs(node.children) do
+            local cInfo = baseInfo[child]
+            if cInfo and cInfo.touchesIn and (child.run or 1) > best then best = child.run or 1 end
+            local sub = MaxDescendantInsideRun(child, stack)
+            if sub > best then best = sub end
+        end
+
+        stack[node] = nil
+        maxDescRunMemo[node] = best
+
+        return best
+    end
+
+    for _, node in ipairs(list) do
+        local layout = CalcNodeLayout(node, {})
+        node.run = layout.run
+        node.section = layout.section
+        if layout.groups and #layout.groups > 1 then
+            node.groups = layout.groups
+            node.phases = layout.groups[#layout.groups]
+        end
+    end
+
+    if not isSet then
+        for _, node in ipairs(list) do
+            local info = baseInfo[node]
+            if info and info.touchesIn and MaxDescendantInsideRun(node, {}) > (node.run or 1) then
+                node.unlocksNextRun = (node.run or 1) + 1
+            end
         end
     end
 
@@ -3669,6 +3976,8 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
                     bottom = false,
                     section = node.groups[index].section,
                     phases = node.groups[index],
+                    run = node.run,
+                    unlocksNextRun = node.unlocksNextRun,
                     name = node.name,
                     nameIndex = node.nameIndex,
                     level = node.level,
@@ -3702,6 +4011,19 @@ function AzerothCompendium:GetInstanceQuestGraph(inst, filter, hideCompleted, pl
         tinsert(list, copy)
     end
 
+    local maxRun = 1
+    local sectionCount = 4
+    for _, node in ipairs(list) do
+        local sec = node.section or 2
+        if sec > sectionCount then sectionCount = sec end
+        if sec >= 3 and sec % 2 == 1 then
+            local run = math.floor((sec - 1) / 2)
+            if run > maxRun then maxRun = run end
+        end
+    end
+
+    list.maxRun = maxRun
+    list.sectionCount = sectionCount
     list.attunement = attunement
 
     return list
@@ -4309,7 +4631,7 @@ function AzerothCompendium:GetInstanceCompletion(inst)
     local done = 0
     local total = 0
     for _, quest in ipairs(quests) do
-        if not AzerothCompendium:IsQuestIgnored(quest[1]) then
+        if not AzerothCompendium:IsQuestIgnored(quest[1]) and not AzerothCompendium:IsQuestOptional(quest[1]) then
             total = total + 1
             if AzerothCompendium:IsQuestCompleted(quest[1]) then done = done + 1 end
         end
@@ -7064,7 +7386,7 @@ function AzerothCompendium:IsQuestStartAcceptable(qid)
     local data = AzerothCompendium:GetQuestDataByID(qid)
     local side = data ~= nil and data[3] or (AzerothCompendium.QUESTSIDES and AzerothCompendium.QUESTSIDES[qid])
     if side ~= nil and not AzerothCompendium:IsQuestSideVisible(side) then return false end
-    if AzerothCompendium:IsQuestCompleted(qid) or AzerothCompendium:IsQuestActive(qid) then return false end
+    if AzerothCompendium:IsQuestCompleted(qid) or AzerothCompendium:IsQuestActive(qid) or AzerothCompendium:IsQuestBreadcrumbSkipped(qid) then return false end
     if not AzerothCompendium:IsQuestForPlayerClass(qid) then return false end
     if not AzerothCompendium:IsQuestForPlayerProfession(qid) then return false end
     local reqLevel = AzerothCompendium:GetQuestRequiredLevel(qid)
@@ -7086,7 +7408,7 @@ function AzerothCompendium:IsQuestStartAcceptable(qid)
         end
     end
     for _, prereqID in ipairs(AzerothCompendium.QUESTPREREQUISITES and AzerothCompendium.QUESTPREREQUISITES[qid] or {}) do
-        if (anySet == nil or not anySet[prereqID]) and not AzerothCompendium:IsQuestCompleted(prereqID) then return false end
+        if (anySet == nil or not anySet[prereqID]) and not AzerothCompendium:IsQuestOptional(prereqID) and not AzerothCompendium:IsQuestCompleted(prereqID) then return false end
     end
     if hasAny then
         local anyDone = false

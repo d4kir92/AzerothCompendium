@@ -66,16 +66,62 @@ local SECTION_COUNT = 4
 local SECTION_TITLES = {"LID_QUESTTREEATTUNE", "LID_QUESTTREESTART", "LID_QUESTTREEINSTANCE", "LID_QUESTTREEAFTER"}
 local SECTION_EMPTY = {"LID_NOENTRIES", "LID_QUESTTREENOSTART", "LID_NOENTRIES", "LID_QUESTTREENOAFTER"}
 
-local function GetSectionTitleKey(section, attunement)
-    if section == 1 and attunement ~= nil and attunement.optional == true and (attunement.summonsBoss ~= nil or attunement.unlocksBosses ~= nil) then return "LID_QUESTTREEEXTRABOSS" end
-
-    return SECTION_TITLES[section] or SECTION_TITLES[2]
+local function IsInsideSection(section)
+    return section ~= nil and section >= 3 and section % 2 == 1
 end
 
-local function GetSectionInfoKey(section, attunement)
-    if section == 1 and attunement ~= nil and attunement.optional == true and (attunement.summonsBoss ~= nil or attunement.unlocksBosses ~= nil) then return "LID_QUESTSECTIONINFOEXTRABOSS" end
+local function GetGraphSectionCount(graph)
+    return graph and graph.sectionCount or SECTION_COUNT
+end
 
-    return "LID_QUESTSECTIONINFO" .. (section or 2)
+local function GetGraphMaxRun(graph)
+    return graph and graph.maxRun or 1
+end
+
+local function GetSectionTitle(section, graph)
+    local attunement = graph and graph.attunement
+    if section == 1 and attunement ~= nil and attunement.optional == true and (attunement.summonsBoss ~= nil or attunement.unlocksBosses ~= nil) then
+        return AzerothCompendium:Trans("LID_QUESTTREEEXTRABOSS")
+    end
+
+    if section == nil or section <= 2 then return AzerothCompendium:Trans(SECTION_TITLES[section] or SECTION_TITLES[2]) end
+    local maxRun = GetGraphMaxRun(graph)
+    if maxRun <= 1 then return AzerothCompendium:Trans(SECTION_TITLES[section] or SECTION_TITLES[4]) end
+    if IsInsideSection(section) then
+        local run = floor((section - 1) / 2)
+        return format(AzerothCompendium:Trans("LID_QUESTTREERUNINSTANCE"), run)
+    end
+
+    local run = floor((section - 2) / 2)
+    if run < maxRun then return format(AzerothCompendium:Trans("LID_QUESTTREERUNAFTERPREP"), run, run + 1) end
+
+    return format(AzerothCompendium:Trans("LID_QUESTTREERUNAFTER"), run)
+end
+
+local function GetSectionInfoText(section, graph)
+    local attunement = graph and graph.attunement
+    if section == 1 and attunement ~= nil and attunement.optional == true and (attunement.summonsBoss ~= nil or attunement.unlocksBosses ~= nil) then
+        return AzerothCompendium:Trans("LID_QUESTSECTIONINFOEXTRABOSS")
+    end
+
+    if section == nil or section <= 2 then return AzerothCompendium:Trans("LID_QUESTSECTIONINFO" .. (section or 2)) end
+    local maxRun = GetGraphMaxRun(graph)
+    if maxRun <= 1 then return AzerothCompendium:Trans("LID_QUESTSECTIONINFO" .. (section == 3 and 3 or 4)) end
+    if IsInsideSection(section) then
+        local run = floor((section - 1) / 2)
+        if run == 1 then return AzerothCompendium:Trans("LID_QUESTSECTIONINFO3") .. "\n\n" .. AzerothCompendium:Trans("LID_QUESTTREEMULTIRUNTIP") end
+
+        return format(AzerothCompendium:Trans("LID_QUESTSECTIONINFORUNINSIDE"), run)
+    end
+
+    local run = floor((section - 2) / 2)
+    if run < maxRun then return format(AzerothCompendium:Trans("LID_QUESTSECTIONINFORUNAFTERPREP"), run, run + 1) end
+
+    return AzerothCompendium:Trans("LID_QUESTSECTIONINFO4")
+end
+
+local function GetSectionEmptyText(section)
+    return AzerothCompendium:Trans(SECTION_EMPTY[section] or (IsInsideSection(section) and "LID_NOENTRIES" or "LID_QUESTTREENOAFTER"))
 end
 local KEY_LINE_H = 22
 local KEY_OWNED_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
@@ -105,6 +151,7 @@ local STATUS_ICON = {
     ["open"] = {"Interface\\GossipFrame\\AvailableQuestIcon", false},
     ["lowlevel"] = {"Interface\\GossipFrame\\AvailableQuestIcon", true},
     ["locked"] = {"Interface\\LFGFrame\\UI-LFG-ICON-LOCK", false},
+    ["skipped"] = {"Interface\\RaidFrame\\ReadyCheck-Ready", true, {0.55, 0.55, 0.58}},
     ["ignored"] = {"Interface\\RaidFrame\\ReadyCheck-NotReady", false, {0.9, 0.35, 0.35}}
 }
 
@@ -115,6 +162,7 @@ local STATUS_BORDER = {
     ["open"] = {0.35, 0.35, 0.38, 1},
     ["lowlevel"] = {0.35, 0.35, 0.38, 1},
     ["locked"] = {0.35, 0.35, 0.38, 1},
+    ["skipped"] = {0.35, 0.35, 0.38, 1},
     ["ignored"] = {0.65, 0.25, 0.25, 1}
 }
 
@@ -125,6 +173,7 @@ local STATUS_TEXT = {
     ["open"] = "LID_QUESTNOTACCEPTED",
     ["lowlevel"] = "LID_QUESTLOWLEVEL",
     ["locked"] = "LID_QUESTLOCKED",
+    ["skipped"] = "LID_QUESTSKIPPED",
     ["ignored"] = "LID_QUESTIGNORED"
 }
 
@@ -191,12 +240,14 @@ local function IsQuestLocked(node)
 
     local hasAny, anyDone = false, false
     for _, parent in ipairs(node.parents or {}) do
-        local completed = IsNodeDone(parent)
-        if anyOf[parent.id] then
-            hasAny = true
-            if completed then anyDone = true end
-        elseif not completed then
-            return true
+        if parent.step or not AzerothCompendium:IsQuestOptional(parent.id) then
+            local completed = IsNodeDone(parent)
+            if anyOf[parent.id] then
+                hasAny = true
+                if completed then anyDone = true end
+            elseif not completed then
+                return true
+            end
         end
     end
 
@@ -218,6 +269,8 @@ local function GetQuestStatus(questID, node)
         status = "ready"
     elseif AzerothCompendium:IsQuestActive(questID) then
         status = "active"
+    elseif AzerothCompendium:IsQuestBreadcrumbSkipped(questID, node) then
+        status = "skipped"
     elseif IsQuestLocked(node) then
         status = "locked"
     else
@@ -255,14 +308,14 @@ local function IsGatedByLaterSection(node, section)
     return false
 end
 
-local function LeadsToSection(node, targetSection)
+local function LeadsToInside(node)
     local seen, stack = {[node] = true}, {node}
     while #stack > 0 do
         local current = tremove(stack)
         for _, child in ipairs(current.children or {}) do
             if not seen[child] then
                 seen[child] = true
-                if (child.section or 2) == targetSection then return true end
+                if IsInsideSection(child.section) then return true end
                 tinsert(stack, child)
             end
         end
@@ -271,9 +324,9 @@ local function LeadsToSection(node, targetSection)
     return false
 end
 
-local function GraphHasSection(graph, targetSection)
+local function GraphHasInside(graph)
     for _, node in ipairs(graph or {}) do
-        if (node.section or 2) == targetSection then return true end
+        if IsInsideSection(node.section) then return true end
     end
 
     return false
@@ -281,8 +334,9 @@ end
 
 local function IsExcludedFromSectionProgress(node, section, hasInside)
     section = section or node.section or 2
+    if not node.step and AzerothCompendium:IsQuestOptional(node.id) then return true end
     if IsGatedByLaterSection(node, section) then return true end
-    if hasInside and section == 2 and not node.step and node.phases == nil and not LeadsToSection(node, 3) then return true end
+    if hasInside and section == 2 and not node.step and node.phases == nil and not LeadsToInside(node) then return true end
 
     return false
 end
@@ -390,13 +444,17 @@ local function AddQuestStatusToTooltip(questID, quest, node)
     local status = GetQuestStatus(questID, node)
     local ignored = AzerothCompendium:IsQuestIgnored(questID)
     local text = AzerothCompendium:Trans(STATUS_TEXT[status])
-    local color = status == "locked" and {1, 0.3, 0.3} or (status == "open" or status == "lowlevel") and {0.65, 0.65, 0.65} or STATUS_BORDER[status]
+    local color = status == "locked" and {1, 0.3, 0.3} or (status == "open" or status == "lowlevel" or status == "skipped") and {0.65, 0.65, 0.65} or STATUS_BORDER[status]
     if ignored then
         text = format("%s (%s)", text, AzerothCompendium:Trans("LID_QUESTIGNORED"))
         color = {0.9, 0.35, 0.35}
     end
 
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(_G.STATUS or "Status"), text, 0.9, 0.9, 0.9, color[1], color[2], color[3])
+    if AzerothCompendium:IsQuestOptional(questID) then GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTOPTIONALHINT")), 0.55, 0.8, 1, true) end
+    if node ~= nil and not node.step and node.unlocksNextRun ~= nil and not Spoiler.IsMasked(node) then
+        GameTooltip:AddLine(AzerothCompendium:GetCompendiumTooltipLabel(format(AzerothCompendium:Trans("LID_QUESTUNLOCKSNEXTRUN"), node.unlocksNextRun)), 1, 0.82, 0, true)
+    end
     quest = quest or AzerothCompendium:GetQuestDataByID(questID) or questID
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTREQUIREDLEVEL")), tostring(AzerothCompendium:GetQuestRequiredLevel(quest)), 0.9, 0.9, 0.9, 1, 0.82, 0)
     GameTooltip:AddDoubleLine(AzerothCompendium:GetCompendiumTooltipLabel(AzerothCompendium:Trans("LID_QUESTRECOMMENDEDLEVEL")), tostring(AzerothCompendium:GetQuestRecommendedLevel(quest)), 0.9, 0.9, 0.9, 1, 0.82, 0)
@@ -676,7 +734,7 @@ local function GetActiveQuestFallbackMapID(node, inst)
     else
         local objMapID = AzerothCompendium:GetQuestObjectiveLocation(id)
         if objMapID then return objMapID end
-        if node.section == 3 or (AzerothCompendium.QUESTINSIDE and AzerothCompendium.QUESTINSIDE[id] == true) then
+        if IsInsideSection(node.section) or (AzerothCompendium.QUESTINSIDE and AzerothCompendium.QUESTINSIDE[id] == true) then
             local entrance = inst and AzerothCompendium:GetInstanceEntrance(inst)
             if entrance and entrance[1] then return entrance[1] end
         end
@@ -907,6 +965,10 @@ local function CreateNode(canvas, tree)
     node.requiredRepText:SetJustifyH("LEFT")
     node.requiredRepText:SetWordWrap(false)
     node.requiredRepText:SetTextColor(0.75, 0.75, 0.75)
+    node.optionalText = node:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    node.optionalText:SetJustifyH("LEFT")
+    node.optionalText:SetWordWrap(false)
+    node.optionalText:SetTextColor(0.55, 0.8, 1)
     node.phaseText = node:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     node.phaseText:SetJustifyH("LEFT")
     node.phaseText:SetWordWrap(false)
@@ -1076,6 +1138,7 @@ local function GetNodeHeight(node, metrics, width, tree)
     if AzerothCompendium:GetQuestProfessionText(node.id) then height = height + TEXT_LINE_H end
     if not Spoiler.IsMasked(node) and AzerothCompendium:GetQuestRequiredItem(node.id) then height = height + TEXT_LINE_H end
     if AzerothCompendium:GetQuestRequiredReputation(node.id) then height = height + TEXT_LINE_H end
+    if not node.step and AzerothCompendium:IsQuestOptional(node.id) then height = height + TEXT_LINE_H end
 
     return height
 end
@@ -1104,7 +1167,7 @@ local function UpdateNode(button, node, width, metrics)
     button.statusIcon:SetDesaturated(statusIcon[2])
     local tint = statusIcon[3]
     button.statusIcon:SetVertexColor(tint and tint[1] or 1, tint and tint[2] or 1, tint and tint[3] or 1)
-    button:SetAlpha(ignored and 0.6 or 1)
+    button:SetAlpha(ignored and 0.6 or status == "skipped" and 0.65 or 1)
     local color = GetQuestDifficultyColorCode(node.level)
     local prefix = ""
     local masked = Spoiler.IsMasked(node)
@@ -1162,6 +1225,7 @@ local function UpdateNode(button, node, width, metrics)
         button.professionText:Hide()
         button.requiredItemText:Hide()
         button.requiredRepText:Hide()
+        button.optionalText:Hide()
         button.noteText:Hide()
         button.phaseText:Hide()
         button.providedLabel:Hide()
@@ -1241,6 +1305,15 @@ local function UpdateNode(button, node, width, metrics)
         y = y + TEXT_LINE_H
     else
         button.requiredRepText:Hide()
+    end
+
+    if not node.step and AzerothCompendium:IsQuestOptional(node.id) then
+        PlaceLine(button.optionalText, button, y, TEXT_LINE_H)
+        button.optionalText:SetText(AzerothCompendium:Trans(status == "skipped" and "LID_QUESTSKIPPED" or "LID_OPTIONAL"))
+        button.optionalText:Show()
+        y = y + TEXT_LINE_H
+    else
+        button.optionalText:Hide()
     end
 
     if note then
@@ -1462,29 +1535,32 @@ local function BuildComponents(nodes, include)
     return components
 end
 
-local function ArrangeComponent(component)
+local function ArrangeComponent(component, sectionCount)
+    sectionCount = sectionCount or SECTION_COUNT
     local layers = {}
-    for section = 1, SECTION_COUNT do
+    for section = 1, sectionCount do
         layers[section] = {}
     end
 
     for _, node in ipairs(component.nodes) do
         local list = layers[node.section]
-        for index = #list + 1, node.layer + 1 do
-            list[index] = {}
-        end
+        if list then
+            for index = #list + 1, node.layer + 1 do
+                list[index] = {}
+            end
 
-        tinsert(list[node.layer + 1], node)
+            tinsert(list[node.layer + 1], node)
+        end
     end
 
     component.layers = {}
-    for section = 1, SECTION_COUNT do
+    for section = 1, sectionCount do
         component.layers[section] = #layers[section]
     end
 
     local placed = {}
     local width = 1
-    for section = 1, SECTION_COUNT do
+    for section = 1, sectionCount do
         for _, layer in ipairs(layers[section]) do
             for _, node in ipairs(layer) do
                 local sum = 0
@@ -1544,7 +1620,7 @@ local function CreateBox(canvas, titleText, tree)
     box.title = box.header:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     local font, size = box.title:GetFont()
     if font then box.title:SetFont(font, (size or 16) + 1, "OUTLINE") end
-    box.info = AzerothCompendium:CreateInfoButton(box.header, function() return AzerothCompendium:Trans(GetSectionTitleKey(box.section, tree and tree.graph and tree.graph.attunement)) end, function() return AzerothCompendium:Trans(GetSectionInfoKey(box.section, tree and tree.graph and tree.graph.attunement)) end)
+    box.info = AzerothCompendium:CreateInfoButton(box.header, function() return GetSectionTitle(box.section, tree and tree.graph) end, function() return GetSectionInfoText(box.section, tree and tree.graph) end)
     box.info:SetPoint("RIGHT", box.header, "RIGHT", -8, 0)
     box.title:SetPoint("LEFT", box.header, "LEFT", 8, 0)
     box.title:SetPoint("RIGHT", box.info, "LEFT", -4, 0)
@@ -1959,6 +2035,74 @@ local function UpdateKeyLine(line, attunement, box, headerH)
     line:Show()
 end
 
+local function ShowMultiRunTipTooltip(owner, tree)
+    local graph = tree and tree.graph
+    if graph == nil or GetGraphMaxRun(graph) < 2 then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(AzerothCompendium:Trans("LID_QUESTTREEMULTIRUNTIPTITLE"), 1, 0.82, 0)
+    GameTooltip:AddLine(AzerothCompendium:Trans("LID_QUESTTREEMULTIRUNTIP"), 1, 1, 1, true)
+    local seen = {}
+    local later = {}
+    for _, node in ipairs(graph) do
+        if not node.step and IsInsideSection(node.section) and (node.run or 1) >= 2 and not seen[node.id] then
+            seen[node.id] = true
+            tinsert(later, node)
+        end
+    end
+
+    table.sort(later, function(a, b)
+        if (a.run or 2) ~= (b.run or 2) then return (a.run or 2) < (b.run or 2) end
+
+        return SortNodes(a, b)
+    end)
+
+    if #later > 0 then
+        GameTooltip:AddLine(" ")
+        local limit = min(#later, 8)
+        for index = 1, limit do
+            local node = later[index]
+            local status = GetQuestStatus(node.id, node)
+            local icon = STATUS_ICON[status] and STATUS_ICON[status][1] or STATUS_ICON.open[1]
+            local runLabel = format(AzerothCompendium:Trans("LID_QUESTTREERUNLABEL"), node.run or 2)
+            GameTooltip:AddLine(format("|T%s:12:12:0:0|t |cffffd100%s:|r %s[%d] %s|r", icon, runLabel, GetQuestDifficultyColorCode(node.level), node.level or 0, Spoiler.Name(node)), 1, 1, 1)
+        end
+
+        if #later > limit then GameTooltip:AddLine(format("+%d ...", #later - limit), 0.7, 0.7, 0.7) end
+    end
+
+    GameTooltip:Show()
+end
+
+local function CreateMultiRunTip(box, tree)
+    local line = CreateFrame("Button", nil, box)
+    line:SetHeight(KEY_LINE_H)
+    line:RegisterForClicks("LeftButtonUp")
+    line.background = line:CreateTexture(nil, "BACKGROUND")
+    line.background:SetAllPoints(line)
+    line.background:SetColorTexture(1, 0.82, 0, 0.08)
+    line.icon = line:CreateTexture(nil, "ARTWORK")
+    line.icon:SetSize(STATUS_ICON_SIZE, STATUS_ICON_SIZE)
+    line.icon:SetPoint("LEFT", line, "LEFT", 6, 0)
+    line.icon:SetTexture("Interface\\FriendsFrame\\InformationIcon")
+    line.text = line:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    line.text:SetPoint("LEFT", line.icon, "RIGHT", 5, 0)
+    line.text:SetPoint("RIGHT", line, "RIGHT", -6, 0)
+    line.text:SetJustifyH("LEFT")
+    line.text:SetWordWrap(false)
+    line.text:SetTextColor(1, 0.86, 0.35)
+    line:SetScript("OnEnter", function(sel) ShowMultiRunTipTooltip(sel, tree) end)
+    line:SetScript("OnLeave", function() AzerothCompendium:HideGameTooltip() end)
+    line:SetScript("OnClick", function()
+        if tree.boxes and tree.boxes[5] and tree.boxes[5].collapsible then
+            tree.collapseOverride[5] = false
+            tree:Layout()
+        end
+    end)
+    line:Hide()
+
+    return line
+end
+
 local function IsListPrepEnd(node)
     if node.instance or node.phases ~= nil or (node.section or 2) > 2 then return false end
     for _, child in ipairs(node.children) do
@@ -1990,7 +2134,7 @@ local function BuildListTree(graph)
         end
     end
 
-    local hasInside = GraphHasSection(graph, 3)
+    local hasInside = GraphHasInside(graph)
     local progress = {}
     for _, root in ipairs(roots) do
         progress[root.section] = progress[root.section] or {done = 0, total = 0}
@@ -2046,7 +2190,7 @@ local function BuildChainList(graph)
 
     local neighbors, inside = {}, {}
     for _, node in ipairs(graph) do
-        if node.section == 3 then inside[node.id] = true end
+        if IsInsideSection(node.section) then inside[node.id] = true end
         local links = neighbors[node.id] or {parents = {}, children = {}}
         neighbors[node.id] = links
         for _, parent in ipairs(node.parents) do
@@ -2271,7 +2415,8 @@ function ListBox.FlattenChains(items, expanded, out)
 
         local done = 0
         for _, child in ipairs(item.children) do
-            if GetQuestStatus(child.node.id, child.node) == "complete" then done = done + 1 end
+            local st = GetQuestStatus(child.node.id, child.node)
+            if st == "complete" or st == "skipped" then done = done + 1 end
         end
 
         if #item.children ~= 1 then tinsert(out, {kind = "chain", item = item, key = item.key, depth = 0, hasChildren = #item.children > 0, open = open, box = group, boxStart = true, progress = {done = done, total = #item.children}}) end
@@ -2447,7 +2592,10 @@ end
 function ListBox.CountDone(item)
     local done = 0
     for _, child in ipairs(item.children) do
-        if child.node and GetQuestStatus(child.node.id, child.node) == "complete" then done = done + 1 end
+        if child.node then
+            local st = GetQuestStatus(child.node.id, child.node)
+            if st == "complete" or st == "skipped" then done = done + 1 end
+        end
     end
 
     return done
@@ -2463,7 +2611,8 @@ end
 function ListBox.GetCurrentStage(stages)
     for index, cards in ipairs(stages) do
         for _, child in ipairs(cards) do
-            if GetQuestStatus(child.node.id, child.node) ~= "complete" then return index end
+            local st = GetQuestStatus(child.node.id, child.node)
+            if st ~= "complete" and st ~= "skipped" then return index end
         end
     end
 
@@ -2632,7 +2781,7 @@ function ListBox.UpdateCard(card, child, selected)
     card.node = node
     card.entryKey = child.key
     card.isInside = child.inside == true
-    card:SetAlpha(ignored and 0.6 or 1)
+    card:SetAlpha(ignored and 0.6 or status == "skipped" and 0.65 or 1)
     card.background:SetColorTexture(fill[1], fill[2], fill[3], fill[4])
     card.border:SetColor(border[1], border[2], border[3], selected and 1 or 0.6)
     local thickness = ListBox.GetThickness(card)
@@ -2773,6 +2922,7 @@ local function GetListQuestTitle(node)
     if reqItemText then text = text .. "  " .. reqItemText end
     local reqRepText, reqRepMet = AzerothCompendium:GetQuestRequiredReputationText(node.id)
     if reqRepText then text = text .. "  " .. (reqRepMet and "|cff40ff40" or "|cffff4d4d") .. "(" .. reqRepText .. ")|r" end
+    if not node.step and AzerothCompendium:IsQuestOptional(node.id) then text = text .. "  |cff88ccff(" .. AzerothCompendium:Trans("LID_OPTIONAL") .. ")|r" end
 
     return text
 end
@@ -2897,7 +3047,7 @@ local function CreateListRow(parent, tree)
     row.headerText = row:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     local font, size = row.headerText:GetFont()
     if font then row.headerText:SetFont(font, (size or 16) + 1, "OUTLINE") end
-    row.info = AzerothCompendium:CreateInfoButton(row, function(sel) return AzerothCompendium:Trans(GetSectionTitleKey(sel:GetParent().section, tree.graph and tree.graph.attunement)) end, function(sel) return AzerothCompendium:Trans(GetSectionInfoKey(sel:GetParent().section, tree.graph and tree.graph.attunement)) end)
+    row.info = AzerothCompendium:CreateInfoButton(row, function(sel) return GetSectionTitle(sel:GetParent().section, tree.graph) end, function(sel) return GetSectionInfoText(sel:GetParent().section, tree.graph) end)
     row.info:SetPoint("RIGHT", row.headerRight, "LEFT", -6, 0)
     row.info:Hide()
     row.headerText:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
@@ -2913,6 +3063,8 @@ local function CreateListRow(parent, tree)
             ShowNodeTooltip(sel)
         elseif sel.kind == "key" then
             ShowKeyLineTooltip(sel, tree)
+        elseif sel.kind == "tip" then
+            ShowMultiRunTipTooltip(sel, tree)
         end
     end)
 
@@ -2932,6 +3084,11 @@ local function CreateListRow(parent, tree)
             end
         elseif sel.kind == "key" then
             OnKeyLineClick(sel, mouseButton, tree)
+        elseif sel.kind == "tip" then
+            if GetGraphMaxRun(tree.graph) >= 2 then
+                tree.listCollapseOverride[5] = false
+                tree:Layout()
+            end
         elseif sel.kind == "header" then
             tree:ToggleListSection(sel.section)
         elseif sel.kind == "chain" or sel.kind == "flownext" then
@@ -3041,15 +3198,21 @@ local function UpdateListRow(row, entry, index, expanded, selectedKey)
         row.icon:SetShown(finished)
         row.text:Hide()
         row.right:Hide()
-        row.headerText:SetText(AzerothCompendium:Trans(GetSectionTitleKey(entry.section, row.tree and row.tree.graph and row.tree.graph.attunement)))
+        row.headerText:SetText(GetSectionTitle(entry.section, row.tree and row.tree.graph))
         row.headerRight:SetText(progress.total > 0 and format("%s%d/%d|r", finished and "|cff66e666" or "|cffa0a0a0", progress.done, progress.total) or "")
         row.headerText:Show()
         row.headerRight:Show()
+    elseif entry.kind == "tip" then
+        row.background:SetColorTexture(1, 0.82, 0, 0.08)
+        row.icon:SetTexture("Interface\\FriendsFrame\\InformationIcon")
+        row.icon:Show()
+        row.text:SetFontObject("GameFontHighlightSmall")
+        row.text:SetText("|cffffdb59" .. AzerothCompendium:Trans("LID_QUESTTREEMULTIRUNTIP") .. "|r")
     elseif entry.kind == "empty" then
         row.background:SetColorTexture(0, 0, 0, 0)
         row.icon:Hide()
         row.text:SetFontObject("GameFontDisable")
-        row.text:SetText(AzerothCompendium:Trans(SECTION_EMPTY[entry.section]))
+        row.text:SetText(GetSectionEmptyText(entry.section))
     elseif entry.kind == "chain" then
         local progress = entry.progress
         local finished = progress.done >= progress.total
@@ -3094,7 +3257,7 @@ local function UpdateListRow(row, entry, index, expanded, selectedKey)
         local info = STATUS_ICON[visualStatus]
         row.status = visualStatus
         row.statusHit:Show()
-        row:SetAlpha(ignored and 0.6 or 1)
+        row:SetAlpha(ignored and 0.6 or status == "skipped" and 0.65 or 1)
         row.background:SetColorTexture(0, 0, 0, 0)
         row.icon:SetTexture(info[1])
         row.icon:SetDesaturated(info[2])
@@ -3449,10 +3612,12 @@ local function CreateQuestDetail(tree)
         local status = GetQuestStatus(node.id, node)
         local ignored = AzerothCompendium:IsQuestIgnored(node.id)
         local visualStatus = ignored and "ignored" or status
-        local statusColor = ignored and {0.9, 0.35, 0.35} or status == "locked" and {1, 0.3, 0.3} or (status == "open" or status == "lowlevel") and {0.65, 0.65, 0.65} or STATUS_BORDER[status]
+        local statusColor = ignored and {0.9, 0.35, 0.35} or status == "locked" and {1, 0.3, 0.3} or (status == "open" or status == "lowlevel" or status == "skipped") and {0.65, 0.65, 0.65} or STATUS_BORDER[status]
         local statusLabel = AzerothCompendium:Trans(STATUS_TEXT[status])
         if ignored then statusLabel = format("%s (%s)", statusLabel, AzerothCompendium:Trans("LID_QUESTIGNORED")) end
         AddText(format("|T%s:%d|t ", STATUS_ICON[visualStatus][1], STATUS_ICON_SIZE) .. statusLabel, "GameFontHighlight", 4, statusColor[1], statusColor[2], statusColor[3])
+        if not node.step and AzerothCompendium:IsQuestOptional(node.id) then AddBody(AzerothCompendium:Trans("LID_QUESTOPTIONALHINT"), 0.55, 0.8, 1) end
+        if not node.step and node.unlocksNextRun ~= nil and not masked then AddBody(format(AzerothCompendium:Trans("LID_QUESTUNLOCKSNEXTRUN"), node.unlocksNextRun), 1, 0.82, 0) end
         local requiredLevel = GetNodeRequiredLevel(node)
         if requiredLevel then
             local playerLevel = UnitLevel and UnitLevel("player") or requiredLevel
@@ -4091,7 +4256,7 @@ function EdgeRouter.CollectCollapsedChild(ctx, node, childNode, outgoing, return
 end
 
 function EdgeRouter.FlushNodeCollapsed(ctx, node, centerX, cx, incoming, outgoing, returnIn, returnOut)
-    for section = 1, SECTION_COUNT do
+    for section = 1, ctx.sectionCount or SECTION_COUNT do
         local inColor = incoming[section]
         if inColor then
             local startY = ctx.tree.boxTops[section] + ctx.metrics.headerH
@@ -4416,7 +4581,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
     function tree:UpdateBoxTitle(section)
         local box = self.boxes[section]
         if box == nil then return end
-        local text = AzerothCompendium:Trans(GetSectionTitleKey(section, self.graph and self.graph.attunement))
+        local text = GetSectionTitle(section, self.graph)
         local progress = box.progress
         if progress and progress.total > 0 then
             local finished = progress.done >= progress.total
@@ -4479,6 +4644,25 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         return widgetPane
     end
 
+    local function EnsureSectionBox(section)
+        local box = tree.boxes[section]
+        if box ~= nil then return box end
+        box = CreateBox(canvas, GetSectionTitle(section, tree.graph), tree)
+        box.section = section
+        box.empty:SetText(GetSectionEmptyText(section))
+        box.header:SetScript("OnMouseDown", function(_, mouseButton) tree:StartDrag(mouseButton) end)
+        box.header:SetScript("OnMouseUp", function() tree:StopDrag() end)
+        box.header:SetScript("OnClick", function()
+            if tree.dragMoved or not box.collapsible then return end
+            tree.collapseOverride[section] = not box.collapsed
+            tree:Layout()
+        end)
+        tree.boxes[section] = box
+        if AzerothCompendium.Theme and AzerothCompendium.Theme.QueueRefresh then AzerothCompendium.Theme:QueueRefresh() end
+
+        return box
+    end
+
     local function EnsureTreeControls()
         if tree.compact then return end
         local created = false
@@ -4501,20 +4685,11 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         if #tree.boxes == 0 then
             created = true
             for section = 1, SECTION_COUNT do
-                local box = CreateBox(canvas, AzerothCompendium:Trans(SECTION_TITLES[section]), tree)
-                box.section = section
-                box.empty:SetText(AzerothCompendium:Trans(SECTION_EMPTY[section]))
-                box.header:SetScript("OnMouseDown", function(_, mouseButton) tree:StartDrag(mouseButton) end)
-                box.header:SetScript("OnMouseUp", function() tree:StopDrag() end)
-                box.header:SetScript("OnClick", function()
-                    if tree.dragMoved or not box.collapsible then return end
-                    tree.collapseOverride[section] = not box.collapsed
-                    tree:Layout()
-                end)
-                tree.boxes[section] = box
+                EnsureSectionBox(section)
             end
 
             tree.keyLine = CreateKeyLine(tree.boxes[1], tree)
+            tree.multiRunTip = CreateMultiRunTip(tree.boxes[3], tree)
             tree.topBox = tree.boxes[1]
         end
 
@@ -4523,13 +4698,14 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
 
     AzerothCompendium:AddLayout(tree.hint, ApplyHintLayout)
     AzerothCompendium:OnLanguage(function()
-        for section = 1, SECTION_COUNT do
+        for section = 1, #tree.boxes do
             if tree.boxes[section] then
                 tree:UpdateBoxTitle(section)
-                tree.boxes[section].empty:SetText(AzerothCompendium:Trans(SECTION_EMPTY[section]))
+                tree.boxes[section].empty:SetText(GetSectionEmptyText(section))
             end
         end
 
+        if tree.multiRunTip then tree.multiRunTip.text:SetText(AzerothCompendium:Trans("LID_QUESTTREEMULTIRUNTIP")) end
         tree.empty:SetText(AzerothCompendium:Trans("LID_NOENTRIES"))
         tree.hint:SetText(AzerothCompendium:Trans("LID_QUESTTREESCROLL"))
     end)
@@ -4576,6 +4752,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             HeaderHeight = HeaderHeight,
             BoxHeight = BoxHeight,
             rows = rows,
+            sectionCount = GetGraphSectionCount(graph),
             half = LINE_W / 2,
             AddLine = AddLine,
             AddArrow = AddArrow,
@@ -4706,6 +4883,8 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             listW = treeW - 18 - SCROLLBAR_W - detailW
         end
 
+        local sectionCount = GetGraphSectionCount(graph)
+        local maxRun = GetGraphMaxRun(graph)
         local activeSection = 0
         local firstActive = items[1]
         if chains then
@@ -4714,13 +4893,13 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
                 for _, child in ipairs(item.children) do
                     local status = GetQuestStatus(child.node.id, child.node)
                     if found == nil and (status == "active" or status == "ready") then found = child end
-                    if firstOpen == nil and status ~= "complete" then firstOpen = child end
+                    if firstOpen == nil and status ~= "complete" and status ~= "skipped" then firstOpen = child end
                 end
             end
 
             firstActive = found or firstOpen or items[1] and items[1].children[1]
         else
-            for section = 1, SECTION_COUNT do
+            for section = 1, sectionCount do
                 local progress = items.progress[section]
                 local optionalSection = section == 1 and attunement ~= nil and attunement.optional == true
                 if not optionalSection and progress and progress.done < progress.total then
@@ -4765,9 +4944,9 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
                 tinsert(bySection[item.section], item)
             end
 
-            for section = 1, SECTION_COUNT do
+            for section = 1, sectionCount do
                 local sectionItems = bySection[section]
-                if sectionItems or section > 1 then
+                if sectionItems or (section > 1 and section <= SECTION_COUNT) then
                     local progress = items.progress[section]
                     local collapsible = sectionItems ~= nil
                     local collapsed = false
@@ -4786,6 +4965,9 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
                     if sectionItems == nil then
                         tinsert(entries, {kind = "empty", section = section, depth = 0})
                     elseif not collapsed then
+                        if section == 3 and maxRun >= 2 then
+                            tinsert(entries, {kind = "tip", section = section, depth = 0, height = LIST_ROW_H + 2})
+                        end
                         FlattenList(sectionItems, 0, expanded, entries)
                     end
                 end
@@ -4940,6 +5122,12 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         if self.viewMode == "list" or self.viewMode == "chains" or self.viewMode == "flow" then return self:LayoutList() end
         EnsureTreeControls()
         local graph = self.graph
+        local sectionCount = GetGraphSectionCount(graph)
+        local maxRun = GetGraphMaxRun(graph)
+        for section = 1, sectionCount do
+            EnsureSectionBox(section)
+        end
+
         lineCount = 0
         local baseLevel = canvas:GetFrameLevel() or 0
         for _, box in ipairs(self.boxes) do
@@ -4956,15 +5144,12 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         if viewW <= 0 then viewW = metrics.minW + 2 * pad end
         local attunement = graph.attunement
         local keySection = attunement ~= nil and attunement.key ~= nil and (attunement.opens ~= nil and 3 or 1) or nil
-        local function IsBoxVisible(section)
-            return section ~= 1 or attunement ~= nil and attunement.opens == nil
-        end
 
         for _, box in ipairs(self.boxes) do
             box.progress = {done = 0, total = 0}
         end
 
-        local hasInside = GraphHasSection(graph, 3)
+        local hasInside = GraphHasInside(graph)
         for _, node in ipairs(graph) do
             local progress = self.boxes[node.section] and self.boxes[node.section].progress
             if progress and not IsExcludedFromSectionProgress(node, node.section, hasInside) then
@@ -4973,8 +5158,45 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             end
         end
 
+        ComputeLayers(graph)
+        local components = BuildComponents(graph)
+        local connected = {}
+        local loose = {}
+        for _, component in ipairs(components) do
+            ArrangeComponent(component, sectionCount)
+            if component.hasTop then
+                tinsert(connected, component)
+            else
+                tinsert(loose, component)
+            end
+        end
+
+        local totalCols = 0
+        local rows = {}
+        for section = 1, sectionCount do
+            rows[section] = 0
+        end
+
+        for _, list in ipairs({connected, loose}) do
+            for _, component in ipairs(list) do
+                component.col = totalCols
+                totalCols = totalCols + component.width
+                for section = 1, sectionCount do
+                    rows[section] = max(rows[section], component.layers[section] or 0)
+                end
+            end
+        end
+
+        local function IsBoxVisible(section)
+            if section > sectionCount then return false end
+            if section == 1 then return attunement ~= nil and attunement.opens == nil end
+            if section > SECTION_COUNT then return (rows[section] or 0) > 0 end
+
+            return true
+        end
+
         local activeSection = 0
-        for section = 1, SECTION_COUNT do
+        for section = 1, sectionCount do
             local progress = self.boxes[section].progress
             local optionalSection = section == 1 and attunement ~= nil and attunement.optional == true
             if not optionalSection and IsBoxVisible(section) and progress.done < progress.total then
@@ -4989,8 +5211,9 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         end
 
         local expandAll = type(ACOTABPC) == "table" and ACOTABPC.QUESTTREEEXPANDALL == true
-        for section, box in ipairs(self.boxes) do
-            box.collapsible = box.progress.total > 0
+        for section = 1, sectionCount do
+            local box = self.boxes[section]
+            box.collapsible = box.progress.total > 0 or (rows[section] or 0) > 0
             box.collapsed = false
             if box.collapsible then
                 local override = self.collapseOverride[section]
@@ -5013,35 +5236,6 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
             if not (box and box.collapsed) then visibleSet[node] = true end
         end
 
-        ComputeLayers(graph)
-        local components = BuildComponents(graph)
-        local connected = {}
-        local loose = {}
-        for _, component in ipairs(components) do
-            ArrangeComponent(component)
-            if component.hasTop then
-                tinsert(connected, component)
-            else
-                tinsert(loose, component)
-            end
-        end
-
-        local totalCols = 0
-        local rows = {}
-        for section = 1, SECTION_COUNT do
-            rows[section] = 0
-        end
-
-        for _, list in ipairs({connected, loose}) do
-            for _, component in ipairs(list) do
-                component.col = totalCols
-                totalCols = totalCols + component.width
-                for section = 1, SECTION_COUNT do
-                    rows[section] = max(rows[section], component.layers[section])
-                end
-            end
-        end
-
         local viewCols = max(1, floor((viewW - 2 * pad + gapX) / (metrics.minW + gapX)))
         local cols = max(viewCols, totalCols)
         local nodeW = metrics.minW
@@ -5054,10 +5248,13 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
 
         local rowStep = nodeH + gapY
         local colStep = nodeW + gapX
+        local showMultiRunTip = maxRun >= 2 and (rows[3] or 0) > 0 and not self.boxes[3].collapsed
         local function HeaderHeight(section)
-            if section == keySection and not self.boxes[section].collapsed then return headerH + KEY_LINE_H end
+            local h = headerH
+            if section == keySection and not self.boxes[section].collapsed then h = h + KEY_LINE_H end
+            if section == 3 and showMultiRunTip then h = h + KEY_LINE_H end
 
-            return headerH
+            return h
         end
 
         local function BoxHeight(section, count)
@@ -5073,7 +5270,7 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
 
         local canvasW = max(viewW, 2 * pad + cols * nodeW + (cols - 1) * gapX)
         local canvasH = 0
-        for section = 1, SECTION_COUNT do
+        for section = 1, sectionCount do
             self.boxTops[section] = canvasH
             if IsBoxVisible(section) then canvasH = canvasH + BoxHeight(section, rows[section]) + boxGap end
         end
@@ -5093,6 +5290,20 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
 
         UpdateKeyLine(self.keyLine, attunement, self.boxes[keySection or 1], headerH)
         if keySection and self.boxes[keySection].collapsed then self.keyLine:Hide() end
+        if self.multiRunTip then
+            if showMultiRunTip then
+                local tipTop = headerH + (keySection == 3 and KEY_LINE_H or 0)
+                if self.multiRunTip:GetParent() ~= self.boxes[3] then self.multiRunTip:SetParent(self.boxes[3]) end
+                self.multiRunTip:ClearAllPoints()
+                self.multiRunTip:SetPoint("TOPLEFT", self.boxes[3], "TOPLEFT", 10, -tipTop)
+                self.multiRunTip:SetPoint("TOPRIGHT", self.boxes[3], "TOPRIGHT", -10, -tipTop)
+                self.multiRunTip.text:SetText(AzerothCompendium:Trans("LID_QUESTTREEMULTIRUNTIP"))
+                self.multiRunTip:Show()
+            else
+                self.multiRunTip:Hide()
+            end
+        end
+
         if #graph == 0 and attunement == nil then
             for _, box in ipairs(self.boxes) do
                 box:Hide()
@@ -5103,18 +5314,22 @@ function AzerothCompendium:CreateQuestTree(parent, compact)
         else
             self.empty:Hide()
             for section, box in ipairs(self.boxes) do
-                self:UpdateBoxTitle(section)
-                box.header:SetHeight(headerH - 2)
-                box.header.toggle:SetTexture(box.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-                box.header.toggle:SetShown(box.collapsible)
-                box.title:SetPoint("LEFT", box.header, "LEFT", box.collapsible and 30 or 8, 0)
-                box:ClearAllPoints()
-                box:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, -self.boxTops[section])
-                box:SetSize(canvasW, BoxHeight(section, rows[section]))
-                box.empty:ClearAllPoints()
-                box.empty:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -HeaderHeight(section) - 2)
-                if rows[section] == 0 and section ~= 1 and not box.collapsed then box.empty:Show() else box.empty:Hide() end
-                box:SetShown(IsBoxVisible(section))
+                if section <= sectionCount and IsBoxVisible(section) then
+                    self:UpdateBoxTitle(section)
+                    box.header:SetHeight(headerH - 2)
+                    box.header.toggle:SetTexture(box.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+                    box.header.toggle:SetShown(box.collapsible)
+                    box.title:SetPoint("LEFT", box.header, "LEFT", box.collapsible and 30 or 8, 0)
+                    box:ClearAllPoints()
+                    box:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, -self.boxTops[section])
+                    box:SetSize(canvasW, BoxHeight(section, rows[section]))
+                    box.empty:ClearAllPoints()
+                    box.empty:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -HeaderHeight(section) - 2)
+                    if (rows[section] or 0) == 0 and section ~= 1 and not box.collapsed then box.empty:Show() else box.empty:Hide() end
+                    box:Show()
+                else
+                    box:Hide()
+                end
             end
         end
 

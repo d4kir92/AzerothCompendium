@@ -228,8 +228,8 @@ local function BuildStepFromGroup(inst, group, status, mode)
 	local target = widget:ResolveTarget(inst, group, status)
 	if target == nil then return nil end
 
-	local isPost = (group.last ~= nil and group.last.section == 4) or (AzerothCompendium.QUESTAFTERINSTANCE ~= nil and AzerothCompendium.QUESTAFTERINSTANCE[id] == true)
-	local isDungeonQuest = (group.objective ~= nil and group.objective.section == 3) or group.section == 3 or (AzerothCompendium.QUESTINSIDE ~= nil and AzerothCompendium.QUESTINSIDE[id] == true)
+	local isPost = (group.last ~= nil and group.last.section >= 4 and group.last.section % 2 == 0) or (AzerothCompendium.QUESTAFTERINSTANCE ~= nil and AzerothCompendium.QUESTAFTERINSTANCE[id] == true)
+	local isDungeonQuest = (group.objective ~= nil and group.objective.section >= 3 and group.objective.section % 2 == 1) or (group.section ~= nil and group.section >= 3 and group.section % 2 == 1) or (AzerothCompendium.QUESTINSIDE ~= nil and AzerothCompendium.QUESTINSIDE[id] == true)
 	if mode == "turnin" then
 		if status == "ready" and target.inside then return nil end
 		if status ~= "ready" and not isPost then return nil end
@@ -237,7 +237,7 @@ local function BuildStepFromGroup(inst, group, status, mode)
 		if status == "active" and target.inside and not target.outsideAlso then return nil end
 		if status == "open" and target.inside then return nil end
 		if status == "ready" and (target.inside or isDungeonQuest) then return nil end
-		if status == "open" and isPost and group.first.section == 4 then return nil end
+		if status == "open" and isPost and group.first.section >= 4 and group.first.section % 2 == 0 then return nil end
 	end
 
 	local mapID, x, y = target.mapID, target.x, target.y
@@ -372,7 +372,7 @@ function QuestRoute:CollectSteps(inst, mode, skipEntrance)
 				status = "ready"
 			elseif AzerothCompendium:IsQuestActive(id) then
 				status = "active"
-			elseif not widget:IsNodeLocked(group.first) then
+			elseif not widget:IsNodeLocked(group.first) and not AzerothCompendium:IsQuestOptional(id) then
 				local reqLvl = AzerothCompendium:GetQuestRequiredLevel(group.quest or id)
 				if not (type(reqLvl) == "number" and playerLevel > 0 and playerLevel < reqLvl) then status = "open" end
 			end

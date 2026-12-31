@@ -319,12 +319,14 @@ function Widget:IsNodeLocked(node)
 
     local hasAny, anyDone = false, false
     for _, parent in ipairs(node.parents or {}) do
-        local completed = AzerothCompendium:IsQuestCompleted(parent.id)
-        if anyOf[parent.id] then
-            hasAny = true
-            if completed then anyDone = true end
-        elseif not completed then
-            return true
+        if parent.step or not AzerothCompendium:IsQuestOptional(parent.id) then
+            local completed = AzerothCompendium:IsQuestCompleted(parent.id)
+            if anyOf[parent.id] then
+                hasAny = true
+                if completed then anyDone = true end
+            elseif not completed then
+                return true
+            end
         end
     end
 
@@ -522,7 +524,7 @@ function Widget:ResolveTarget(inst, group, status)
                 target.mapID, target.x, target.y = ender[1], ender[2], ender[3]
                 target.zone = GetMapName(ender[1])
             end
-        elseif group.last.section == 3 then
+        elseif group.last.section >= 3 and group.last.section % 2 == 1 then
             target.inside = true
             target.instanceTarget = inst.id
             target.zone = AzerothCompendium:GetInstanceName(inst)
@@ -583,7 +585,7 @@ function Widget:ResolveTarget(inst, group, status)
         end
 
         local objNode = group.objective or group.last
-        if objNode.section == 3 or (AzerothCompendium.QUESTINSIDE and AzerothCompendium.QUESTINSIDE[id] == true) then
+        if (objNode.section >= 3 and objNode.section % 2 == 1) or (AzerothCompendium.QUESTINSIDE and AzerothCompendium.QUESTINSIDE[id] == true) then
             target.inside = true
             target.instanceTarget = inst.id
             target.zone = AzerothCompendium:GetInstanceName(inst)
@@ -607,7 +609,7 @@ function Widget:ResolveTarget(inst, group, status)
         return target
     end
 
-    if AzerothCompendium:IsQuestStartInInstance(id) or group.first.section == 3 then
+    if AzerothCompendium:IsQuestStartInInstance(id) or (group.first.section >= 3 and group.first.section % 2 == 1) then
         target.inside = true
         target.instanceTarget = inst.id
         target.npc = startItem and startItem[2] or (giver and giver[5])
@@ -760,11 +762,12 @@ function Widget:CollectActionable(inst, location)
 
     local playerLevel = UnitLevel and UnitLevel("player") or 0
     for _, group in ipairs(order) do
-        total = total + 1
         local id = group.id
+        local optional = AzerothCompendium:IsQuestOptional(id)
+        if not optional then total = total + 1 end
         if AzerothCompendium:IsQuestCompleted(id) then
-            completed = completed + 1
-        else
+            if not optional then completed = completed + 1 end
+        elseif not AzerothCompendium:IsQuestBreadcrumbSkipped(id, group.first) then
             local status = nil
             if AzerothCompendium:IsQuestReadyForTurnIn(id) then
                 status = "ready"
