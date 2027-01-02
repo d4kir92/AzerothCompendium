@@ -6643,7 +6643,27 @@ local function CreateWorldQuestItemRow(scroller)
 end
 
 local function CreateTabButton(parent, label, iconInfo, onClick)
-    local button = CreateFrame("Button", nil, parent, AzerothCompendium:CheckTemplates("TabSystemButtonArtTemplate") and "TabSystemButtonArtTemplate" or "TabSystemButtonArtTemplateFallback")
+    local useNative = AzerothCompendium.useNativeSquareTab
+    local button
+    if useNative == nil then
+        if AzerothCompendium:CheckTemplates("TabSystemButtonArtTemplate") then
+            button = CreateFrame("Button", nil, parent, "TabSystemButtonArtTemplate")
+            useNative = button.Icon ~= nil and button.IconMask ~= nil and button.SquareBackground ~= nil and button.SquareBackgroundActive ~= nil and button.SquareBackgroundActiveGlow ~= nil and type(button.GetIconYOffset) == "function" and type(button.SetTabSelected) == "function" and type(button.HandleRotation) == "function" and type(button.RotatedTextures) == "table" and button.Text ~= nil
+            if not useNative then
+                button:Hide()
+                button:ClearAllPoints()
+                button.acoTheme = false
+                pcall(button.SetParent, button, nil)
+                button = nil
+            end
+        else
+            useNative = false
+        end
+
+        AzerothCompendium.useNativeSquareTab = useNative
+    end
+
+    if button == nil then button = CreateFrame("Button", nil, parent, useNative and "TabSystemButtonArtTemplate" or "TabSystemButtonArtTemplateFallback") end
     button:SetSize(button.Icon:GetWidth() + AzerothCompendium.ContentLayout.tabIconPadding, AzerothCompendium.ContentLayout.tabHeight)
     button:SetFrameLevel(parent:GetFrameLevel() + 4)
     button.isTabOnTop = true
@@ -6983,7 +7003,27 @@ local function MakeResizable(frame)
 end
 
 local function CreateSideTab(parent, label, icon, onClick)
-    local tab = CreateFrame("Frame", nil, parent, AzerothCompendium:CheckTemplates("LargeSideTabButtonTemplate") and "LargeSideTabButtonTemplate" or "LargeSideTabButtonTemplateFallback")
+    local useNative = AzerothCompendium.useNativeSideTab
+    local tab
+    if useNative == nil then
+        if AzerothCompendium:CheckTemplates("LargeSideTabButtonTemplate") then
+            tab = CreateFrame("Frame", nil, parent, "LargeSideTabButtonTemplate")
+            useNative = tab.Icon ~= nil and tab.Background ~= nil and tab.SelectedTexture ~= nil and type(tab.SetFillToInterior) == "function" and type(tab.SetCustomOnMouseUpHandler) == "function" and type(tab.SetChecked) == "function"
+            if not useNative then
+                tab:Hide()
+                tab:ClearAllPoints()
+                tab.acoTheme = false
+                pcall(tab.SetParent, tab, nil)
+                tab = nil
+            end
+        else
+            useNative = false
+        end
+
+        AzerothCompendium.useNativeSideTab = useNative
+    end
+
+    if tab == nil then tab = CreateFrame("Frame", nil, parent, useNative and "LargeSideTabButtonTemplate" or "LargeSideTabButtonTemplateFallback") end
     tab.Icon:SetTexture(icon)
     tab:SetFillToInterior(true)
     AzerothCompendium:OnLanguage(function()
